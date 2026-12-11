@@ -66,9 +66,10 @@ Only in a build with the `vr` feature (`crates/ob-render/src/render/xr/`): the `
 `openxr-sys` 0.14 (https://github.com/Ralith/openxrs), used as Rust crates, unmodified: MIT OR Apache-2.0, by
 Benjamin Saunders and the openxrs contributors. With their `static` feature they compile the Khronos OpenXR
 loader from the OpenXR-SDK sources bundled in `openxr-sys` (https://github.com/KhronosGroup/OpenXR-SDK):
-Apache-2.0, Copyright The Khronos Group Inc. `ash` 0.38 (MIT OR Apache-2.0), already in the tree through
-wgpu, is named directly for the Vulkan handles. Their licence texts are in THIRD-PARTY-LICENSES.txt of a
-release.
+Apache-2.0, Copyright The Khronos Group Inc.; the loader compiles in JsonCpp (bundled in the same sources,
+`src/external/jsoncpp`): MIT or public domain, by Baptiste Lepilleur and the JsonCpp authors. `ash` 0.38
+(MIT OR Apache-2.0), already in the tree through wgpu, is named directly for the Vulkan handles. The released
+builds do not include the feature; a build with it carries these licence texts from the crates' sources.
 
 ## FFmpeg (VP6 and MPEG audio tables)
 

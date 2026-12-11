@@ -6,7 +6,8 @@ not part of the original game, and it is off unless you build it in and start th
 Without `--vr` the game is the same as a build without VR.
 
 It has been tested with a Meta Quest 3 over Air Link (the Meta Quest Link runtime) on an NVIDIA graphics
-card, at the headset's 72 Hz. Other OpenXR headsets and SteamVR should work but are untested.
+card, at the headset's 72 Hz, on Windows. Other OpenXR headsets, SteamVR and Linux runtimes (Monado, SteamVR
+for Linux) should work but are untested.
 
 ## What you need
 
@@ -30,10 +31,12 @@ If no headset or runtime is found, the game logs why and starts as normal on the
 
 ### Graphics settings
 
-Stereo races need three things off: MSAA, TAA in the **Anti-Aliasing** row, and **Upscaling** (see
+Stereo races need three things off: MSAA, TAA in the **Anti-Aliasing** row, and **Upscaling** (FSR 2's
+native anti-aliasing counts as upscaling here; see
 [spatial anti-aliasing](settings/ssaa.md) and the [temporal tier](settings/temporal.md)). With any of them on,
 races show on the floating screen instead, and the log says so once. The other settings work as they do on
-the monitor.
+the monitor, except the Ray Traced reflections tier: the VR device is made without ray queries, so that
+tier falls back as on a card without them.
 
 ## What you see
 
@@ -134,8 +137,8 @@ needs CMake. Visual Studio's Build Tools include one. If `cmake` is not on the P
 $env:CMAKE = "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
 ```
 
-All VR code is behind `#[cfg(feature = "vr")]`. A build without the feature has no OpenXR code and no
-`--vr` flag. The licences of the OpenXR crates and loader are in `THIRD-PARTY-NOTICES.md`.
+All VR code is behind `#[cfg(feature = "vr")]`. A build without the feature has no OpenXR code; it
+accepts `--vr` and only logs that it has no VR, then starts the flat game. The licences of the OpenXR crates and loader are in `THIRD-PARTY-NOTICES.md`.
 
 ### Where it lives
 

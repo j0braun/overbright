@@ -316,7 +316,7 @@ impl FrameDraw<'_, '_, '_, '_> {
         self.out.presented = true;
         // VR stereo (`--vr`): the world again for each eye, after the window's frame.
         #[cfg(feature = "vr")]
-        if vr_inputs.0 {
+        if vr_inputs.0 && ob_render::render::xr::active() {
             self.draw_eyes(&targets, vr_inputs.1, vr_inputs.2, vr_inputs.3);
         }
         Ok(())

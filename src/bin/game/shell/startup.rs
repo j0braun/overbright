@@ -83,12 +83,12 @@ pub(crate) fn main() -> Result<()> {
     #[cfg(feature = "mimalloc")]
     nfsu2::allocator::on_allocation_failure(super::oom::allocation_failed);
     let mut args: Vec<String> = std::env::args().skip(1).collect();
-    // `--vr` (VR_PLAN.md, opt-in): the device made through OpenXR for a headset (`ob_render::render::xr`); taken
+    // `--vr` (docs/playing/vr.md, opt-in): the device made through OpenXR for a headset (`ob_render::render::xr`); taken
     // out before the other flags are read. In a build without the `vr` feature: a line, and the flat game.
     // `--vr-dump-frames <dir>`: the eye pairs saved as PNG (a check aid, with `--vr`).
     if let Some(i) = args.iter().position(|a| a == "--vr-dump-frames") {
         args.remove(i);
-        let dir = (i < args.len()).then(|| args.remove(i));
+        let dir = args.get(i).is_some_and(|a| !a.starts_with("--")).then(|| args.remove(i));
         #[cfg(feature = "vr")]
         match dir {
             Some(d) => ob_render::render::xr::set_dump_dir(d.into()),

@@ -1,4 +1,4 @@
-//! VR through OpenXR (opt-in: the Cargo feature `vr` and the game's `--vr`; VR_PLAN.md). Not the original: without
+//! VR through OpenXR (opt-in: the Cargo feature `vr` and the game's `--vr`; docs/playing/vr.md). Not the original: without
 //! both, nothing here runs and the game opens its device as before ([`Gpu::ahead`]).
 //!
 //! Phase 1 (bring-up): the game's Vulkan instance and device are made *through* the OpenXR runtime
@@ -1549,7 +1549,9 @@ fn frame_loop(
         while let Some(event) = match instance.poll_event(&mut events) {
             Ok(e) => e,
             Err(e) => {
-                log::warn!("VR: events: {e}");
+                log::warn!("VR: events: {e}; the flat game goes on");
+                PERIOD_NS.store(0, Ordering::Relaxed);
+                drop_eye_chains();
                 return;
             }
         } {
@@ -1597,6 +1599,8 @@ fn frame_loop(
             Ok(s) => s,
             Err(e) => {
                 log::warn!("VR: wait_frame: {e}");
+                // Not a busy loop (and a log flood) while the runtime keeps refusing.
+                std::thread::sleep(std::time::Duration::from_millis(50));
                 continue;
             }
         };
