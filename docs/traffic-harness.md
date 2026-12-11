@@ -230,7 +230,16 @@ sample (placer world +0x118: countdown +0, cursor +4; `slot:car:<+0x77C><+0x77D>
 traffic car; the start cursor +0x0C; 0x827ACC) and once a `# jn` line (the junctions with +0x0C bit
 21, which make 0x40ABB0 park a car near its walk's end: none on 4001 and 4014). `TRAFH_NAT_PLACE=1`
 counts the placer's outcomes in place (tools/parity/placecnt.py: 0x42F800 and 0x42E9F0 entries and
-each way 0x42E9F0 gives up, stubs after the parity cave) and writes them as `# pc` lines. The
+each way 0x42E9F0 gives up, stubs after the parity cave) and writes them as `# pc` lines. `TRAFH_NAT_REPLAN=1`
+logs the racers' re-plan test in place (tools/parity/replanlog.py, hooked at the green): every
+0x41BFE0 call of a car that is not traffic with its inputs (OUT-replan.tsv), every lane-record
+reset after a road search (0x413860, OUT-reset.tsv), and counts five helper calls (0x40FC40,
+both 0x40F6B0 callers, 0x410620, the first action's path 0x42AF0A) in a `counted calls` log line.
+`TRAFH_NAT_HELPERS=1` adds the racer-AI helper reads to each rival's note (`gv=` goal vtable,
+`wn=` walk count, `lk=` walk points on the driven path's point at the car, `ra=` seconds since
+the action's path +0x1C0 stamp, which a path copy also moves, so it is no count of fresh plans:
+`TRAFH_NAT_REPLAN` counts those; `lr=` lane record) and `g94=` / `t7a0=` to the first rival;
+`TRAFH_HELPERS=1` gives this game's side its `wn` / `lk` / `ra`. The
 original's Quick Race menu taps can miss the Traffic Level row (three of ten earlier 4001 runs raced
 at Minimum, one with Difficulty set to Easy instead): `trafh_native.py` reads the race's level
 (0x89E7A8) at the green and fails a run whose level is not `--level`.

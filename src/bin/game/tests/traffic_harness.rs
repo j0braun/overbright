@@ -316,6 +316,12 @@ impl Table {
                         )
                     } else {
                         String::new()
+                    } + &match r.route.as_ref().filter(|_| std::env::var("TRAFH_HELPERS").is_ok()) {
+                        // `TRAFH_HELPERS=1`: the walk's rebuilds and the driven path's
+                        // point read back through it (`RacerRoute::helper_note`), as
+                        // the original's side writes them with TRAFH_NAT_HELPERS=1.
+                        Some(w) => format!(",{}", w.helper_note(r.state.position, f)),
+                        None => String::new(),
                     },
                 },
             );

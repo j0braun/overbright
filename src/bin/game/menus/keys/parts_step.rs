@@ -91,11 +91,6 @@ impl Game {
             // Back from rims or carbon fibre: the body categories
             // on the one left (0x839BC0 remembers rims).
             // Back from a rim brand's styles: the brands on it.
-            screens::BrowserKey::Leave if b.package == "UI_CustomNeonMain" => {
-                let at = screens::SPECIALTIES.iter().position(|c| c.0 == 0x9E).unwrap_or(0);
-                self.mode = self.specialties_browser(at, None);
-                return Ok(None);
-            }
             screens::BrowserKey::Leave if b.package == "UI_ICEMAIN" && sub == Some(0x23) => {
                 self.mode = self.audio_browser(false, 0, None);
                 return Ok(None);

@@ -191,6 +191,10 @@ pub struct BrowserMotion {
     /// The list closed (Back) at this time with the column on this part
     /// of so many: its frame and bar fade out with ASS ([`ASS_SCRIPT`]).
     list_closed: Option<(f32, usize, usize)>,
+    /// Back on UI_CustomNeonMain, list open or not, at this time: the
+    /// screen's FORWARD runs and it is left at FORWARD's end
+    /// ([`PartsBrowser::leave_after_forward`]).
+    leaving: Option<f32>,
 }
 
 pub const TITLE: u32 = fe_ids::UI_MAIN_TITLE;
@@ -266,6 +270,33 @@ impl PartsBrowser {
                 }
             }
         }
+    }
+
+    /// Whether Back leaves this browser after its Event Handler's FORWARD
+    /// (0x537C70(package, 0x47FF4E7C, FORWARD, 1)) instead of at once.
+    /// UI_CustomNeonMain's handler 0x56A890 answers 0x911AB364 so
+    /// (0x56AA25..0x56AA78: FORWARD unless it plays, +0x15B = 1, the
+    /// overlay 0x81F0B71A popped) and leaves on its 0xE1FDE1D1 (140 package
+    /// ms). Observed under Wine at 60 fps (main-menu Customize, Underglow
+    /// Neon): Back with the list open goes to the specialties strip too,
+    /// not to the neon strip; the strip, title, the list's frame, bar and
+    /// arrows (UI_NeonPartsOverlay's own FORWARD) fade over five frames,
+    /// the list's dots stay, and the specialties strip comes three frames
+    /// later. **Inferred**: which handler takes Back while the list is up
+    /// (the list's own close 0x562B20, which would show the neon strip
+    /// again, is not what runs).
+    pub fn leave_after_forward(&self) -> bool {
+        self.package == "UI_CustomNeonMain"
+    }
+
+    /// Start the FORWARD of a Back that leaves after it (`now`, screen ms).
+    pub fn start_leaving(&mut self, now: f32) {
+        self.motion.leaving.get_or_insert(now);
+    }
+
+    /// When the FORWARD of a Back that leaves after it started.
+    pub fn leaving(&self) -> Option<f32> {
+        self.motion.leaving
     }
 
     /// The strip's scroll at `now`, in categories.
@@ -511,8 +542,15 @@ impl PartsBrowser {
             // own objects run ASS ([`ASS_SCRIPT`]) from the Back, its bar
             // where it was (**inferred**: nothing moves the handle before
             // the fade ends).
+            // UI_Rims_Browser's leaving the sizes (0x55FCF0, the Event
+            // Handler's ASS as UI_GenericParts_Browser's, the same column
+            // objects; observed under Wine at 60 fps: the dots gone at once,
+            // the frame, bar, arrow and the selected square over five
+            // frames).
             let closing = match (self.package, self.part, self.motion.list_closed) {
-                ("UI_GenericParts_Browser", None, Some((t, i, n))) if now - t < ass_ms() => Some((t, i, n)),
+                ("UI_GenericParts_Browser" | "UI_Rims_Browser", None, Some((t, i, n))) if now - t < ass_ms() => {
+                    Some((t, i, n))
+                }
                 _ => None,
             };
             if let Some((t, i, n)) = closing {
@@ -634,6 +672,11 @@ impl PartsBrowser {
                         }
                         if i + 1 >= n {
                             os.hidden.insert(fe_ids::OBJ_640F0F23);
+                        }
+                        // A Back that leaves: the overlay's own FORWARD fades
+                        // its frame, bar and arrows (its dots keep theirs).
+                        if let Some(t) = self.motion.leaving {
+                            os.played.push((crate::frontend::EVENT_HANDLER, FORWARD_SCRIPT, t - self.opened));
                         }
                         quads.extend(layout(assets, o, &os, now - self.opened));
                         o

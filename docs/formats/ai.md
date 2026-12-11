@@ -1584,12 +1584,45 @@ Everything above the low-level driver; verified except where noted.
   * **0x41A030** (the bend near a point: 0x419E10(lane, 0x4198C0(point,
     flags 0, lane, 0, 0), band), an int3 0x43BD50 when the search finds
     nothing on a non-empty list): its only caller, the controller's
-    release 0x41BF10 (racer controller vt+0xB0), passes the lane
+    slot 0x41BF10 (racer controller vt+0xB0, which then runs the
+    action's update on the planner), passes the lane
     [+0x6E0], the car's +0x60 and −1 and drops the result (fstp st(0) at
     0x41BF6A). 0x4198C0 with flags 0, 0x419E10 and the FuturePoints'
     vt+0x2C (0x40D160 / 0x40D3D0 → 0x401AA0 → 0x5D8A00) write only their
     own stack, so the call has no effect (**verified** in the asm). Not
     needed.
+* **The re-plan test and the lane record's reset** (#436; **verified** in the asm, observed in
+  both games): 0x420D40 asks 0x41BFE0 whether to plan the path afresh from the car. 0x41BFE0 takes
+  the driven path's point at the car (driver +0x10, index +0x1B4) and reads it back through the
+  walk: 0x4052C0 gives the point's record and control point (path +0x150 / +0x178), 0x411C80 the
+  first walk point with both (an inserted or filled point shares its base's, so the base is
+  found first), 0x419C60 the place's offset off the racing line at that walk point (0x4123C0 with
+  lane 0: the lateral vt+0x34 less the lane's position and the point's adjust) and 0x419CC0 its
+  distance along the walk (0x40AE30: +0x54 − +0x58 + the along vt+0x2C); with no such walk point
+  both are 0 (the float local starts at 0, 0x419C77 / 0x419CD7). It plans afresh when |the plan
+  lane's offset at the car's road entry (0x60BFB0: entry +0x14 for lane 0, +0x18 + 4·(lane − 2)
+  for lanes 2–5, else 0) − 0x419C60's| exceeds 1.5 m (10 m traffic, 4.5 / 3.0 m in the drift
+  modes) and 0x419CC0's distance less the entry's +0x10 (asm 0x41BFE0–0x41C0F7), on the jump
+  rate 999, on an empty driven path, or with controller byte +0x774. The clone took the path
+  point's own offset and distance until #436, which misses the base's adjust on an inserted
+  point (`RacerRoute::driven_at`). Observed with the re-plan log (`TRAFH_NAT_REPLAN=1`,
+  tools/parity/replanlog.py; Quick Race 4014, fixed 1/60, the first 120 s; six boots against
+  18 seeds; docs/evidence/racer-helpers-436/): the first test per car and think planned afresh
+  by the offset 4.5 % of the time natively, 3.7 % here, and |entry offset − 0x419C60| had the
+  quantiles p75 / p90 / p95 1.18 / 2.06 / 2.83 m natively, 1.11 / 2.15 / 2.82 m here (1.30 / 2.69
+  / 3.90 m with the path point's own offset); 0x419C60 found no walk point once in 18279 tests.
+  0x413860 runs after a road search of race kind 1 (0x42CEE0) and from 0x428490 after a goal
+  set whose race kind differs from the lane record's class (lanes 0–1 → 1, 2–9 → 2; a racer's
+  lane is 0 in a circuit and 2–5 in a drag, observed, so during a race only the search reaches
+  it): the lane record becomes {lane 0, offset 0, rate 0.151} through vt+0x20(0) = 0x40D4A0, stamp
+  0. The running action is not told. Observed (three boots, 469 s): one racer searched on each
+  think (0.267 s) for 7.4 s while in AvoidAvoidable and GetUnstuck, 30 resets, and drove on the
+  reset record (15 of 823 AvoidAvoidable and 29 of 57 GetUnstuck samples of that boot); no
+  JustDrive or Pass sample showed it (their plans write over it). Ported as
+  `Actions::reset_lane_record` after the search in `racer_route_step` and the encounter think;
+  this game's rivals show the record in 51 of 65836 AvoidAvoidable samples (18 seeds, 300 s).
+  When a racer searches on every think (the original's GetUnstuck episode above) is the road
+  search's own trigger, not this helper's.
 * **Upgrades from skill** (0x5260C0 → 0x5B6AE0, sources 0 and 3 offline):
   rating = the player's car's first/last preset rating lerped by skill/10
   (0x59A460 reads the player's car), the opponent car's nearest preset (0x34A31
