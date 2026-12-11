@@ -105,6 +105,7 @@ pub const LOCAL: &[Local] = &[
     Local { id: "bench.prove", on: &[W::Bench], key: plain(K::P), what: "Check two runs at every frame rate", over_editor: false },
     Local { id: "bench.find", on: &[W::Bench], key: plain(K::F), what: "Find the broken mod", over_editor: false },
     Local { id: "bench.spin", on: &[W::Bench], key: plain(K::Space), what: "Turn the car or hold it still", over_editor: false },
+    Local { id: "stream.open", on: &[W::World], key: ctrl_shift(K::J), what: "Streaming: what loads and draws from the camera", over_editor: false },
     Local { id: "browser.export", on: BROWSER, key: ctrl(K::E), what: "Export the shown item", over_editor: false },
     Local { id: "browser.export_area", on: BROWSER, key: Key { key: K::E, ctrl: true, shift: true, alt: false }, what: "Export the area", over_editor: false },
     Local { id: "browser.import", on: BROWSER, key: ctrl(K::I), what: "Import", over_editor: false },

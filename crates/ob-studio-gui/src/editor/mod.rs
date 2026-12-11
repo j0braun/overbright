@@ -28,6 +28,7 @@ pub mod tree;
 pub mod tree_props;
 pub mod tree_races;
 pub mod undo;
+pub mod stream_tab;
 pub mod validate;
 pub mod viewport;
 pub mod views;

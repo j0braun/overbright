@@ -36,6 +36,41 @@ pub const NOTHING_TO_REVERT: &str = "Its look is not changed by this map mod";
 pub const MORE_TEXTURES: &str = "More: type to narrow the list";
 pub const TYPED_VALUE_WAITING: &str = "Enter or Apply uses it; Esc puts it back";
 
+/// The World dock's Streaming tab (docs/modding/studio.md, "Streaming check").
+pub const STREAM_FROM_CAMERA: &str = "From the camera";
+pub const STREAM_NO_ROAD: &str = "No road section here: the camera is off the region's roads";
+pub const STREAM_NOTHING: &str = "Nothing added or moved yet, so nothing can pop in.";
+pub const STREAM_ALL_GOOD: &str = "Every added or moved prop loads and draws where it is seen.";
+pub const STREAM_DRAWS: &str = "Draws";
+pub const STREAM_LOADS: &str = "Loads";
+pub const STREAM_SELECTED: &str = "Selected prop";
+pub const STREAM_COLLISION_OK: &str = "Its collision loads wherever the road is near it";
+pub const STREAM_COLLISION_GAP: &str = "A road near it does not load it: a car there passes through";
+pub const STREAM_NOTE: &str = "Measured from the region's section lists. The original's own memory budget is not traced: the size check compares with the largest set the original itself loads.";
+/// "From the camera: road section 121 · loads 38 sections (12.4 MB) · draws 21".
+pub fn stream_spot(road: u32, loads: usize, mb: f64, draws: usize) -> String {
+    format!("{}: road section {road} · loads {loads} sections ({mb:.1} MB) · draws {draws}", t(STREAM_FROM_CAMERA))
+}
+/// "Draws: 101, 102 … (+3)" and "Loads: …".
+pub fn stream_list(what: &'static str, sections: &[u32]) -> String {
+    const SHOWN: usize = 40;
+    let v: Vec<String> = sections.iter().take(SHOWN).map(u32::to_string).collect();
+    if sections.len() > SHOWN {
+        format!("{}: {} … (+{})", t(what), v.join(", "), sections.len() - SHOWN)
+    } else {
+        format!("{}: {}", t(what), v.join(", "))
+    }
+}
+/// "Selected prop XO_CONE: section 1407, drawn from 4 road sections; …".
+pub fn stream_item(name: &str, section: u32, from: usize, collision: &'static str) -> String {
+    format!("{} {name}: section {section}, drawn from {from} road section{}. {}", t(STREAM_SELECTED), if from == 1 { "" } else { "s" }, t(collision))
+}
+/// The fix's button.
+pub fn stream_fix(section: u32) -> String {
+    format!("Stream with section {section}")
+}
+pub const STREAM_FIX_HELP: &str = "Give this added prop the stream section that the most road sections around it draw: one step you can undo";
+
 pub const STUDIO: &str = "Overbright Studio";
 /// Shading modes of the 3D view and pop-out windows (docs/modding/studio.md, "Windows and shading").
 pub const VIEW_3D: &str = "3D view";
@@ -1911,6 +1946,17 @@ pub const ALL: &[&str] = &[
     CANCEL,
     CHECKING_PLACEMENT,
     CHECK_AGAIN,
+    STREAM_FROM_CAMERA,
+    STREAM_NO_ROAD,
+    STREAM_NOTHING,
+    STREAM_ALL_GOOD,
+    STREAM_DRAWS,
+    STREAM_LOADS,
+    STREAM_SELECTED,
+    STREAM_COLLISION_OK,
+    STREAM_COLLISION_GAP,
+    STREAM_NOTE,
+    STREAM_FIX_HELP,
     DELETE,
     KEEP,
     SHOW_IT_IN_THE_VIEW_ENTER,

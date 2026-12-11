@@ -2442,6 +2442,7 @@ impl Studio {
         let hud_rows = self.on_hud_rows() || (self.on_bench_rows() && !self.bench.typing());
         let bench_keys = self.on_bench_rows() && !self.bench.typing();
         let mut bench_run_key = false;
+        let mut stream_key = false;
         let mut bench_go: Option<bench::Start> = None;
         let mut bench_spin_key = false;
         let browser_chips = browser_rows && self.browser.focus < browser::FIRST_RESULT;
@@ -2542,6 +2543,12 @@ impl Studio {
             }
             egui::Event::Key { key: egui::Key::Escape, pressed: true, .. } if pick_armed => {
                 pick_cancel = true;
+                false
+            }
+            egui::Event::Key { key, pressed: true, modifiers, .. }
+                if editing && self.nav.workspace == Workspace::World && bindings::hit("stream.open", *key, modifiers) =>
+            {
+                stream_key = true;
                 false
             }
             egui::Event::Key { key, pressed: true, modifiers, .. } if bench_keys && bindings::hit("bench.run", *key, modifiers) => {
@@ -2734,6 +2741,11 @@ impl Studio {
                 egui::Key::Home => self.looks.to_end(false),
                 _ => self.looks.to_end(true),
             }
+        }
+        if stream_key {
+            self.nav.input = InputKind::Keyboard;
+            self.bottom_tab = BottomTab::Editor;
+            self.editor_pick_tab(crate::editor::stream_tab::TAB);
         }
         if bench_run_key {
             self.nav.input = InputKind::Keyboard;

@@ -1082,6 +1082,27 @@
       ]
     },
     {
+      "name": "props.stream",
+      "kind": "edit",
+      "summary": "Load and draw an added prop with a stream section (left out: the nearest placement's, as before)",
+      "args": [
+        {
+          "key": "key",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "Object"
+        },
+        {
+          "key": "section",
+          "type": "u32",
+          "required": "no",
+          "merge": false,
+          "label": "Stream section number"
+        }
+      ]
+    },
+    {
       "name": "props.swap",
       "kind": "edit",
       "summary": "Put another of the region's textures on one texture of a prop (to equal from takes the swap back)",

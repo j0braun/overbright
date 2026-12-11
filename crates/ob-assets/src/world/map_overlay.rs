@@ -225,9 +225,12 @@ impl World {
                         scenery[k].to = None;
                     }
                 }
-                (PropEdit::Add { id, solid, position, rotation, .. }, _) => {
+                (PropEdit::Add { id, solid, position, rotation, section, .. }, _) => {
                     match self.add_placement(solid, transform_of(*position, *rotation)) {
                         Some(i) => {
+                            if let Some(n) = section {
+                                self.placements[i].section = *n;
+                            }
                             self.map_overlay.first_added.get_or_insert(i);
                             self.map_overlay.added.insert(i, (folder.clone(), id.clone()));
                             if !has_prop(self, i) {
@@ -531,6 +534,7 @@ struct AddState {
     solid: Option<usize>,
     position: Vec3,
     rotation: Mat3,
+    section: Option<u32>,
     edit: u32,
     result: Option<AddResult>,
 }
@@ -832,7 +836,7 @@ impl AddsCtx<'_> {
             }
         };
         Some(AddResult {
-            placement: Placement { solid: s, low_solid, mid_solid, transform: t, section, flags, cull_radius },
+            placement: Placement { solid: s, low_solid, mid_solid, transform: t, section: a.section.unwrap_or(section), flags, cull_radius },
             template,
             source,
             prop,
@@ -932,12 +936,12 @@ impl World {
         for (k, e) in edits.iter().enumerate() {
             let edit = k as u32;
             match e {
-                PropEdit::Add { id, solid, position, rotation, .. } => {
+                PropEdit::Add { id, solid, position, rotation, section, .. } => {
                     let o = occurrences.entry(id).or_insert(0);
                     let serial = live.serial(id, *o);
                     *o += 1;
                     let solid = self.solid_named(solid);
-                    adds.push(AddState { serial, solid, position: *position, rotation: *rotation, edit, result: None });
+                    adds.push(AddState { serial, solid, position: *position, rotation: *rotation, section: *section, edit, result: None });
                     prev = serial;
                 }
                 PropEdit::Move { target, position, rotation } => match live.found(self, target) {
@@ -1015,7 +1019,7 @@ impl World {
         let mut next_index = n;
         for (k, a) in adds.iter().enumerate() {
             let old = old_at(a.serial).filter(|_| in_order).map(|o| (o, &live.adds[o as usize]));
-            let kept = old.filter(|(_, o)| o.solid == a.solid && o.position == a.position).and_then(|(ko, o)| {
+            let kept = old.filter(|(_, o)| o.solid == a.solid && o.position == a.position && o.section == a.section).and_then(|(ko, o)| {
                 let stale = o
                     .result
                     .as_ref()

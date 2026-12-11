@@ -1593,7 +1593,7 @@ mod tests {
         let scratch = crate::testkit::Scratch::new("testplay-without");
         let dir = scratch.path().to_path_buf();
         let exe = stand_in(&dir, "0.3");
-        let prop = |x: f32| ob_map::tools::map::format::PropEdit::Add {
+        let prop = |x: f32| ob_map::tools::map::format::PropEdit::Add { section: None,
             id: format!("a{x}"),
             region: "L4RA".into(),
             solid: "XO_CONE_01".into(),

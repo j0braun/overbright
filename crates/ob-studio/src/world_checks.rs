@@ -105,7 +105,7 @@ pub fn props_of(world: &World) -> Vec<Prop> {
 }
 
 /// The road sections (with a visible list) within `range` m of `at`, with their distance, that do not list `section`.
-fn blind(vis: &Visibility, lists: &HashMap<u32, &[u32]>, at: Vec2, section: u32, range: f32) -> Vec<(u32, f32)> {
+pub(crate) fn blind(vis: &Visibility, lists: &HashMap<u32, &[u32]>, at: Vec2, section: u32, range: f32) -> Vec<(u32, f32)> {
     let mut out = Vec::new();
     for (_, b) in vis.drivable() {
         let Some(list) = lists.get(&b.section) else { continue };
@@ -117,7 +117,7 @@ fn blind(vis: &Visibility, lists: &HashMap<u32, &[u32]>, at: Vec2, section: u32,
     out
 }
 
-fn visible_lists(vis: &Visibility) -> HashMap<u32, &[u32]> {
+pub(crate) fn visible_lists(vis: &Visibility) -> HashMap<u32, &[u32]> {
     vis.lists.iter().map(|l| (l.section, l.visible.as_slice())).collect()
 }
 

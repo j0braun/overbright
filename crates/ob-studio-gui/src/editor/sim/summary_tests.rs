@@ -46,7 +46,7 @@ fn the_summary_is_shown_and_walked_with_the_keyboard() {
             ..Default::default()
         });
         st.session.map.races = vec![crate::editor::validate::tests::sprint(&[(20.0, 0.0), (380.0, 0.0)])];
-        st.session.map.props.push(ob_map::tools::map::format::PropEdit::Add {
+        st.session.map.props.push(ob_map::tools::map::format::PropEdit::Add { section: None,
             id: "lamp1".into(),
             region: "L4RA".into(),
             solid: "LAMP_POST".into(),

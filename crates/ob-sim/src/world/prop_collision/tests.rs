@@ -120,7 +120,7 @@ fn with_mod(props: Vec<PropEdit>) -> World {
 }
 
 fn add(solid: &str, at: Vec3) -> PropEdit {
-    PropEdit::Add {
+    PropEdit::Add { section: None,
         id: "a".into(),
         region: "L4RA".into(),
         solid: solid.into(),

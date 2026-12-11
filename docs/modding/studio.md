@@ -1039,6 +1039,30 @@ move in the list; Enter (A) or a click runs the command or goes to the workspace
 goes straight there. An address Studio cannot follow (a mod you do not have, a screen this version lacks) is
 not followed silently: the window says why.
 
+## Streaming check
+
+World's dock has a **Streaming** tab (Ctrl+Shift+J opens it; the dock's tabs are reached by keyboard and pad as the others
+are) that answers "will my additions stream in". It shows, for the camera's spot: the road section under it, the
+sections the game loads there (the shared 2400, 2500 and 2600, the road's visible list and each listed section's
+other level of detail) with their size on the stream file, and the sections it draws. With one prop selected it says
+which section the prop is in, how many road sections draw it, and whether the roads near it load its collision.
+
+Below, the flags for the props the mod added or moved:
+
+- **pop-in**: a road section within sight of the prop does not draw its section, so the prop appears late or not at
+  all from there;
+- **collision gap**: a road section within 30 m of the prop does not load its section, so a car there passes through
+  it (inferred from the loader, not seen in the original);
+- **size**: a spot would load more than the largest set the original itself loads in the region (the original's own
+  pool size is not traced, so the check does not claim a limit).
+
+An addition's flag has **Stream with section N**: the section that the most road sections around it draw. It is one
+history step (Ctrl+Z takes it back) and is kept in the mod as `section = N` on the prop's `[prop.add]` entry, and
+as the command `props stream`. A mod without it behaves as before: an addition takes its nearest placement's
+section. A moved original keeps its own section; its flag says where it pops in from. The rules and the addresses
+they were read from are in `docs/original/streaming.md`; `ob_studio::streaming` holds them and its tests seed a
+pop-in, flag it, fix it and read the section back from the drawn set.
+
 ## Checks
 
 `cargo test -p ob-studio-gui studio` draws the window headless at every size of the resolution matrix (and at

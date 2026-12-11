@@ -43,6 +43,7 @@ pub mod strings;
 pub mod validate;
 pub mod vcs;
 pub mod vcs_merge;
+pub mod streaming;
 pub mod world_checks;
 pub mod writer_bugs;
 

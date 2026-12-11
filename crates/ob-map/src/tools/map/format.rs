@@ -300,6 +300,9 @@ pub enum PropEdit {
         position: Vec3,
         #[serde(with = "glam_json::mat3")]
         rotation: Mat3,
+        /// The stream section the prop loads and draws with; none: the section of the nearest placement.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        section: Option<u32>,
     },
 }
 
@@ -720,7 +723,7 @@ impl MapMod {
                     m.props.push(PropEdit::Delete { target: prop_ref(b)? });
                 }
                 "prop.add" => {
-                    b.check_keys(&["id", "region", "solid", "position", "rotation"])?;
+                    b.check_keys(&["id", "region", "solid", "position", "rotation", "section"])?;
                     // No `id`: the default, given once all adds are read.
                     let id = match b.one("id")? {
                         Some((v, _)) if valid_id(v) => v.to_string(),
@@ -737,6 +740,10 @@ impl MapMod {
                         solid: solid(s, sl)?,
                         position: vec3(p, pl)?,
                         rotation: rotation(ro, rol)?,
+                        section: match b.one("section")? {
+                            Some((v, l)) => Some(v.parse().map_err(|_| FormatError { line: l, message: format!("`{v}` is not a section number") })?),
+                            None => None,
+                        },
                     });
                 }
                 "look" => {
@@ -989,7 +996,7 @@ impl MapMod {
                     s.push_str("\n[prop.delete]\n");
                     target(&mut s, t);
                 }
-                PropEdit::Add { id, region, solid, position, rotation } => {
+                PropEdit::Add { id, region, solid, position, rotation, section } => {
                     adds += 1;
                     s.push_str("\n[prop.add]\n");
                     if *id != default_add_id(adds) {
@@ -1001,6 +1008,9 @@ impl MapMod {
                         v3(*position),
                         rot(*rotation)
                     );
+                    if let Some(n) = section {
+                        let _ = writeln!(s, "section = {n}");
+                    }
                 }
             }
         }

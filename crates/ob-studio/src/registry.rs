@@ -268,6 +268,12 @@ pub const COMMANDS: &[Command] = &[
         args: &[KEY],
     },
     Command {
+        name: "props.stream",
+        kind: CommandKind::Edit,
+        summary: "Load and draw an added prop with a stream section (left out: the nearest placement's, as before)",
+        args: &[KEY, f("section", U32, Req::No, "Stream section number")],
+    },
+    Command {
         name: "props.swap",
         kind: CommandKind::Edit,
         summary: "Put another of the region's textures on one texture of a prop (to equal from takes the swap back)",
@@ -1315,6 +1321,7 @@ pub fn command_of(op: &Op) -> &'static str {
         Op::Add { .. } => "props.add",
         Op::Duplicate { .. } => "props.duplicate",
         Op::DropToGround { .. } => "props.drop",
+        Op::StreamWith { .. } => "props.stream",
         Op::SwapTexture { .. } => "props.swap",
         Op::TintProp { .. } => "props.tint",
         Op::RevertLook { .. } => "props.look.reset",
