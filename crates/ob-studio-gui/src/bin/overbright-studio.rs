@@ -1221,6 +1221,13 @@ impl ApplicationHandler<UserEvent> for Runner {
     }
 }
 
+/// A window run opens where `--workspace` says (the launcher's Open in Studio asks for World); without it, Home.
+fn start_workspace(s: &mut Studio, cli: &Cli) {
+    if let Some(w) = cli.workspace {
+        s.open_on(w);
+    }
+}
+
 fn window(cli: Cli) -> Result<()> {
     let el = EventLoop::<UserEvent>::with_user_event().build()?;
     let proxy = el.create_proxy();
@@ -1228,10 +1235,35 @@ fn window(cli: Cli) -> Result<()> {
     let pads = gilrs::Gilrs::new().ok();
     let mut studio = studio;
     studio.windows = Windows::load();
+    start_workspace(&mut studio, &cli);
     let mut r = Runner { proxy, studio, win: None, pops: Vec::new(), pad_to: None, saved_at: None, pads, repaint_at: None, error: None, stick: None };
     el.run_app(&mut r)?;
     match r.error {
         Some(e) => Err(e),
         None => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What the launcher starts for Open in Studio: the window run comes up on the workspace it asked for.
+    #[test]
+    fn a_window_run_starts_on_the_workspace_asked_for() {
+        let dir = std::env::temp_dir().join(format!("ob-studio-start-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let args = ["--maps", dir.to_str().unwrap(), "--workspace", "world"];
+        let cli = parse(args.iter().map(|a| a.to_string())).unwrap();
+        let mut s = Studio::new(dir.clone(), None);
+        s.create_mod("start-here", "Start here").expect("made");
+        start_workspace(&mut s, &cli);
+        assert_eq!(s.nav.workspace, Workspace::World);
+        let none = parse(["--maps", dir.to_str().unwrap()].iter().map(|a| a.to_string())).unwrap();
+        let mut s = Studio::new(dir.clone(), Some("start-here"));
+        start_workspace(&mut s, &none);
+        assert_eq!(s.nav.workspace, Workspace::Home);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
