@@ -674,19 +674,7 @@ impl Page {
         let span = self.span();
         // The scroll bar: a thumb the size of what is in view, dragged to scroll.
         let content = total as f32 * ROW_H;
-        if content > body.height() {
-            let track = Rect::from_min_max(pos2(body.right() - 8.0, body.top()), body.max);
-            let thumb_h = (body.height() * body.height() / content).max(24.0);
-            let room = (track.height() - thumb_h).max(1.0);
-            let at = track.top() + self.scroll / (content - body.height()) * room;
-            let thumb = Rect::from_min_size(pos2(track.left() + 2.0, at), vec2(4.0, thumb_h));
-            let grab = ui.interact(track, egui::Id::new("data-scroll"), egui::Sense::drag());
-            if grab.dragged() {
-                self.scroll += grab.drag_delta().y / room * (content - body.height());
-                self.scroll = self.scroll.clamp(0.0, content - body.height());
-            }
-            p.rect_filled(thumb, 2.0, rgb(t.dim).gamma_multiply(if grab.hovered() || grab.dragged() { 0.9 } else { 0.5 }));
-        }
+        super::draw::v_scrollbar(ui, body, egui::Id::new("data-scroll"), &mut self.scroll, content);
         // The sideways scroll bar along the foot of the rows.
         if content_w > width {
             let track = Rect::from_min_size(pos2(x0, body.bottom() - 8.0), vec2(width, 8.0));

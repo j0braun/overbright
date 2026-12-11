@@ -22,6 +22,21 @@ and its schema export (`crates/ob-studio/schema/studio.json`) use, so `help` is 
 
 | Command | Kind | What it does |
 |---|---|---|
+| `saves list` | read | The game's profiles (read only) and Studio's working copies |
+| `saves show` | read | A profile or its working copy read into career, cars, unlocks, statistics and settings, with the check on open |
+| `saves copy` | run | Make a working copy of a profile in Studio's folder (the profile is only read) |
+| `saves set` | run | Change a field of a working copy (`--field`, `--value`; written with `--yes`, after a backup); experimental fields are marked. A part (`part.career.1.0x09`, value a part's name or hash) and an owned part (`slot.1.own.0x09.TSUNAMI`, on or off) are checked against the game's part tables (`--game`) |
+| `saves parts` | read | The parts a car of a working copy takes (`--car career 1`): the slots it can change, or one `--slot`'s parts with hash, level, owned bit, fitted and owned |
+| `saves compare` | read | What differs between a working copy and its profile (`--with profile`) or its earlier state (`--with backup`), or between any two profiles or copies (`--name` and `--with` each `profile:NAME`, `copy:NAME` or a name) |
+| `saves cars` | read | The cars a career slot can be changed to (`saves set --field slot.1.car`) |
+| `saves duplicate` | run | A second working copy under another name (`--to`) |
+| `saves rename` | run | Another name for a working copy (`--to`) |
+| `saves remove` | destructive | Remove a working copy and its backups (`--yes`) |
+| `saves restore` | run | Put one of a copy's backups back (`--backup N`) |
+| `saves export` | run | Write a copy as `<to>/<NAME>/<NAME>` for a test run; refused in the game's profile folder |
+| `saves sets` | run | Profile sets: `--action list`, `make`, `export`, `restore`, `remove` |
+| `saves undo` | run | Put a working copy back to before its last apply |
+| `saves fields` | read | The fields `saves set` writes, verified or experimental, and the read-only fields with the reason each is locked |
 | `props move` | edit | Move a prop (`--key`, `--position`, and `--heading` or `--rotation`) |
 | `props delete` | edit | Hide an original prop or remove an added one |
 | `props reset` | edit | Put an original prop back as the original has it |

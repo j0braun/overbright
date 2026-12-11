@@ -187,6 +187,7 @@ impl Studio {
             Workspace::Conflicts if a == Area::View => _ = self.conflicts.step_focus(if end { 1000 } else { -1000 }),
             Workspace::Extensions if a == Area::View => _ = self.extensions.step_focus(if end { 1000 } else { -1000 }),
             Workspace::Automation if a == Area::View => _ = self.automation.step_focus(if end { 1000 } else { -1000 }),
+            Workspace::Saves if a == Area::View => _ = self.saves.step_focus(if end { 1000 } else { -1000 }),
             Workspace::Looks if a == Area::View => {
                 self.looks.focus = if end { self.looks.lines().saturating_sub(1) } else { 0 }
             }
@@ -246,6 +247,7 @@ impl Studio {
             Workspace::Conflicts => self.conflicts.step_focus(d),
             Workspace::Extensions => self.extensions.step_focus(d),
             Workspace::Automation => self.automation.step_focus(d),
+            Workspace::Saves => self.saves.step_focus(d),
             Workspace::Settings => self.settings.step_focus(d),
             _ => false,
         }

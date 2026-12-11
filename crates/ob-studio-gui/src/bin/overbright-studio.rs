@@ -5,7 +5,7 @@
 //! overbright-studio [--mod <name|folder>] [--region <code>] [--maps <dir>]  the window, with that mod open (its folder name in the
 //!                                                        mods folder, or its folder's path)
 //! overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>]
-//!                   [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck]
+//!                   [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions|saves] [--input mouse|keyboard|xbox|playstation|deck]
 //!                   [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address]
 //!                   [--run NAME] [--compare NAME] [--car ID] [--at SECONDS] [--dyno CAR]
 //!                   [--bench-view turntable|launch|dyno|compare|runs|find] [--bench-car CAR] [--bench-with CAR] [--bench-go prove|find]
@@ -36,7 +36,7 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
-const USAGE: &str = "usage: overbright-studio [--mod <folder>] [--region <code>] [--maps <dir>]\n       overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>] [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck] [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--keys N [--keys-clash]] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--open-row] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial 1-6] [--race-tutorial 1-7] [--dyno CAR] [--bench-view turntable|launch|dyno|compare|runs|find] [--bench-car CAR] [--bench-with CAR] [--bench-go prove|find]";
+const USAGE: &str = "usage: overbright-studio [--mod <folder>] [--region <code>] [--maps <dir>]\n       overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>] [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions|saves] [--input mouse|keyboard|xbox|playstation|deck] [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--keys N [--keys-clash]] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--saves-profiles DIR] [--saves-work DIR] [--saves-open NAME] [--saves-section career|cars|unlocks|stats|settings|compare] [--saves-edit FIELD=VALUE] [--saves-against profile|backup|NAME] [--saves-apply] [--saves-last] [--open-row] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial 1-6] [--race-tutorial 1-7] [--dyno CAR] [--bench-view turntable|launch|dyno|compare|runs|find] [--bench-car CAR] [--bench-with CAR] [--bench-go prove|find]";
 
 #[derive(Default)]
 struct Cli {
@@ -103,6 +103,20 @@ struct Cli {
     bottom_tab_agents: bool,
     /// The Extensions page with the install dialog for this folder or .zip (a `--shot`).
     install_from: Option<String>,
+    /// The Saves page: the folder of profiles to read, the folder for copies, the profile to open a copy of, the
+    /// part shown and the edits typed as `field=value` (`--saves-profiles`, `--saves-work`, `--saves-open`,
+    /// `--saves-section`, `--saves-edit`, a `--shot`).
+    saves_profiles: Option<String>,
+    saves_work: Option<String>,
+    saves_open: Option<String>,
+    saves_section: Option<String>,
+    /// What the Compare part compares with (`--saves-against`, a `--shot`): profile, backup or another profile or copy.
+    saves_against: Option<String>,
+    saves_edit: Vec<String>,
+    /// Apply the draft after the edits, so the page shows the apply summary (`--saves-apply`, a `--shot`).
+    saves_apply: bool,
+    /// Put the focus on the Saves page's last row, so the page is scrolled to it (`--saves-last`, a `--shot`).
+    saves_last: bool,
     /// Runs: the bottom tab shown (`--editor-tab telemetry|performance`, a `--shot`).
     editor_tab: Option<String>,
     /// The map editor's own shot options, as the editor reads them (`--tool`, `--view`, `--light`, `--tab`, `--sim`,
@@ -197,6 +211,14 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Cli> {
                 })
             }
             "--install-from" => c.install_from = Some(val("--install-from")?),
+            "--saves-profiles" => c.saves_profiles = Some(val("--saves-profiles")?),
+            "--saves-work" => c.saves_work = Some(val("--saves-work")?),
+            "--saves-open" => c.saves_open = Some(val("--saves-open")?),
+            "--saves-section" => c.saves_section = Some(val("--saves-section")?),
+            "--saves-against" => c.saves_against = Some(val("--saves-against")?),
+            "--saves-edit" => c.saves_edit.push(val("--saves-edit")?),
+            "--saves-apply" => c.saves_apply = true,
+            "--saves-last" => c.saves_last = true,
             "--bottom-tab" => match val("--bottom-tab")?.as_str() {
                 "agents" => c.bottom_tab_agents = true,
                 v => bail!("--bottom-tab {v}?"),
@@ -409,6 +431,44 @@ fn run_shot(cli: &Cli) -> Result<()> {
             s.load_lists(folder.as_deref());
             if let Some(from) = &cli.install_from {
                 s.extensions.show_install(from);
+            }
+        }
+        if w == Workspace::Saves {
+            if let (Some(p), Some(d)) = (&cli.saves_profiles, &cli.saves_work) {
+                s.saves.saves.set_roots(p.into(), d.into());
+                // Car names and the part picker from NFSU2_ROOT only (never the kept game folder), so a shot is
+                // the same on every machine that gives the same game.
+                s.saves.saves.set_game(std::env::var_os("NFSU2_ROOT").filter(|v| !v.is_empty()).map(Into::into));
+            }
+            if let Some(n) = &cli.saves_open {
+                s.saves.saves.open_named(n)?;
+            }
+            for e in &cli.saves_edit {
+                s.saves.saves.edit_text(e)?;
+            }
+            if let Some(a) = &cli.saves_against {
+                s.saves.saves.set_against_named(a)?;
+            }
+            if let Some(sec) = &cli.saves_section {
+                s.saves.saves.set_section_named(sec)?;
+                // The first row of the part (the parts picker on Cars), so the page scrolls to it; after the edits,
+                // which put the Draft row above it.
+                use ob_studio_gui::studio::saves::Id;
+                let rows = s.saves.lines();
+                let at = rows
+                    .iter()
+                    .position(|l| matches!(l, ob_studio_gui::studio::lists::Line::Save(Id::PickPart(_))))
+                    .or_else(|| rows.iter().position(|l| matches!(l, ob_studio_gui::studio::lists::Line::Save(Id::PickCar(_)))).filter(|_| sec.as_str() == "cars"))
+                    .or_else(|| rows.iter().position(|l| matches!(l, ob_studio_gui::studio::lists::Line::Save(Id::Edit(_) | Id::Part(_) | Id::CompareWith | Id::Against))));
+                s.saves.focus = at.unwrap_or(s.saves.focus);
+            }
+            if cli.saves_last {
+                s.saves.step_focus(10_000);
+            }
+            if cli.saves_apply
+                && let ob_studio_gui::studio::saves::Act::Note(n) = s.saves.saves.activate(ob_studio_gui::studio::saves::Id::Draft, 0)
+            {
+                s.saves.note = n;
             }
         }
         if w == Workspace::Automation {

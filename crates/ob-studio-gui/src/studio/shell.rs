@@ -143,6 +143,8 @@ pub struct Studio {
     /// The Conflicts page and the Extensions page ([`super::lists`]).
     pub conflicts: super::lists::Page,
     pub extensions: super::lists::Page,
+    /// The Saves page.
+    pub saves: super::lists::Page,
     /// The Automation page.
     pub automation: super::automation::Page,
     /// The Browser workspace.
@@ -277,6 +279,7 @@ impl Studio {
             agents: super::agents::Page::new(maps.clone()),
             conflicts: super::lists::Page::new(maps.clone(), super::lists::Which::Conflicts),
             extensions: super::lists::Page::new(maps.clone(), super::lists::Which::Extensions),
+            saves: super::lists::Page::new(maps.clone(), super::lists::Which::Saves),
             automation: super::automation::Page::new(maps.clone()),
             browser: browser::Page::new(),
             kept_target: None,
@@ -486,6 +489,10 @@ impl Studio {
         if w == Workspace::Agents {
             let f = self.open_mod().map(|m| m.folder.clone());
             self.agents.load(f.as_deref());
+        }
+        if w == Workspace::Saves {
+            // Only here: the game's profile folder is read when the page is opened, not before.
+            self.saves.load(None);
         }
         if matches!(w, Workspace::Conflicts | Workspace::Extensions) {
             let f = self.open_mod().map(|m| m.folder.clone());
@@ -1778,6 +1785,7 @@ impl Studio {
         match self.nav.workspace {
             Workspace::Conflicts => self.conflicts.typing(),
             Workspace::Extensions => self.extensions.typing(),
+            Workspace::Saves => self.saves.typing(),
             _ => false,
         }
     }
@@ -1793,13 +1801,14 @@ impl Studio {
         match self.nav.workspace {
             Workspace::Conflicts => Some(&mut self.conflicts),
             Workspace::Extensions => Some(&mut self.extensions),
+            Workspace::Saves => Some(&mut self.saves),
             _ => None,
         }
     }
 
     /// The Conflicts or Extensions page has the keys: its view has focus and nothing else is typed.
     pub(super) fn on_lists_rows(&self) -> bool {
-        matches!(self.nav.workspace, Workspace::Conflicts | Workspace::Extensions)
+        matches!(self.nav.workspace, Workspace::Conflicts | Workspace::Extensions | Workspace::Saves)
             && self.nav.area == Area::View
             && self.nav.level != Level::Menu
             && !self.nav.find_open
@@ -2407,6 +2416,7 @@ impl Studio {
             || self.mod_page.editing.is_some()
             || self.conflicts.typing() && self.nav.workspace == Workspace::Conflicts
             || self.extensions.typing() && self.nav.workspace == Workspace::Extensions
+            || self.saves.typing() && self.nav.workspace == Workspace::Saves
             || (self.nav.workspace == Workspace::Automation && self.automation.is_typing())
             || (self.nav.workspace == Workspace::Data && self.data.typing())
             || (self.nav.workspace == Workspace::Bench && self.bench.typing());
@@ -3706,10 +3716,14 @@ impl Studio {
                     self.refresh_mod(&f);
                 }
             }
-            w @ (Workspace::Conflicts | Workspace::Extensions) => {
+            w @ (Workspace::Conflicts | Workspace::Extensions | Workspace::Saves) => {
                 let focused = self.nav.area == Area::View && self.nav.legend();
                 let time = self.time();
-                let page = if w == Workspace::Conflicts { &mut self.conflicts } else { &mut self.extensions };
+                let page = match w {
+                    Workspace::Conflicts => &mut self.conflicts,
+                    Workspace::Saves => &mut self.saves,
+                    _ => &mut self.extensions,
+                };
                 page.draw(ui, inner, focused, time);
                 if std::mem::take(&mut page.changed)
                     && let Some(f) = self.open_mod().map(|m| m.folder.clone())

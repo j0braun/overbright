@@ -47,6 +47,7 @@ pub mod keymap;
 pub mod keys_page;
 pub mod jobs;
 pub mod lists;
+pub mod saves;
 pub mod layout;
 pub mod looks;
 pub mod memory;
@@ -78,6 +79,8 @@ mod windows_tests;
 mod agents_tests;
 #[cfg(test)]
 mod lists_tests;
+#[cfg(test)]
+mod saves_tests;
 #[cfg(test)]
 mod automation_tests;
 #[cfg(test)]

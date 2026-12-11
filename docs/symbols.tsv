@@ -201,6 +201,7 @@ address	kind	name	description	confidence	doc_ref
 0x501100	function	GPS_GetState	GPS state	verified	formats.md:10162
 0x501690	function	Career_GetWorldChallenge	running world challenge	inferred	formats.md:6055
 0x5022C0	function	CarLot_TypeAllowed	career car lot type filter	verified	formats.md:9147
+0x502310	function	Career_BrandInPartTable	whether a brand hash is one of the performance packages' brands (table 0x8383F8, count 0x8383FC)	verified	formats/saves-options.md (Known fields)
 0x503E10	function	Career_AddBrand	brand list add on buying	verified	formats.md:2013
 0x50C8D0	function	UI_MagazineReward_Open	opens UI_MagazineReward	verified	formats.md
 0x50CA00	function	FEObject_Hide	sets FE object hidden bit down a group	verified	formats.md:3960
@@ -256,6 +257,7 @@ address	kind	name	description	confidence	doc_ref
 0x529BE0	function	SMS_OnOutrun	outrun won/lost message	verified	formats.md:6025
 0x529C50	function	SMS_TriggerMessage	condition-15 trigger message	verified	formats.md:6057
 0x52A020	function	Customize_CategoryLocked	category lock	inferred	formats.md:5344
+0x52A800	function	Garage_MakeRankedCars	the six Ranked records (garage +0x8130, stride 0x438, filter 0x10) and their count garage +0x9A80 = 6	verified	formats/saves-options.md (Known fields)
 0x52B3B0	function	FE_MoveFocus	move focus	verified	formats.md:4044
 0x52BDD0	function	FEScript_Interpolate	script track interpolate	verified	formats.md:4006
 0x52C5E0	function	FE_TraverseGroups	FE object traversal/queue for groups	verified	formats.md:4290

@@ -83,11 +83,14 @@ tests `tests/native_save.rs`, selftest `selftest_profiles`.
     0x7FFE the slot count (+0x812C, 5). 0x8002: six records (garage
     +0x8130, stride 0x438, 0x434 bytes saved: head, car record, memory
     +0x430 and +0x434), filter 0x10 (Ranked) with full sets of parts.
-    0x993A garage +0x9A80 (0; **open**).
+    0x993A garage +0x9A80: the Ranked records' count, 6 (0x52A800 sets it after
+    writing the six records; read only by the garage's loader 0x516850, which
+    copies it back; 6 in every save of the fixtures; **verified**). The 12 heads at
+    garage +0x9A84 (+8 the id, 0x503590 looks an id up among them) are not saved.
   * The car record (**verified**; 0x503950 fills one from a ride): +0x00
     1 once filled, +0x04 0, +0x08 the car type's bin hash (bin_hash
     ("PEUGOT") for the 206), +0x0C + 4·slot the part in each of the 0xAA
-    slots (the part's two 16-bit halves, 0 none; up to +0x2B4, so
+    slots (the part's hash, part +0x00, 0 none; see "Known fields"; up to +0x2B4, so
     +0x258…+0x2B3 are slots 0x93…0xA9) — every slot, stock ones included;
     +0x2B4 the 0x94-byte upgrade state from the ride's +0x2F0 (ten
     category levels, +0x28 + 4i the performance-unique flags, +0x50 + id
@@ -100,7 +103,11 @@ tests `tests/native_save.rs`, selftest `selftest_profiles`.
   * 0x993E career 0x85AD40 (0x514530 / 0x529240): eight stage records of
     0x101 (career +0x72D8, stride 0x104, 0x500FA0): +0x00 35 normal wins,
     +0x8C 4 sponsor wins, +0x9C 10 URL wins (each the event's hash +8, filed by
-    0x513390 by category +0x34: 3 and not SUV, 1, 2), +0xC4 six dwords,
+    0x513390 by category +0x34: 3 and not SUV, 1, 2), +0xC4 six dwords (the
+    milestones whose photo shoot was done in the stage, each its hash +0x20;
+    0x5410A0 fills the first free one from the reward 0x541220; the reset 0x500700,
+    the save 0x500FA0, the loader 0x514400 and the copy 0x511900 are its only other
+    users; 0 to 6 set in the fixtures),
     +0xDC outruns won, +0xE0 reputation (f32), +0xE4 its race count, +0xE8
     five pointers saved as bin_hash of the name their first u16 indexes in
     the string table 0x838428 (+0xE8 the signed sponsor), +0xFC completed
@@ -110,8 +117,8 @@ tests `tests/native_save.rs`, selftest `selftest_profiles`.
     the career only when that is the current stage; only the record reset
     0x500700 clears it; **verified**; the clone's `Profile::stage_done`),
     +0xFD the definition's +0x100 as a signed byte widened to a dword (the
-    stage number; 0 with no definition). +0xC4 and +0xEC…+0xF8 are 0 in
-    every save (**not traced**; the copy 0x511940 moves them with the rest).
+    stage number; 0 with no definition). +0xEC…+0xF8 are 0 in every save
+    (no writer found; "Known fields", 7).
     Then (0xA146…) the bank +0x7134, +0x8868 Jump to Garage, +0x872C races
     entered, +0x873E / +0x873F, the stage +0x7AF8, the visit table +0x7AFC
     count and +0x7B00 0x180 × (hash, 4 bytes: +4 visited, 0x512FF0; +6 state,
@@ -396,6 +403,144 @@ tests `tests/native_save.rs`, selftest `selftest_profiles`.
   cars and Back to the car select: see the next section.
 * **Not done** (open): see the next section (2026-10-31) for the records,
   the save points, Delete Tuned Car and the Quick Race customize path.
+
+### Known fields the Studio save editor reads and writes
+
+The Saves page and the `saves` commands of Studio ([docs/modding/studio.md](../modding/studio.md), "Saves") read a
+profile through the offsets above and write only into a working copy. A field is written without a label when its
+reader and writer were traced in SPEED2.EXE and an edited copy loaded in the original under Wine with the value
+(both kinds of evidence below); **experimental** when the copy loads as written but what the game does with the
+value is only partly traced; not written at all when either is missing.
+
+| Field | Where | State |
+|---|---|---|
+| Money | career bank (`CASH`), a signed 32-bit number | verified; written, capped at 999,999,999 |
+| Stage | career +0x7AF8 (`STAGE`), 0 prologue to 6 career complete | verified |
+| Stage record completed | stage record +0xFC | verified (the stage end check's latch) |
+| Slot locked | career slot +0x430 | verified |
+| A part in a car record's slot | record +0x0C + 4 slot: the part's hash | verified; written only as a part the game's reader finds for that car in that slot (checked against the game's part tables), or 0 in a slot without a stock part |
+| Owned parts | career slot extra block, the owned-part bit sets | verified; written as the bit a named part sets (parts sharing the bit are owned together) |
+| The car in a career slot | slot record +0x08 (type hash), the record, the extra block, head +8 (rating) | verified: written as the car lot's trade-in leaves a slot (§9) |
+| Races entered, driving time, reputation, outruns, money spent | career +0x872C, +0x8764 (f32 s), stage record +0xE0 / +0xDC, slot X+0x3BC | **experimental**: loaded raw, no clamp (below) |
+| Difficulty, autosave, save prompts, volumes | profile settings | **experimental**: loaded raw; difficulty 0..2 only (below) |
+| Paint and vinyl ownership | none: paint slots keep no bit | nothing to write (below) |
+| Brand list | slot X+0x2AC, 0x44 hashes | read; not written (below) |
+| Visit table +5 / +7, stage +0xEC…+0xF8, garage +0x9A80 | see below | not written |
+
+Everything the editor shows and does not write is listed with its reason in `ob_studio::saves::locked` (the window
+prints it under the field, `saves fields` lists it): §3 paint and vinyl ownership (nothing to write), §5 the brand list
+(not traced yet: its effect on the decal screens was not seen), §6 the visit table (+5 the game's own record of a dialog
+shown, +7 padding, the event state +6 the game's own record), §7 the stage dwords (not traced yet) and the Ranked count
+(the game's own record).
+
+A copy written by the editor is checked by reading it back (container, header checksum and every changed value) before
+the old bytes are replaced; the sections' checksums are recomputed on every write.
+
+**1. A part in a car record's slot** (**verified**). Writer 0x503950: for each of the 0xAA slots it stores the first
+dword of the ride's part in that slot (0x610300: ride +0x590 + 4 slot), that is the part's hash (part +0x00, the
+0x34604 records of 0x0E bytes), or 0 with none; the car type's hash goes to +0x08. Reader 0x503880: it sets the ride
+to the car type (0x610280), fits the stock parts (0x637050), then for each slot looks the value up with
+0x61B990(car, slot, value, 0, −1): among the parts of the slot's part type (table 0x802960) in the car's two slot
+groups (0x6101F0), any upgrade level, the group's exclusions (EXCLUDE_UG1 / UG2 / SUV, 0x61B680) applied; and fits
+what it finds with 0x631D30(slot, part), also when it finds nothing: a value that names no part of the car, or 0,
+leaves the slot **empty** (not the stock part); slots 0x61…0x68 are skipped by 0x631D30. So the allowed values are the
+hashes of the parts the car takes in that slot (`ob_formats::parts::PartDb::find`, `ob_studio::saves::parts`), and 0
+only where the car has no stock part. **Observed** (private Wine copy, the original's stage-2 save `stage2_url1` with
+the editor's `part.career.1.0x09=COBRA` and `part.career.1.0x40=1A`, and by hand slot 0x0C = 0xDEADBEEF): "Load
+complete."; the record in memory (garage slot 1 +0x18, 0x8406FC) held the three values; in the garage's parts storage the
+ride 0x8392C0's parts were slot 9 → the part record whose hash is 0xE6430012 (COBRA, shown on the car), slot 0x40 → 0x342B915D (vinyl
+1A), slot 0x0C → none (the 206's stock spoiler gone). The editor refuses 0xDEADBEEF and 0 in that slot.
+
+**2. Owned-part bits** (**verified**). 0x503D50 sets and 0x503DB0 tests a part's bit (the numbering 0x503B10 described
+above, `NativeContext::owned_bits`; every part's (byte, mask) is listed by `saves parts --slot`). The shops call the
+test through 0x52A020 / 0x515500: the garage's parts storage (mask 2) lists a slot's level-0 parts and the owned ones,
+a shop (mask 6) also the ones its cost category unlocks (0x515360). Bought visual parts set the bit of the current
+slot's car (0x528A00: price off the bank, 0x503D50, price added to the money spent). **Observed**: the same copy with
+the editor's `slot.1.own.0x09.TSUNAMI` and `slot.1.own.0x09.SPEEDLINE` (bytes 0x299 / 0x29A, mask 0x40, of the slot's
+saved extra block): memory X+0x294… = 00 40 40 00, and Garage → Change Parts → Change Body Parts → Hoods listed STOCK,
+TSUNAMI, SPEEDLINE and nothing else (COBRA, fitted but not owned, is not listed). The original's own `stage2_body`
+save holds the bits the clone computes for its purchases (test `part_group_owned_bits`).
+
+**3. Vinyl and paint ownership.** Slots 0x3F (paint) and 0x44…0x47, 0x49 (the other paint slots) keep no bit
+(0x503D50 / 0x503DB0 skip them; 0x501D70 gives paint its own cost categories); the graphics shop's purchase
+(0x547580) marks every other part bought. So a paint is never owned: whether it is on sale is the cost category's
+unlock (0x515360: an event won, or the stage's normal, URL or sponsor wins, from the cost table 0x34A1C; the contest
+vinyls' category 0x44 also with the cheat 0x579D70). Vinyls (0x40…0x43) do have owned bits (as in 2.) and are
+listed in a shop when owned or unlocked (0x545930 → 0x52A020). Nothing else is stored, so the editor has no paint
+ownership to write; a vinyl is owned like any part (`slot.N.own.0x40.<vinyl>`).
+
+**4. Layers and colours** (**verified**, as 1.). Slots 0x40…0x43 hold the four vinyl layers' part hashes (slot type
+of 0x40, the car's vinyl parts, 0 an empty layer) and 0x4D…0x5C the vinyl colours, four per layer (0x4D + 4 layer + i,
+the slot's parts of brand VINYL, 0x50F440 / 0x50F5B0). The reader treats them as any slot: a hash it does not find
+leaves the layer or colour empty. Observed: vinyl 1A on layer 0x40 loaded as the part 0x342B915D.
+
+**5. The brand list** (read, **not written**). 0x503E10 (performance purchase 0x521B10 / 0x54FE60, the part
+package's brand +0x34) sets the part's performance bit (X+0x15C) and appends the brand hash to the first free of the
+0x44 entries at X+0x2AC (duplicates kept). Its only reader is 0x529E90: a brand that is in the brand table
+0x8383F8 (0x502310) counts as unlocked when any career slot with a car of its own has it in its list; 0x529F10 and
+the graphics shop's decal test 0x53B510 / 0x534120 use it, so the list unlocks the decals of the brands whose parts
+were bought (the cheat flag 0x838464 unlocks all). Observed: a brand written into the list loads as written
+(0x840DC4). Not written: the decal screens were not reached under Wine to see the effect.
+
+**6. Visit table +5 / +7.** +5 bit 0 is set by 0x5011C0 the first time the player enters a milestone's spot (while no
+engage is under way, 0x861E78; it then copies the marker, 0x500B00, and opens the engage dialog, state 0x11) and is
+read only there, so a set bit keeps that spot from opening the dialog again; in the fixtures it is set on the
+milestones that were reached (all 27 completed ones of the finished career; values 0 and 1). +7 has no reader or
+writer besides the block copies (save, the loader 0x529240, the reset): padding, 0 in every save. Neither is written:
++5 is the game's own record of a dialog shown, and an "unlock" of an event is its state +6 (1 won), not +5.
+
+**7. Stage dwords and the garage tail.** +0xC4: the covers list (above). +0xEC…+0xF8: four more of the five pointers
+saved as name hashes (+0xE8 the signed sponsor); no writer was found besides the reset, the copy and the loader, and
+they are 0 in every save (**open**, not written). Garage +0x9A80: the Ranked records' count (6, above; not written).
+The 12 heads at +0x9A84 are not in the save.
+
+**8. Values outside what the game's own saves hold.** The loader 0x529240 / 0x514400 / the slot loader copy every
+scalar as it is; nothing is clamped on load. **Observed** (a copy of `stage4_start` with races 0xFFFFFFFF, driving
+time 1e9, bank 0xFFFFFFF0, difficulty 7, volume 1 = 5.0, stage 3 reputation −500 and outruns 0xFFFFFFFF, money spent
+0xFFFFFFFF, a brand): "Load complete.", no crash, each value in memory as written, and the garage shows the bank as
+"-16" (the bank is signed). What the game then does, by code: races entered is only increased (0x541177, a u32 that
+wraps) and shown by the stats (0x528A70); the driving time is an f32 of seconds that each free-roam frame adds to
+(0x5513C2) and that times the messages (0x529760); the outruns are compared with a milestone's goal (0x527A08, signed
+compare); the money spent is shown with a signed `%d` (0x4E1520 → 0x4CC250). The difficulty is copied to the race
+setup 0x89E7F4 and indexes per-difficulty tables without a check (0x5261F6 a byte of three, 0x53F306 a float of
+four): a value over 2 reads the neighbouring fields (the options row wraps it to 0..2 only when changed, 0x49AF20).
+So the editor keeps these **experimental** and holds them to the game's own ranges: money and money spent up to
+999,999,999, counts up to 1,000,000, the driving time −1 or 0…3.6e7 s, reputation 0 or more, difficulty 0…2, volumes
+0…1.
+
+**9. A career slot's car** (written as the trade-in does; **verified**). The car lot's trade-in 0x534960 (reached from
+0x49606C; the first take of an open slot is 0x5348F0) clears the slot's extra block with 0x503E70 (every byte of the 0x3C0:
+owned-part sets, performance bits, brand list, money spent), then rebuilds the car with 0x516B90(type hash, the stock
+list's entry) and sets the head's filter to 4 and the slot's has-a-car byte (+0x7F5) to 1. 0x516B90 builds a ride of the
+type (0x610280), fits the stock parts (0x637050: the level-0 part per slot, the stock paint, the vinyl colours), stores
+the set-up's rating at head +0xC (0x5B69A0) and writes the record with 0x503950 (record +0 = 1, +8 the type, every part
+slot's hash, an empty upgrade state, the five dyno settings 100). The Ranked rides are made by the same routine, so the
+record of the same car in a new profile is the record the editor writes (test `the_swapped_record_is_the_builders_record`:
+the six Ranked records and ratings of the written new profile equal it byte for byte). The editor offers the stock cars
+the car lot can offer (0x516500's list less the lot's two regional exclusions, 0x5022C0); which of them the career has
+unlocked is not asked. Money, the slot id, the lock and everything else stay.
+
+**Load proof** (edited copies of a save the original wrote, loaded by the original under Wine and by Overbright; the
+original's memory read back through the fixed addresses of the career, garage and profile objects). The edits were made
+with the editor's commands on a working copy, never on a profile the game uses:
+
+| Edit | Original's memory after "Load complete" | Overbright |
+|---|---|---|
+| Money 42,150 to 777,777 | bank (career +0x7134) 777,777 | loads 777,777, writes it back |
+| Stage 4 to 5 | stage (career +0x7AF8) 5 | loads 5, writes it back |
+| Races entered 11 to 55 (experimental) | races (career +0x872C) 55 | loads 55, writes it back |
+| Stage record 5 completed on | the record's +0xFC latch 1 | not read by the clone (it derives it from the stage) |
+| Career slot 1 locked on | the slot's +0x7F4 1 | loads, writes it back |
+| Difficulty Normal to Hard (experimental) | profile +0x250 2 | loads, writes it back |
+| Career slot 1's car 206 to 240SX (a save with $2,450 spent and owned parts) | record type 0x0150FB80 (240SX); the 0xAA part slots equal the editor's stock record; the slot's 0x3C0-byte extra block all 0; head rating 195.92; dyno settings 100; the garage shows the stock 240SX and the bank | loads the 240SX, writes it back |
+| Hood COBRA, vinyl 1A on layer 1 (career slot 1) | record slots 9 / 0x40 hold them; the garage's ride has the parts | loads them fitted, writes them back |
+| Hoods TSUNAMI, SPEEDLINE owned | X+0x295 / X+0x296 bit 0x40; the parts storage lists STOCK, TSUNAMI, SPEEDLINE | loads them owned, writes them back |
+
+The original showed "Load complete." for each. The same loads are tests: `crates/ob-studio/tests/saves_load.rs`
+(Overbright, with the game files and the private saves). Method: a private copy of the Wine setup, the copy placed as
+`<prefix>/drive_c/users/<user>/AppData/Local/NFS Underground 2/<NAME>/<NAME>` (the only profile, so the title's Enter
+loads it; the game folder's `save` folder is not read in that setup), memory read with the Wine harness's `peek`;
+Career → Resume Career → the garage for the screens.
 
 ### Save points, records, Delete Tuned Car, clone saves in the original (2026-10-31)
 

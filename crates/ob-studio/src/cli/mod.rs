@@ -24,6 +24,7 @@ pub mod data;
 pub mod diff;
 pub mod bench;
 pub mod dyno;
+pub mod saves;
 pub mod engine;
 pub mod find;
 pub mod hud;
@@ -231,6 +232,7 @@ fn dispatch(line: &args::Line, env: &Env) -> Done {
         "vcs.conflicts" => with_mod(line, vcs::conflicts),
         "vcs.resolve" => with_mod(line, |m| vcs::resolve(line, env, m)),
         "ext.show" | "ext.install" | "ext.list" | "ext.on" | "ext.off" | "ext.remove" => vcs::ext(cmd.name, line),
+        "saves.list" | "saves.show" | "saves.copy" | "saves.set" | "saves.undo" | "saves.fields" | "saves.compare" | "saves.duplicate" | "saves.rename" | "saves.remove" | "saves.restore" | "saves.export" | "saves.sets" | "saves.parts" | "saves.cars" => saves::run(cmd.name, line),
         "agents.show" | "agents.stop" | "agents.resume" | "agents.mode" | "suggestions.accept"
         | "suggestions.reject" => with_mod(line, |m| agents::run(cmd.name, line, env, &m.dir)),
         "tools.list" | "tools.run" | "forms.list" | "forms.show" | "forms.check" | "templates.list" | "templates.show"
