@@ -269,6 +269,8 @@ impl Mix {
                 cur: [f32::NAN; 3],
                 cur_send: f32::NAN,
                 last: 0.0,
+                cutoff: 0x7FFF,
+                lp: None,
             });
         }
     }
@@ -280,6 +282,14 @@ impl Mix {
         if let Some(e) = self.engines.get_mut(slot).and_then(|e| e.as_mut()) {
             e.player.set_rpm(rpm, 60.0);
             e.gain = volume;
+        }
+    }
+
+    /// Engine voice `slot`'s cutoff (0x473F9A / 0x47416F: trunc(HM +0xBC) to 0x72403E, voice parameter kind 6;
+    /// [`Engine::low_pass`]).
+    pub fn engine_cutoff(&mut self, slot: usize, cutoff: i32) {
+        if let Some(e) = self.engines.get_mut(slot).and_then(|e| e.as_mut()) {
+            e.cutoff = cutoff;
         }
     }
 
@@ -531,6 +541,7 @@ impl Mix {
         }
         self.voices.retain(|v| !v.done);
         let engine_level = self.levels.engine;
+        let rate = self.rate;
         for (slot, e) in self.engines.iter_mut().enumerate() {
             let Some(e) = e.as_mut() else { continue };
             let tag = if stems::enabled() {
@@ -547,6 +558,7 @@ impl Mix {
                     0.0
                 };
             }
+            e.low_pass(&mut src[..n], rate);
             e.last = src[n - 1];
             let g = if !(e.gain * engine_level).is_finite() || (stems::enabled() && !stems::keep(tag)) {
                 0.0

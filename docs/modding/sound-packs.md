@@ -57,6 +57,16 @@ The log says what was taken: `car sounds: Car Sound Tuner data from scripts/CarS
 mapped)` and, with `RUST_LOG=info`, one line per car that plays another row. A key the plugin does not know (a typo) is named and left
 out; `DualGinsu`'s `Unk0` is not used by Overbright and is named when a file sets it.
 
+## The pack's engine off the throttle
+
+Many tuner records play one recording (`GinsuAccel`, `UseDualGinsu= 0`) over the bank layers of another of the
+game's engines (`MainRAMBankName`, for example `CAR_02_ENG_MB_EE.abk`). On the throttle the recording leads
+(`AEMSMix…` / `GinsuMix…`); off the throttle the game takes the record's fixed gains, `UnkFloat1` for the bank and
+`UnkFloat2` for the recording, and low-passes the recording at the record's `Unk2` (in Hz; with full throttle it
+opens to 24000 Hz). With `Unk2= 500` the pack's engine is muffled while the revs fall, as in the 2004 game with the
+same pack (measured side by side: `docs/evidence/tuner-lift`). Earlier Overbright versions did not apply this filter,
+so the bright recording stayed over the bank and the car sounded doubled when lifting off.
+
 ## When a pack is not heard
 
 Look in the game's log file (`logs/game-<time>.log` in the app folder, [where the files are](../playing/platform-dirs.md#the-log-file-qollog_file)) for these lines:

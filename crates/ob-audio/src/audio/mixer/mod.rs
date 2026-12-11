@@ -425,6 +425,31 @@ mod cost {
     /// (a 60 Hz game frame), the Simple_Tunnel graph, 10 s at 44100 in
     /// 512-frame callbacks. `cargo test --release mixer::cost -- --ignored --nocapture`.
     #[test]
+    fn the_engine_voice_cutoff_is_the_librarys_one_pole() {
+        // 0x72D3EC: 24000 and up is no filter; 500 at 44.1 kHz is a = 1000 / 44100. A 5 kHz tone is cut to
+        // about a / |1 − (1 − a)e^{−jω}| ≈ 0.034, a 50 Hz one passes.
+        let tone = |hz: f32| -> Vec<f32> {
+            (0..44100).map(|k| (std::f32::consts::TAU * hz * k as f32 / 44100.0).sin()).collect()
+        };
+        let peak = |x: &[f32]| x[22050..].iter().fold(0f32, |m, s| m.max(s.abs()));
+        let mut lp = None;
+        let mut x = tone(5000.0);
+        sources::voice_low_pass(24000, &mut lp, &mut x, 44100);
+        assert!(lp.is_none() && (peak(&x) - 1.0).abs() < 1e-3);
+        sources::voice_low_pass(500, &mut lp, &mut x, 44100);
+        assert!((peak(&x) - 0.034).abs() < 0.004, "{}", peak(&x));
+        let mut lp = None;
+        let mut x = tone(50.0);
+        sources::voice_low_pass(500, &mut lp, &mut x, 44100);
+        assert!(peak(&x) > 0.95, "{}", peak(&x));
+        // The same pole per second at 48 kHz.
+        let mut lp = None;
+        let mut x: Vec<f32> = (0..48000).map(|k| (std::f32::consts::TAU * 5000.0 * k as f32 / 48000.0).sin()).collect();
+        sources::voice_low_pass(500, &mut lp, &mut x, 48000);
+        assert!((x[24000..].iter().fold(0f32, |m, s| m.max(s.abs())) - 0.034).abs() < 0.004);
+    }
+
+    #[test]
     #[ignore = "benchmark: the mixer callback cost"]
     fn render_cost() {
         let mut mix = Mix::new(44100);
