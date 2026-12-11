@@ -1315,7 +1315,7 @@ mod tests {
         let exe = dir.join("game");
         crate::testkit::write_script(
             &exe,
-            &format!("#!/bin/sh\nsleep {pause}\nwhile [ $# -gt 0 ]; do [ \"$1\" = --map-result ] && r=$2; [ \"$1\" = --record ] && w=$2; echo \"$1\" >> \"$(dirname \"$0\")/args\"; shift; done\n[ -n \"$w\" ] && printf 'OBSIM 1 schema=ob.run/1.1 mode=race seed=1 race=dock hash=1\\nEND quit\\n' > \"$w\"\necho 'finished=yes place=1 of=4 time=61.5 laps=1' > \"$r\"\n"),
+            &format!("#!/bin/sh\nsleep {pause}\nd=${{0%/*}}\nfor a in \"$@\"; do [ \"$prev\" = --map-result ] && r=$a; [ \"$prev\" = --record ] && w=$a; prev=$a; done\nprintf '%s\\n' \"$@\" >> \"$d/args\" || exit 3\n[ -n \"$w\" ] && printf 'OBSIM 1 schema=ob.run/1.1 mode=race seed=1 race=dock hash=1\\nEND quit\\n' > \"$w\"\necho 'finished=yes place=1 of=4 time=61.5 laps=1' > \"$r\" || exit 4\n"),
         );
         exe
     }

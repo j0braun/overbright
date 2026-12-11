@@ -179,6 +179,27 @@ fn the_probe_field_does_not_depend_on_the_gpus_pace() {
 /// tick is the 60 Hz one bit for bit at 30, 120 and 200 Hz (before, 200 Hz
 /// planned round the interpolated car and differed from tick 2; 30 Hz baked
 /// one a frame, half as many a tick).
+/// A game made after a shorter one in the same process steps its
+/// tick-stepped effects from its own first tick: the published-tick mark
+/// (`tick_views::published_through`) the shorter game left behind (below
+/// this game's ticks) once made its first ticks count as published, so the
+/// light probes skipped them and the field differed from a game made after
+/// a longer one (the flaky `the_probe_field_is_the_same_at_every_rate`,
+/// whose first run followed whatever test ran before it).
+#[test]
+#[cfg_attr(not(ob_game), ignore = "needs NFSU2_ROOT (the player's own game files)")]
+fn a_game_after_a_shorter_one_steps_its_effects_from_its_first_tick() {
+    testkit::game();
+    super::test_isolation::exclusive();
+    // After a longer game (its mark above this game's ticks).
+    run_with(60.0, 40, 0, true);
+    let after_longer = run_with(60.0, 40, 0, true);
+    // After a game that ended a tick in.
+    run_with(60.0, 1, 0, true);
+    let after_shorter = run_with(60.0, 40, 0, true);
+    assert_eq!(after_shorter, after_longer, "the effects (world, water, probe field) per tick");
+}
+
 #[test]
 #[cfg_attr(not(ob_game), ignore = "needs NFSU2_ROOT (the player's own game files)")]
 fn the_probe_field_is_the_same_at_every_rate() {

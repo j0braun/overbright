@@ -525,11 +525,25 @@ pub fn key_allowed(id: &str, c: Key) -> bool {
 
 // --- the settings in force ----------------------------------------------------------------------------------
 
+#[cfg(not(test))]
 static STORE: Mutex<Option<Overrides>> = Mutex::new(None);
 
+// Tests run on one thread each and some of them rebind keys: under test every thread has its own store, so a test
+// that rebinds a key can never be seen by another.
+#[cfg(test)]
+thread_local! {
+    static TEST_STORE: std::cell::RefCell<Option<Overrides>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(not(test))]
 fn with<R>(f: impl FnOnce(&mut Overrides) -> R) -> R {
     let mut g = STORE.lock().unwrap_or_else(|e| e.into_inner());
     f(g.get_or_insert_with(Overrides::default))
+}
+
+#[cfg(test)]
+fn with<R>(f: impl FnOnce(&mut Overrides) -> R) -> R {
+    TEST_STORE.with(|s| f(s.borrow_mut().get_or_insert_with(Overrides::default)))
 }
 
 /// What the player changed, as in force now.

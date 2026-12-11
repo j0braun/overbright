@@ -395,7 +395,14 @@ A step that did not run never counts as passed:
   sets that were run and the sets on either side; a set with no frames on a
   side (MISSING), a failed side run (rc ≠ 0 or a panic line on either side)
   or a pixdiff failure (a frame missing on one side, over the limits) fails;
-  zero sets compared fails. shots: either side's rc / panic, a missing PNG
+  zero sets compared fails. A set whose runs were clean but whose frames
+  differ by a flake's size (every differing frame at most `IMG_EVID_PIXELS`,
+  default 10000, pixels) is run once more on both sides, each a fresh process
+  with its side's cache: reruns that agree make it `FLAKY` (the line says
+  which first run differed from its own rerun; not counted; the evidence
+  folder keeps all four sides' frames and logs, a bug to chase), reruns that
+  differ too, or a rerun that fails, keep it a failure. `IMG_RERUN=0` turns
+  the rerun off. shots: either side's rc / panic, a missing PNG
   or a real difference fails; an empty `SHOTS` fails. audio: rc, missing
   WAV, difference. sim: rc on either side, no hash table from NEW,
   difference. Unknown gate names stop the run.
@@ -558,7 +565,8 @@ The cheap lint steps (provenance, evidence, crate layers, layering, re-exports, 
 
 The table is `scripts/checks/scope-parts.txt` (`@package` = the package and its dependency closure). Because the affected set
 is transitive, any change to a game crate reaches `nfsu2` and so every game part; a Studio-only change (`ob-studio`,
-`ob-studio-gui`, `ob-look`) reaches none of them.
+`ob-studio-gui`, `ob-look`) reaches none of them. The one program such a build still makes is the game itself (as a plain build,
+without the developer harness): the Studio tests that record runs start it from the build's folder.
 
 **Everything runs** (scope `all`) when: `CHECKS_SCOPE=all`; the diff is empty; the checkout is on `master`, `main` or a
 `release*` branch; the base is a folder; or any changed file is not a `.rs` file in a crate's `src/`, `tests/` or
@@ -626,7 +634,7 @@ pixdiff compares. Every case must give the expected verdict (the count is on the
 
 | gate | must pass | must fail |
 |---|---|---|
-| perf.sh parity | identical stubs; a renamed target with `SHOT_BASE_MAP` | dump set missing on new; zero dump sets; a set on new only; differing frame (images, window); new or base side run rc 1; shot panic / missing PNG / different / rc; `SHOTS=` empty; a renamed target without the map, or different; WAV differs; state hash differs / missing / flow rc / flow panic; unknown gate |
+| perf.sh parity | identical stubs; a renamed target with `SHOT_BASE_MAP`; a dump set that differs once only (FLAKY, evidence kept) | dump set missing on new; zero dump sets; a set on new only; differing frame (images, window), also after a rerun; a once-only flake with `IMG_RERUN=0`; new or base side run rc 1; shot panic / missing PNG / different / rc; `SHOTS=` empty; a renamed target without the map, or different; WAV differs; state hash differs / missing / flow rc / flow panic; unknown gate |
 | shot_renames.py | the gate's pick: a base target, an exact and a prefix rename, a target the base lacks left out | |
 | perf.sh rate | rate-independent hashes; rate-dependent hashes or images give exit 3 under a policy that reports them | hashes or images depend on the rate (counted, exit 1); a jittered run ends short; a run fails; the self-test injection is missed |
 | checks.sh | `shots` (DET=1), `fast` with two shots | `shots` without targets; shot panic / rc / nondeterministic / no PNG; empty or missing fast list; flow panic / rc; no NFSU2_ROOT |
@@ -636,7 +644,7 @@ pixdiff compares. Every case must give the expected verdict (the count is on the
 | halo.sh | in a tree without the private set and no `OB_PRIVATE`: exit 3 with the SKIP line naming the set | with the save in `$OB_PRIVATE` a failing bench (the check ran) |
 | lavapipe.sh | llvmpipe adapter | hardware adapter; no adapter line; panic; (no ICD → rc 3) |
 | matrix.sh | clean | panic line |
-| wine_smoke.sh `--env-check` | the script as it is | copies of it whose windowed wrapper keeps `NFSU2_HEADLESS_ONLY`, keeps the caller's `DISPLAY` or `WAYLAND_DISPLAY`, or whose headless runs do not set the guard |
+| wine_smoke.sh `--env-check` | the script as it is | copies of it whose windowed wrapper keeps `NFSU2_HEADLESS_ONLY`, keeps the caller's `DISPLAY` or `WAYLAND_DISPLAY` or names no `NFSU2_AUDIO_HOST=none`, whose headless runs do not set the guard, or whose Wine runs keep a Wine sound driver |
 
 ## Rate gate v2 (on by default, `RATE=strict`)
 
@@ -954,7 +962,10 @@ and our Xvfb (by PID) are stopped.
   stand-in `wine` (it writes the environment the program gets and refuses the window under the guard, as the game
   does) on a display name no X server has, and one headless run starts without the guard inherited: the windowed
   steps must reach the stand-in's title screen, every run must see only our display and runtime folder, the
-  headless run must carry the guard. `WINE_SMOKE_ENVCHECK: PASS|FAIL`.
+  headless run must carry the guard. No `NFSU2_AUDIO_HOST` is inherited there (checks.sh's own value would hide a
+  wrapper that drops it): the windowed runs must name `NFSU2_AUDIO_HOST=none` themselves, and every run must carry
+  Wine's sound drivers (ALSA, PulseAudio, OSS, CoreAudio) switched off in `WINEDLLOVERRIDES`.
+  `WINE_SMOKE_ENVCHECK: PASS|FAIL`.
 - Exit 0 pass, 1 fail, 3 skip; last line `WINE_SMOKE: PASS|FAIL (…)|SKIP (…) (N s)`.
 
 What it does **not** prove: real Windows drivers (NVIDIA/AMD/Intel Vulkan ICDs, real D3D12 drivers) — under

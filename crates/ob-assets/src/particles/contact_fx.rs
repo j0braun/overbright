@@ -49,7 +49,15 @@ pub struct Burst {
     pub normal: Vec3,
 }
 
-pub static PENDING: std::sync::Mutex<Vec<Burst>> = std::sync::Mutex::new(Vec::new());
+thread_local! {
+    /// The bursts posted and not yet taken: the thread's own, as the
+    /// physics that posts them and the effects step that takes them run on
+    /// one thread (the original fires them at once, 0x5A9630, with no
+    /// queue). One queue per thread, so a second simulation on another
+    /// thread (a test running beside another, a tool) never takes or adds
+    /// to this one's.
+    static PENDING: std::cell::RefCell<Vec<Burst>> = const { std::cell::RefCell::new(Vec::new()) };
+}
 
 /// 0x5A9630's effects for one push on a contact record with `surface`
 /// (the pair's, 0x592C20): event 6 when the push's sliding speed (its
@@ -86,17 +94,17 @@ pub fn post_contact(surface: u8, at: Vec3, slide: f32, impulse: f32, velocity: V
             });
         }
     }
-    if let Ok(mut p) = PENDING.lock() {
+    PENDING.with_borrow_mut(|p| {
         if p.len() + bursts.len() > 256 {
             p.clear();
         }
         p.extend(bursts);
-    }
+    });
 }
 
-/// Take the posted bursts.
+/// Take the posted bursts (this thread's).
 pub fn drain() -> Vec<Burst> {
-    PENDING.lock().map(|mut p| std::mem::take(&mut *p)).unwrap_or_default()
+    PENDING.with_borrow_mut(std::mem::take)
 }
 
 /// The contact surface a pair takes (0x592C20): each body's surface, the
@@ -119,5 +127,30 @@ pub fn burst(system: &mut System, library: &Library, b: &Burst, seed: &mut Rng) 
         let mut e = Emitter::new(d, Mat4::from_translation(b.at), (seed.next() * 4.0e9) as u32);
         e.velocity = b.velocity;
         system.emit(library, &mut e, -b.share);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A burst posted on one thread is taken there only: another thread's
+    /// simulation (a test running beside it) neither sees nor takes it.
+    #[test]
+    fn posted_bursts_stay_on_their_thread() {
+        let _ = drain();
+        post_contact(20, Vec3::ONE, 30.0, 50.0, Vec3::X, Vec3::Z);
+        let elsewhere = std::thread::spawn(|| {
+            let seen = drain().len();
+            post_contact(20, Vec3::ZERO, 30.0, 50.0, Vec3::X, Vec3::Z);
+            seen
+        })
+        .join()
+        .unwrap();
+        assert_eq!(elsewhere, 0, "another thread's queue is empty");
+        let mine = drain();
+        assert_eq!(mine.len(), 2, "this thread's two bursts (closing and push), not the other's");
+        assert!(mine.iter().all(|b| b.at == Vec3::ONE));
+        assert!(drain().is_empty());
     }
 }

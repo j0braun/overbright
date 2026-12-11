@@ -118,6 +118,12 @@ cleanup() {
   [ -z "$FASTWS" ] || rm -rf "$FASTWS"
   ck_fast_close
 }
+# Every Wine process of this run, the env-check's stand-in included: our prefix, and Wine's own sound drivers off
+# (ALSA, PulseAudio, OSS, CoreAudio: Wine plays through none of them, whatever the program asks for; the prefix's
+# Drivers\Audio is emptied too once it exists). The env-check reads this list from every run's environment.
+wine_env() {
+  export WINEPREFIX="$PFX" WINEDEBUG=${WINEDEBUG:--all} WINEDLLOVERRIDES="mscoree=;mshtml=;winealsa.drv=;winepulse.drv=;wineoss.drv=;winecoreaudio.drv="
+}
 # Every Wine process: our Xvfb only, with a runtime folder of our own (winex11 would take Wayland first if it
 # were set, and without an X display Wine looks for the desktop's Wayland socket in XDG_RUNTIME_DIR).
 W() { env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE XDG_RUNTIME_DIR="$O/xdg" DISPLAY=":$DNUM" "$@"; }
@@ -615,6 +621,10 @@ check_editor() {
 # WAYLAND_DISPLAY, our XDG_RUNTIME_DIR), the headless run carries NFSU2_HEADLESS_ONLY itself.
 if [ "$ENVCHECK" = 1 ]; then
   export NFSU2_HEADLESS_ONLY=1 WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland DISPLAY=:0
+  # No sound host inherited (checks.sh exports NFSU2_AUDIO_HOST=none, a run of its own or the desktop does not):
+  # the windowed runs must name it themselves, else this check would pass on the caller's value.
+  unset NFSU2_AUDIO_HOST WINEDLLOVERRIDES
+  wine_env
   SB="$O/stand-in"; rm -rf "$SB" "$TMPD"; mkdir -p "$SB" "$O/exe" "$TMPD" "$O/xdg"
   cat > "$SB/wine" << 'EOF'
 #!/bin/sh
@@ -637,6 +647,7 @@ esac
   echo "env: XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR-<unset>}"
   echo "env: NFSU2_HEADLESS_ONLY=${NFSU2_HEADLESS_ONLY-<unset>}"
   echo "env: NFSU2_AUDIO_HOST=${NFSU2_AUDIO_HOST-<unset>}"
+  echo "env: WINEDLLOVERRIDES=${WINEDLLOVERRIDES-<unset>}"
   if [ $# = 0 ]; then
     if [ -n "${NFSU2_HEADLESS_ONLY+set}" ]; then echo "Error: NFSU2_HEADLESS_ONLY is set: not opening a window (args [])"; exit 1; fi
     # As the game does: a sound device is opened unless the run names no sound host.
@@ -671,6 +682,14 @@ EOF
   for f in "$O/w_window.log" "${glog:-$O/no-game-log}"; do
     ok=ok; grep -qx 'env: NFSU2_AUDIO_HOST=none' "$f" 2> /dev/null || ok=no
     result "env_sound_$(basename "$f" .log)" $ok "$(grep -m1 -o 'NFSU2_AUDIO_HOST=.*' "$f" 2> /dev/null)"
+  done
+  # Every run plays through none of Wine's sound drivers (each one disabled in WINEDLLOVERRIDES).
+  for f in "$O/w_window.log" "${glog:-$O/no-game-log}" "$O/env_headless.log"; do
+    ok=ok why=""; ov=$(grep -m1 '^env: WINEDLLOVERRIDES=' "$f" 2> /dev/null | cut -d= -f2-)
+    for drv in winealsa winepulse wineoss winecoreaudio; do
+      printf '%s\n' "$ov" | tr ';' '\n' | grep -qx "$drv.drv=" || { ok=no; why="$why $drv.drv not off;"; }
+    done
+    result "env_wine_sound_$(basename "$f" .log)" $ok "${why:-every Wine sound driver off}"
   done
   ok=ok; grep -qx 'env: NFSU2_HEADLESS_ONLY=1' "$O/env_headless.log" || ok=no
   result env_headless $ok "$(grep -m1 -o 'NFSU2_HEADLESS_ONLY=.*' "$O/env_headless.log")"
@@ -743,7 +762,7 @@ fi
 say "exe $EXE md5 $(md5sum < "$EXE" | cut -c1-12)${WINE_DXC_DIR:+ dxc from $WINE_DXC_DIR}"
 
 # ---- Xvfb and the prefix -------------------------------------------------------------------------------------
-export WINEPREFIX="$PFX" WINEDEBUG=${WINEDEBUG:--all} WINEDLLOVERRIDES="mscoree=;mshtml=;winealsa.drv=;winepulse.drv=;wineoss.drv=;winecoreaudio.drv="
+wine_env
 if [ -n "${WINE_DISPLAY:-}" ]; then   # a display of your own (else Xvfb picks a free one)
   echo "${WINE_DISPLAY#:}" > "$O/xvfb.display"
   Xvfb ":${WINE_DISPLAY#:}" -screen 0 1280x960x24 -nolisten tcp > "$O/xvfb.log" 2>&1 &
