@@ -258,22 +258,24 @@ missing_step() { if not_built "$2"; then skip_step "$1" "$2"; else result "$1" n
 # The launcher is the developer-harness one ($WINE_LAUNCHER_DEV, else overbright.exe beside the build's game.exe):
 # `--update-test <step>` runs the updater's own code step by step, and only that build takes its release list from
 # OVERBRIGHT_UPDATE_TEST_URL (a loopback address; the shipping launcher has no such hook).
-#   find / install   the check finds 99.0.0; the zip is downloaded, its checksum verified, unpacked beside the OLD folder
-#                    (which keeps running: `hold`), only the two update notes are written, the portable marker and data are copied
-#   housekeeping     before the new version has started once: the old folder stays; after `started`: removed while the old program
-#                    still runs (Windows refuses, or Wine allows: said in the line), and when it has ended, the old program's
-#                    files are gone, its portable data stays
-#   rollback         a second install, then the way back: the old version removes the new version's files (its portable data folder stays)
-#   mismatch         a wrong checksum is refused: nothing is installed, no note, no leftover work folder
+# The install folder is named like the game's own and holds a game file (SPEED2.EXE) and a portable data folder.
+#   find / apply     the check finds 99.0.0; the zip is downloaded, its checksum verified, unpacked into the install's own staging
+#                    folder and swapped into the install IN PLACE while the old program runs (a running program is renamed, not
+#                    deleted); no second folder appears; the game file and the data stay
+#   housekeeping     before the new version has started once: the replaced files stay; after `started`: removed (Windows refuses
+#                    while the old program runs: said in the line; the next start removes them)
+#   rollback         a second install, then the way back: the old files are back, the new ones gone (also the running program's)
+#   mismatch         a wrong checksum is refused: nothing is installed, the install folder is as it was
 upd_exe() { # upd_exe NAME DIR ARGS...: the launcher in DIR, one step
   local n=$1 d=$2; shift 2
   WENV=(OVERBRIGHT_UPDATE_TEST_URL="http://127.0.0.1:$UPORT/${UREL:-good}/releases" NFSU2_NO_PADS=1)
   wrun "$n" 120 "$(wp "$d")\\overbright.exe" --update-test "$@"
 }
-upd_tree() { # upd_tree DIR: an old portable install with a player file in its data folder
+upd_tree() { # upd_tree DIR EXE: an old portable install that shares its folder with a game file
   mkdir -p "$1/data"; cp -f "$2" "$1/overbright.exe"
-  echo "marker" > "$1/portable.txt"; echo "player" > "$1/data/keep.txt"
+  echo "marker" > "$1/portable.txt"; echo "player" > "$1/data/keep.txt"; echo "game" > "$1/SPEED2.EXE"
 }
+upd_ls() { LC_ALL=C ls -A "$1" | tr '\n' ' '; }
 check_update() { # check_update EXE
   local exe=$1 U="$TMPD/upd" why="" SPID UPORT n
   rm -rf "$U"; mkdir -p "$U"
@@ -282,60 +284,58 @@ check_update() { # check_update EXE
   for _ in $(seq 100); do [ -s "$U/port" ] && break; sleep 0.1; done
   UPORT=$(cat "$U/port" 2> /dev/null)
   [ -n "$UPORT" ] || { kill "$SPID" 2> /dev/null; result l_update no "the fake release server did not start"; return; }
-  # --- A: find, install while the old program runs, the old stays until the new has started once, then goes
-  local A="$U/a"; mkdir -p "$A"; upd_tree "$A/overbright-old" "$exe"
-  local old_sum; old_sum=$(md5sum < "$A/overbright-old/overbright.exe")
-  UREL=good upd_exe l_update_find "$A/overbright-old" find
+  local own="Need For Speed Underground 2"
+  # --- A: find, swap in place while the old program runs, the replaced files stay until the new has started once, then go
+  local A="$U/a"; mkdir -p "$A"; upd_tree "$A/$own" "$exe"
+  UREL=good upd_exe l_update_find "$A/$own" find
   grep -q '^found: 99.0.0' "$O/l_update_find.log" || why="$why find(rc=$RC);"
   WENV=(NFSU2_NO_PADS=1)
-  W "${WENV[@]}" OB_PRIVATE="$PRIV_W" NFSU2_HEADLESS_ONLY=1 XDG_DATA_HOME="$(wp "$TMPD")" TMP="$(wp "$TMPD")" timeout 300 wine "$(wp "$A/overbright-old")\\overbright.exe" --update-test hold "$(wp "$U")\\release-hold" > "$O/l_update_hold.log" 2>&1 &
+  W "${WENV[@]}" OB_PRIVATE="$PRIV_W" NFSU2_HEADLESS_ONLY=1 XDG_DATA_HOME="$(wp "$TMPD")" TMP="$(wp "$TMPD")" timeout 300 wine "$(wp "$A/$own")\\overbright.exe" --update-test hold "$(wp "$U")\\release-hold" > "$O/l_update_hold.log" 2>&1 &
   local HPID=$!
   for _ in $(seq 150); do grep -q '^holding' "$O/l_update_hold.log" 2> /dev/null && break; sleep 0.2; done
   grep -q '^holding' "$O/l_update_hold.log" || why="$why hold-not-running;"
-  UREL=good upd_exe l_update_install "$A/overbright-old" install
-  grep -q '^staged: .* 99.0.0' "$O/l_update_install.log" || why="$why install(rc=$RC: $(grep -m1 -i 'error' "$O/l_update_install.log" | cut -c1-80));"
-  local NEW="$A/overbright-99.0.0-windows-x86_64"
-  { [ -f "$NEW/overbright.exe" ] && [ -f "$NEW/NEW-VERSION.txt" ] && [ -f "$NEW/update-pending.txt" ] && grep -q fresh "$NEW/update-pending.txt" \
-    && [ -f "$A/overbright-old/update-replaced-by.txt" ] && [ "$(cat "$NEW/data/keep.txt" 2> /dev/null)" = player ] && [ -f "$NEW/portable.txt" ]; } \
-    || why="$why new-folder-wrong;"
-  # only Overbright's own files: the old folder holds its files plus the one note; the parent holds the two folders and no work folder
-  [ "$(md5sum < "$A/overbright-old/overbright.exe")" = "$old_sum" ] || why="$why old-exe-changed;"
-  [ "$(ls -A "$A/overbright-old" | sort | tr '\n' ' ')" = "data overbright.exe portable.txt update-replaced-by.txt " ] || why="$why old-folder-changed;"
-  [ "$(ls -A "$A" | sort | tr '\n' ' ')" = "overbright-99.0.0-windows-x86_64 overbright-old " ] || why="$why parent-folder: $(ls -A "$A" | tr '\n' ' ');"
-  # the new version has not started once: the old stays
-  upd_exe l_update_hk1 "$NEW" housekeeping
-  grep -q '^plan: nothing' "$O/l_update_hk1.log" && [ -f "$A/overbright-old/overbright.exe" ] || why="$why old-removed-too-early;"
-  upd_exe l_update_started "$NEW" started
-  grep -q '^noted' "$O/l_update_started.log" && grep -q started "$NEW/update-pending.txt" || why="$why not-noted;"
-  # the old program still runs: the removal is tried (Windows refuses; Wine may allow it)
-  upd_exe l_update_hk2 "$NEW" housekeeping
-  grep -q '^plan: remove-old' "$O/l_update_hk2.log" || why="$why hk2-plan;"
+  UREL=good upd_exe l_update_apply "$A/$own" apply
+  grep -q '^applied: ' "$O/l_update_apply.log" || why="$why apply(rc=$RC: $(grep -m1 -i 'error' "$O/l_update_apply.log" | cut -c1-80));"
+  { [ -f "$A/$own/overbright.exe" ] && [ -f "$A/$own/NEW-VERSION.txt" ] && grep -q fresh "$A/$own/update-swap.txt" \
+    && [ "$(cat "$A/$own/data/keep.txt" 2> /dev/null)" = player ] && [ -f "$A/$own/portable.txt" ] && [ "$(cat "$A/$own/SPEED2.EXE")" = game ]; } \
+    || why="$why swap-wrong;"
+  # in place: no second folder, no staging folder, the game file untouched, the old program's file moved into the backup
+  [ "$(upd_ls "$A")" = "$own " ] || why="$why parent-folder: $(upd_ls "$A");"
+  [ "$(upd_ls "$A/$own")" = ".overbright-update-backup NEW-VERSION.txt SPEED2.EXE data overbright.exe portable.txt update-swap.txt " ] || why="$why install-folder: $(upd_ls "$A/$own");"
+  [ -f "$A/$own/.overbright-update-backup/overbright.exe" ] || why="$why no-backup;"
+  # the new version has not started once: the replaced files stay
+  upd_exe l_update_hk1 "$A/$own" housekeeping
+  grep -q '^plan: nothing' "$O/l_update_hk1.log" && [ -d "$A/$own/.overbright-update-backup" ] || why="$why backup-removed-too-early;"
+  upd_exe l_update_started "$A/$own" started
+  grep -q '^noted' "$O/l_update_started.log" && grep -q started "$A/$own/update-swap.txt" || why="$why not-noted;"
+  # the old program still runs from the backup: the removal is tried (Windows refuses; Wine may allow it)
+  upd_exe l_update_hk2 "$A/$own" housekeeping
+  grep -q '^plan: remove-backup' "$O/l_update_hk2.log" || why="$why hk2-plan;"
   local while_running; while_running=$(grep -m1 '^result:' "$O/l_update_hk2.log" | cut -c1-60)
   kill -0 "$HPID" 2> /dev/null || why="$why old-program-died;"
   touch "$U/release-hold"; wait "$HPID" 2> /dev/null
-  upd_exe l_update_hk3 "$NEW" housekeeping
+  upd_exe l_update_hk3 "$A/$own" housekeeping
   case $while_running in 'result: removed'*) grep -q '^plan: nothing' "$O/l_update_hk3.log" || why="$why hk3-after-removal;" ;;
     *) grep -q '^result: removed' "$O/l_update_hk3.log" || why="$why hk3-not-removed;" ;; esac
-  { [ ! -f "$A/overbright-old/overbright.exe" ] && [ ! -f "$A/overbright-old/update-replaced-by.txt" ] && [ ! -f "$NEW/update-pending.txt" ] \
-    && [ "$(cat "$A/overbright-old/data/keep.txt" 2> /dev/null)" = player ] && [ -f "$NEW/overbright.exe" ]; } || why="$why old-not-gone-or-data-lost;"
-  # --- B: the way back
-  local Bd="$U/b"; mkdir -p "$Bd"; upd_tree "$Bd/overbright-old" "$exe"
-  UREL=good upd_exe l_update_install2 "$Bd/overbright-old" install
-  local NEWB="$Bd/overbright-99.0.0-windows-x86_64"
-  upd_exe l_update_back "$NEWB" rollback
-  grep -q '^rollback: .*overbright-old.overbright.exe' "$O/l_update_back.log" && grep -q rolledback "$NEWB/update-pending.txt" || why="$why rollback;"
-  upd_exe l_update_back2 "$Bd/overbright-old" housekeeping
-  grep -q '^plan: remove-new' "$O/l_update_back2.log" && [ ! -e "$NEWB/overbright.exe" ] && [ ! -e "$NEWB/update-pending.txt" ] && [ -f "$Bd/overbright-old/overbright.exe" ] \
-    && [ ! -f "$Bd/overbright-old/update-replaced-by.txt" ] && [ "$(cat "$Bd/overbright-old/data/keep.txt")" = player ] || why="$why back-not-clean;"
+  [ "$(upd_ls "$A/$own")" = "NEW-VERSION.txt SPEED2.EXE data overbright.exe portable.txt " ] || why="$why not-clean: $(upd_ls "$A/$own");"
+  # --- B: the way back (the program that runs is the new one: its file is moved out of the way, not deleted)
+  local Bd="$U/b"; mkdir -p "$Bd"; upd_tree "$Bd/$own" "$exe"
+  UREL=good upd_exe l_update_apply2 "$Bd/$own" apply
+  upd_exe l_update_back "$Bd/$own" rollback
+  grep -q '^rollback: .*overbright.exe' "$O/l_update_back.log" || why="$why rollback(rc=$RC);"
+  [ "$(upd_ls "$Bd/$own")" = ".overbright-update-trash SPEED2.EXE data overbright.exe portable.txt " ] \
+    || [ "$(upd_ls "$Bd/$own")" = "SPEED2.EXE data overbright.exe portable.txt " ] || why="$why back-not-clean: $(upd_ls "$Bd/$own");"
+  [ "$(cat "$Bd/$own/data/keep.txt")" = player ] && [ ! -e "$Bd/$own/NEW-VERSION.txt" ] || why="$why back-lost-data;"
   # --- C: a mismatching checksum is refused
-  local C="$U/c"; mkdir -p "$C"; upd_tree "$C/overbright-old" "$exe"
-  UREL=bad upd_exe l_update_bad "$C/overbright-old" install
+  local C="$U/c"; mkdir -p "$C"; upd_tree "$C/$own" "$exe"
+  local before; before=$(upd_ls "$C/$own")
+  UREL=bad upd_exe l_update_bad "$C/$own" install
   { [ "$RC" != 0 ] && grep -q "does not match the release's checksum" "$O/l_update_bad.log"; } || why="$why mismatch-not-refused(rc=$RC);"
-  [ "$(ls -A "$C" | tr '\n' ' ')" = "overbright-old " ] && [ ! -e "$C/overbright-old/update-replaced-by.txt" ] || why="$why mismatch-left-files: $(ls -A "$C" | tr '\n' ' ');"
+  [ "$(upd_ls "$C/$own")" = "$before" ] && [ "$(upd_ls "$C")" = "$own " ] || why="$why mismatch-left-files: $(upd_ls "$C/$own");"
   # the server is ours: stopped by its PID after the same-command check
   ps -o args= -p "$SPID" 2> /dev/null | grep -q update_fake_release && kill "$SPID" 2> /dev/null; wait "$SPID" 2> /dev/null
   local ok=ok; [ -z "$why" ] || ok=no
-  result l_update $ok "find, install beside the running old, old kept until started (while running: ${while_running:-?}), back, mismatch refused${why:+: $why}"
+  result l_update $ok "find, swap in place beside a game file while the old runs, replaced files kept until started (while running: ${while_running:-?}), back, mismatch refused${why:+: $why}"
 }
 
 finish() {

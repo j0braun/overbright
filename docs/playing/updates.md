@@ -24,17 +24,33 @@ If you installed Overbright from a package manager, the launcher only tells you 
 manager does the updating.
 
 For a copy you unpacked yourself, a button next to the notice downloads the release for your system. The download is
-checked against the checksums published with the release; if it does not match, nothing is installed. The new version is
-unpacked into a new folder next to the current one. Your saves, settings, mods and the asset cache are not touched, and a
-portable install's `data` folder is copied across. **Start the new version** then starts it and closes the old launcher.
+checked against the checksums published with the release; if it does not match, nothing is installed. The new files are
+unpacked into a hidden folder inside your install, and **Start the new version** then swaps them in **in place**: the
+files of the release replace the files of the same names in the folder Overbright runs from, whatever that folder is
+called, and the new version starts from there. No second Overbright folder is made.
 
-## The old version stays until the new one has run
+The install folder may be shared with other things, for example the game's own files (Overbright unpacked into the game
+folder). The update only ever writes the file names that are in the release; the game's files, your saves, settings, mods,
+the asset cache and a portable install's `portable.txt` and `data` folder are not touched, and nothing else in the folder
+is deleted. Your settings, including the game folder, stay exactly where they were, so the new version finds them. If
+the swap fails halfway, every file is put back and the install is as it was.
 
-The old folder is not removed when the new one is unpacked. It stays until the new version has started the game once; the
-next time the new launcher starts, the old folder is removed. (On Windows a folder whose program is still running cannot be
-removed; it is tried again at the next start.) Your portable `data` folder in the old folder is left where it is.
+## The replaced files stay until the new version has run
 
-If the new version does not start, the launcher's recovery page offers **Go back to Overbright X.Y.Z**: it starts the old
-version, which then removes the new folder.
+The files that were replaced wait in the hidden folder `.overbright-update-backup` inside the install. They stay until the
+new version has started the game once; the next time the launcher starts, they are removed. (On Windows a file whose
+program is still running cannot be removed; it is tried again at the next start.)
+
+If the new version does not start, the launcher's recovery page offers **Go back to Overbright X.Y.Z**: it puts the old
+files back and starts the old version.
+
+## If an earlier update left a second folder
+
+Versions up to 0.8.1 unpacked an update into a new folder next to the old one, named after the release (for example
+`overbright-0.8.1-windows-x86_64`). If that copy asks for the game folder again, choose it once in the launcher: it is kept
+from then on. Your other settings were copied with the portable `data` folder, or live in your user folder and were never
+moved. Later versions' updates replace that copy's files in place. A later launcher in such a copy also looks in the old
+folder, and in the game folder the old install kept, when it looks for the game. The old folder is not removed while it
+holds your game or your settings; once the new copy works you can delete the old Overbright files yourself.
 
 More detail: [the launcher](../launcher.md#updates).

@@ -62,7 +62,7 @@ More about starting:
   the launcher again, hold Shift or Ctrl (or View on a controller) while Overbright starts, or start it with
   `--launcher` (on a Steam Deck: add `--launcher` to the launch options).
 - The launcher can check for a newer release when it starts. It asks once, sends nothing until you say yes, and you can
-  switch it off again in Settings › Advanced. An installed update keeps the old version until the new one has run once, and
+  switch it off again in Settings › Advanced. An update replaces the files in the folder Overbright runs from and keeps the replaced ones until the new version has run once, and
   the launcher offers to go back ([docs/playing/updates.md](docs/playing/updates.md)).
 - If a start did not finish, the launcher opens by itself next time and offers safe settings.
 - `overbright --support-file` saves a support file for a bug report.

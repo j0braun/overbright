@@ -16,7 +16,7 @@
 //!   Shift check; [`saves`] / [`saves_page`]: the Saves page (profiles,
 //!   backups, importing the original's saves, export);
 //!   [`start_log`]: the launcher's own log (`launcher.log`) and panic hook;
-//!   [`update_check`] / [`update_swap`]: the opt-in check for a newer release, and installing it beside this one.
+//!   [`update_check`] / [`update_swap`]: the opt-in check for a newer release, and installing it in place of this one.
 
 pub mod anim;
 pub mod backdrop;
