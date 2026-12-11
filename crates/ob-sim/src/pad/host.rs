@@ -16,7 +16,7 @@
 //! lY), ±1 → ±10000.
 
 pub use super::extras::{Family, PadInputs};
-use super::extras::PadOptions;
+use super::extras::{PadOptions, StickShift};
 use super::{Caps, DevType, DiState, FeRepeat, PadMap, Report, CHANNELS};
 
 /// The standard buttons, in [`PadInputs::buttons`] order.
@@ -221,6 +221,9 @@ pub struct Device {
     /// layout's form, as `guid`; [`super::worker::PadInfo::legacy_uuid`]):
     /// a profile block with it applies when none has `guid`.
     pub legacy_guid: Option<[u8; 16]>,
+    /// Controller extra (Right Stick Shifting): the right stick's shift
+    /// latch; at rest while the extra is off.
+    pub stick_shift: StickShift,
 }
 
 /// A Controls cell's text under the Modern layout: the pad's own names
@@ -315,7 +318,7 @@ impl Device {
         let caps = layout.caps(vid, pid);
         let map = if modern { PadMap::modern(&caps) } else { PadMap::attach(&caps) };
         let guid = if modern { modern_guid(guid) } else { guid };
-        Device { source, guid, name, layout, caps, map, inputs: PadInputs::default(), state: DiState::default(), prev: DiState::default(), report: Report::default(), last: Report::default(), repeat: FeRepeat::default(), standard: false, capture_prev: DiState::default(), family: Family::for_vendor(vid), legacy_guid: None }
+        Device { source, guid, name, layout, caps, map, inputs: PadInputs::default(), state: DiState::default(), prev: DiState::default(), report: Report::default(), last: Report::default(), repeat: FeRepeat::default(), standard: false, capture_prev: DiState::default(), family: Family::for_vendor(vid), legacy_guid: None, stick_shift: StickShift::default() }
     }
 
     /// Restore Defaults (0x4ACD90 → 0x5C11B0; the Modern layout's own).
@@ -800,12 +803,36 @@ impl Host {
             }
             self.script = Some(s);
         }
-        let o = self.options;
+        let (o, ticked) = (self.options, self.ticked);
         for d in &mut self.devices {
             d.prev = d.state;
-            d.state = d.layout.state(&o.shape(&d.inputs));
+            let shaped = o.shape(&d.inputs);
+            // With Right Stick Shifting on, the stick's vertical axis only
+            // shifts: it no longer reaches the pedals (some pads bind it to
+            // brake / throttle). Off: the layout sees the stick as ever.
+            let mut driven = shaped;
+            if o.stick_shift {
+                driven.sticks[3] = 0.0;
+            }
+            d.state = d.layout.state(&driven);
             d.last = d.report;
             d.report = d.map.poll(&d.caps, &d.state);
+            // Controller extra (Right Stick Shifting, off = native: nothing
+            // read or kept): the right stick's latch, stepped on the game
+            // clock's 60 Hz ticks, holds Shift Up / Shift Down as a bound
+            // button would. The raw stick, so the same under either layout.
+            if o.stick_shift {
+                if ticked {
+                    d.stick_shift.step(shaped.sticks[3]);
+                }
+                match d.stick_shift.held {
+                    1 => d.report.mask &= !(1u64 << super::act::SHIFT_UP),
+                    -1 => d.report.mask &= !(1u64 << super::act::SHIFT_DOWN),
+                    _ => {}
+                }
+            } else {
+                d.stick_shift = StickShift::default();
+            }
         }
         self.pressed = 0;
         for i in 0..self.devices.len() {
@@ -1361,6 +1388,61 @@ mod tests {
             }
         }
         assert_eq!(fired, [90]);
+    }
+
+    /// Right Stick Shifting: off, the right stick never reports a shift
+    /// (and keeps no latch); on, a push up is one Shift Up press and a pull
+    /// down one Shift Down, on the same game tick at 30, 60, 144 and 200
+    /// polls a second, with either layout.
+    #[test]
+    fn right_stick_shifting_is_opt_in_and_rate_independent() {
+        use crate::pad::act::{SHIFT_DOWN, SHIFT_UP};
+        use crate::pad::extras::{LAYOUT_MODERN, LAYOUT_ORIGINAL};
+        // Up at 0.5 s, half back (inside the hysteresis: no new press) at
+        // 0.7 s, centred at 0.9 s, down at 1.2 s, a small wobble past the
+        // release line at 1.4 s, centred at 1.6 s.
+        let script = "0 connect 1\n0.5 axis 1 ry 0.8\n0.7 axis 1 ry 0.4\n0.9 axis 1 ry 0\n1.2 axis 1 ry -0.9\n1.4 axis 1 ry -0.35\n1.6 axis 1 ry 0.1\n";
+        let run = |hz: f64, layout: u8, on: bool| {
+            let mut h = Host::scripted(script);
+            h.set_options(PadOptions { layout, stick_shift: on, ..Default::default() });
+            let mut presses = Vec::new();
+            let mut k = 0u32;
+            loop {
+                let t = f64::from(k) / hz;
+                if t > 2.0 {
+                    break;
+                }
+                h.poll(t as f32);
+                let p = h.pressed();
+                for (bit, name) in [(SHIFT_UP, "up"), (SHIFT_DOWN, "down")] {
+                    if p & (1u64 << bit) != 0 {
+                        presses.push((crate::pad::tick_at(f64::from(t as f32)), name));
+                    }
+                }
+                assert!(on || h.devices[0].stick_shift == StickShift::default());
+                k += 1;
+            }
+            presses
+        };
+        // The stick's vertical axis reaches the layout's state only when
+        // shifting is off.
+        {
+            let mut h = Host::scripted("0 connect 1\n0.1 axis 1 ry -0.9\n");
+            for on in [false, true] {
+                h.set_options(PadOptions { stick_shift: on, ..Default::default() });
+                h.poll(0.2);
+                let a = h.devices[0].state.axes;
+                assert_eq!(a.iter().any(|&v| v == 9000), !on, "axes {a:?}");
+            }
+        }
+        for layout in [LAYOUT_ORIGINAL, LAYOUT_MODERN] {
+            assert!(run(60.0, layout, false).is_empty(), "off: the right stick does not shift");
+            let at60 = run(60.0, layout, true);
+            assert_eq!(at60, [(30, "up"), (72, "down")], "layout {layout}");
+            for hz in [30.0, 144.0, 200.0] {
+                assert_eq!(run(hz, layout, true), at60, "{hz} polls a second, layout {layout}");
+            }
+        }
     }
 
     /// Runs `script` for two seconds at `hz`: how often each was pressed

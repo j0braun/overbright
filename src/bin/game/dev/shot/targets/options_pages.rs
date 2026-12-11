@@ -105,12 +105,19 @@ pub(super) fn settings_main_enhanced(game: &mut Game, cx: &ShotCtx) -> Result<Mo
 pub(super) fn settings_page(game: &mut Game, cx: &ShotCtx) -> Result<Mode> {
     let &ShotCtx { screen: g, .. } = cx;
     let group = settings_group(&g["settings_".len()..])?;
-    Ok(Mode::Menu(Menu::Options(options::OptionsScreen::new(
-        options::Category::Settings(group),
-        &game.settings,
-        FORCE_FEEDBACK,
-        OPTIONS_SHOT_AT,
-    ))))
+    let category = options::Category::Settings(group);
+    let mut o = options::OptionsScreen::new(category, &game.settings, FORCE_FEEDBACK, OPTIONS_SHOT_AT);
+    // The Controller page on its last row, Right Stick Shifting, so the
+    // rows the pause's Controls and the stick shifting added show, with the help.
+    if group == ob_menus::frontend::settings_model::UxGroup::Controller {
+        let rows = options::rows_in(category, &game.settings, 0, FORCE_FEEDBACK, None);
+        let at = rows.iter().position(|r| r.id == options::RowId::PadStickShift).context("the Right Stick Shifting row")?;
+        for _ in 0..at {
+            o.key(Key::Down, &mut game.settings, FORCE_FEEDBACK, false, OPTIONS_SHOT_AT);
+        }
+        anyhow::ensure!(o.selected == at, "the row selected");
+    }
+    Ok(Mode::Menu(Menu::Options(o)))
 }
 
 /// The settings page's group pages (`settings_<page>`).

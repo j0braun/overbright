@@ -74,7 +74,13 @@ impl Game {
             Menu::Stats(st) => (screens::help_mask("UI_PostRaceStats"), st.opened),
             Menu::SponsorPopup(opened) => (screens::help_mask("UI_SponsorPopup"), *opened),
             Menu::SmsViewer(v) => (screens::help_mask("UI_EngageMessageDialog"), v.opened),
-            Menu::Controls(c) => (screens::help_mask("UI_Options_PC_Controller"), c.opened),
+            // Over a pause (Controls in Pause Menu): as UI_Options gives way
+            // to UI_PauseOptions there (0x401 → 0x1_0400), Quit Game left out
+            // and the in-game layout (0x10000: "Pause_Options", no RealGroup).
+            Menu::Controls(c) => (
+                screens::help_mask("UI_Options_PC_Controller").map(|m| if c.pause.is_some() { (m & !1) | 0x1_0000 } else { m }),
+                c.opened,
+            ),
             Menu::Jukebox(j) => (screens::help_mask("EA_Trax_Jukebox"), j.opened),
             Menu::Credits(c) => (screens::help_mask("Credits"), c.opened),
             Menu::BrandSelect(b, _) => (screens::help_mask("UI_PerformanceBrandSelect"), b.opened),

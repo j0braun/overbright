@@ -33,6 +33,7 @@ impl Game {
                     MenuKind::ExplorePause | MenuKind::RacePause | MenuKind::PauseOptions(_),
                 )) => true,
                 Mode::Menu(Menu::Options(o)) => o.pause.is_some(),
+                Mode::Menu(Menu::Controls(c)) => c.pause.is_some(),
                 // A dialog over the pause (Quit to Main Menu?) keeps it.
                 Mode::Menu(Menu::Dialog(_, back)) => back.last().is_some_and(pause_menu),
                 _ => false,
@@ -138,7 +139,8 @@ impl Game {
                         Menu::Icons(_, MenuKind::ExplorePause | MenuKind::RacePause | MenuKind::PauseOptions(_))
                             | Menu::InGameMap(_)
                     )
-                    || matches!(m, Menu::Options(o) if o.pause.is_some());
+                    || matches!(m, Menu::Options(o) if o.pause.is_some())
+                    || matches!(m, Menu::Controls(c) if c.pause.is_some());
                 if self.dyno_music_session() {
                     // The tuning session's Quit question (0x55A8A9 /
                     // 0x564DE0 → 0x5F4240: the flow's message 7, the

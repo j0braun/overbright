@@ -166,7 +166,7 @@ Where and when it rains stays the original's.
 | Save Backups | 0 | Keeps the last N copies of a profile before each save |
 | Crash Reports | Off | A crash writes a local report; nothing leaves the machine |
 
-### 3.7 Controller (10)
+### 3.7 Controller (12)
 | Option | Default | What it changes |
 |---|---|---|
 | Controller Layout | Auto (see section 2) | Original, Modern or Auto |
@@ -179,6 +179,8 @@ Where and when it rains stays the original's.
 | Pause on Disconnect | Off | Pauses a race or free roam when the driving pad is unplugged |
 | Safe Axis Binding | Off | Capturing an axis on the Controls page keeps the roles of the other axes (the original clears them) |
 | Quit with Both Sticks | Off | Pressing both sticks (L3 + R3) together on the main menu asks the quit question, as the Q key does (the original has no pad shortcut) |
+| Controls in Pause Menu | Off | A race's pause options list Controls after Player and open the Controls page over the paused race (the original offers Controls from the main menu only) |
+| Right Stick Shifting | Off | Pushing the right stick up shifts up, pulling it down shifts down, besides the bound inputs; the stick's vertical axis then no longer drives the pedals (the original binds axes only to steering and the pedals) |
 
 ### 3.8 Packs (4)
 | Option | Default | What it changes |

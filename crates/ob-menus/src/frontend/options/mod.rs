@@ -713,7 +713,9 @@ mod tests {
                 RowId::PadKbSteer,
                 RowId::PadPauseOnDisconnect,
                 RowId::PadSafeBind,
-                RowId::PadSticksQuit
+                RowId::PadSticksQuit,
+                RowId::PadPauseControls,
+                RowId::PadStickShift
             ]
         );
         let value = |s: &Settings| qol_rows(s).into_iter().find(|r| r.id == RowId::ListsOpenInstalled).unwrap().value;

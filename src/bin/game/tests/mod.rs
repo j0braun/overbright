@@ -130,6 +130,9 @@ mod dyno_entry;
 #[cfg(test)]
 mod manual_gears;
 mod stability_control;
+// Controls in a race's pause (Controller extra).
+#[cfg(test)]
+mod pause_controls;
 // The map editor and custom races (docs/modding/map-editor.md).
 #[cfg(test)]
 mod map_editor;

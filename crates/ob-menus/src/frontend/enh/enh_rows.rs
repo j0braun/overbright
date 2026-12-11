@@ -191,6 +191,8 @@ pub(crate) fn qol_rows(s: &Settings) -> Vec<Row> {
         row(RowId::PadPauseOnDisconnect, PAD_PAUSE_ON_DISCONNECT, Kind::Cycle, on_off(e.pad.pause_on_disconnect)),
         row(RowId::PadSafeBind, PAD_SAFE_BIND, Kind::Cycle, on_off(e.pad.safe_bind)),
         row(RowId::PadSticksQuit, PAD_STICKS_QUIT, Kind::Cycle, on_off(e.pad.sticks_quit)),
+        row(RowId::PadPauseControls, PAD_PAUSE_CONTROLS, Kind::Cycle, on_off(e.pad.pause_controls)),
+        row(RowId::PadStickShift, PAD_STICK_SHIFT, Kind::Cycle, on_off(e.pad.stick_shift)),
     ]
 }
 
@@ -371,6 +373,12 @@ pub fn detail(category: Category, id: RowId, s: &Settings) -> Option<String> {
         }
         RowId::PadSticksQuit => {
             "On the main menu, pressing both sticks together (L3 + R3) asks Are you sure you want to quit?, as the Q key does. Off: as the original (no pad shortcut)."
+        }
+        RowId::PadPauseControls => {
+            "A race's pause options list Controls after Player: change keys and pad buttons without leaving the race; they work as soon as you resume. Off: as the original (Controls only from the main menu)."
+        }
+        RowId::PadStickShift => {
+            "Push the right stick up to shift up and pull it down to shift down (manual transmission), as well as the bound buttons. The stick's vertical axis then no longer brakes or accelerates, whatever the layout. Off: as the original (the right stick does not shift)."
         }
         RowId::PerfOverlay => {
             "The performance overlay shown at start: Minimal (FPS and frame times), Standard (lows, frame-time graph, CPU, GPU, memory) or Full (cores, threads, I/O, pacing, GPU passes). F3 cycles the layouts at any time, Shift+F3 hides it. Off: hidden until F3."

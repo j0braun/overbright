@@ -179,11 +179,20 @@ pub struct PadOptions {
     /// the main menu asks the game's quit question (the original has no
     /// pad shortcut for it; its 'Q' key asks the same, 0x558B80).
     pub sticks_quit: bool,
+    /// Controls in Pause Menu: a race's pause options (UI_PauseOptionsMain)
+    /// list Controls after Player, opening the Controls page over the paused
+    /// race (the original builds the four categories only, 0x4C3000, and
+    /// keeps the Controls page in the front end's bundle).
+    pub pause_controls: bool,
+    /// Right Stick Shifting: the right stick pushed up shifts up, pulled
+    /// down shifts down, on top of the bound Shift Up / Shift Down inputs
+    /// ([`StickShift`]; the original binds axes to the analog roles only).
+    pub stick_shift: bool,
 }
 
 impl Default for PadOptions {
     fn default() -> PadOptions {
-        PadOptions { layout: LAYOUT_AUTO, deadzone: 0, trigger_deadzone: 0, saturation: 100, steer_curve: 100, rumble: 0, kb_steer: 0, pause_on_disconnect: false, safe_bind: false, sticks_quit: false }
+        PadOptions { layout: LAYOUT_AUTO, deadzone: 0, trigger_deadzone: 0, saturation: 100, steer_curve: 100, rumble: 0, kb_steer: 0, pause_on_disconnect: false, safe_bind: false, sticks_quit: false, pause_controls: false, stick_shift: false }
     }
 }
 
@@ -262,6 +271,12 @@ impl PadOptions {
         if self.sticks_quit {
             v.push("quit with both sticks".into());
         }
+        if self.pause_controls {
+            v.push("controls in pause menu".into());
+        }
+        if self.stick_shift {
+            v.push("right stick shifting".into());
+        }
     }
 
     pub fn write(&self, out: &mut String) {
@@ -296,6 +311,12 @@ impl PadOptions {
         if self.sticks_quit != d.sticks_quit {
             out.push_str("enh.pad_sticks_quit 1\n");
         }
+        if self.pause_controls != d.pause_controls {
+            out.push_str("enh.pad_pause_controls 1\n");
+        }
+        if self.stick_shift != d.stick_shift {
+            out.push_str("enh.pad_stick_shift 1\n");
+        }
     }
 
     pub fn parse(&mut self, key: &str, value: &str) -> bool {
@@ -310,6 +331,8 @@ impl PadOptions {
             "enh.pad_pause_on_disconnect" => self.pause_on_disconnect = value != "0",
             "enh.pad_safe_bind" => self.safe_bind = value != "0",
             "enh.pad_sticks_quit" => self.sticks_quit = value != "0",
+            "enh.pad_pause_controls" => self.pause_controls = value != "0",
+            "enh.pad_stick_shift" => self.stick_shift = value != "0",
             _ => return false,
         }
         true
@@ -343,6 +366,42 @@ impl PadOptions {
             *t = ramp(p.triggers[i].max(0.0), tdz);
         }
         out
+    }
+}
+
+/// Right Stick Shifting's latch, one per pad: the stick's vertical axis
+/// (up +, after the dead zone shaping) past [`StickShift::ENGAGE`] holds
+/// Shift Up (up) or Shift Down (down) until it comes back inside
+/// [`StickShift::RELEASE`], so one push is one shift and a stick resting
+/// near the threshold does not chatter. It steps only on the game clock's
+/// 60 Hz ticks, so a push gives the same press on the same tick at any
+/// frame rate.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StickShift {
+    /// −1 Shift Down held, 0 none, 1 Shift Up held.
+    pub held: i8,
+}
+
+impl StickShift {
+    /// Past this the stick holds a shift (half its travel).
+    pub const ENGAGE: f32 = 0.5;
+    /// Back inside this the held shift is let go.
+    pub const RELEASE: f32 = 0.3;
+
+    /// One tick with the stick's vertical value `y` (up +); the held shift.
+    pub fn step(&mut self, y: f32) -> i8 {
+        self.held = match self.held {
+            0 if y >= Self::ENGAGE => 1,
+            0 if y <= -Self::ENGAGE => -1,
+            1 if y < Self::RELEASE => {
+                if y <= -Self::ENGAGE { -1 } else { 0 }
+            }
+            -1 if y > -Self::RELEASE => {
+                if y >= Self::ENGAGE { 1 } else { 0 }
+            }
+            h => h,
+        };
+        self.held
     }
 }
 
@@ -493,6 +552,19 @@ impl Rumble {
 mod tests {
     use super::*;
 
+    /// One push is one held shift: engaged past half the travel, let go
+    /// only back inside 0.3, no chatter around the threshold, and a flick
+    /// straight across the centre takes the other direction.
+    #[test]
+    fn stick_shift_latches_with_hysteresis() {
+        let mut s = StickShift::default();
+        let run = |s: &mut StickShift, ys: &[f32]| ys.iter().map(|&y| s.step(y)).collect::<Vec<_>>();
+        assert_eq!(run(&mut s, &[0.0, 0.2, 0.49, 0.5, 0.45, 0.31, 0.55, 0.3, 0.29, 0.0]), [0, 0, 0, 1, 1, 1, 1, 1, 0, 0]);
+        assert_eq!(run(&mut s, &[-0.6, -0.4, -0.29, -0.9, 0.9, 0.0]), [-1, -1, 0, -1, 1, 0]);
+        // The x axis plays no part: the latch only sees y.
+        assert_eq!(StickShift::default(), StickShift { held: 0 });
+    }
+
     #[test]
     fn defaults_are_identity_and_round_trip() {
         let d = PadOptions::default();
@@ -519,7 +591,7 @@ mod tests {
         set_resolved_on_this_thread(false, false);
         assert!(PadOptions::default().modern_for(true, false) && !PadOptions::default().modern_for(false, false) && !PadOptions::default().modern_for(true, true));
         assert!(PadOptions { layout: LAYOUT_MODERN, ..d }.modern_for(false, true) && !PadOptions { layout: LAYOUT_ORIGINAL, ..d }.modern_for(true, false));
-        let e = PadOptions { layout: 1, deadzone: 10, trigger_deadzone: 5, saturation: 90, steer_curve: 150, rumble: 70, kb_steer: 2, pause_on_disconnect: true, safe_bind: true, sticks_quit: true };
+        let e = PadOptions { layout: 1, deadzone: 10, trigger_deadzone: 5, saturation: 90, steer_curve: 150, rumble: 70, kb_steer: 2, pause_on_disconnect: true, safe_bind: true, sticks_quit: true, pause_controls: true, stick_shift: true };
         e.write(&mut out);
         let mut back = PadOptions::default();
         for l in out.lines() {
@@ -529,7 +601,7 @@ mod tests {
         assert_eq!(back, e);
         let mut v = Vec::new();
         e.deviations(&mut v);
-        assert_eq!(v.len(), 10);
+        assert_eq!(v.len(), 12);
         // Odd values snap to the steps.
         assert!(back.parse("enh.pad_deadzone", "12") && back.deadzone == 10);
         assert!(back.parse("enh.pad_saturation", "93") && back.saturation == 90);
