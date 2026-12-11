@@ -1101,9 +1101,16 @@ docs/formats/front-end.md, "Garage scenes: no weather"):
   wetness 1.000, +0x1E4 / +0x1E8 1 / 1; its mouth (−1701.3, 2130) 0.800,
   1.000, 0 / 0; the covered lot under the elevated line (136.7, −839)
   0.700, 1.000, 1 / 1; an open street (−237.3, 79.8) 0.700, 1.000, 0 / 0.
-  The clone gives the same values at the same places and clocks, and
-  Wet Roads' road wetness follows the same rule
-  (`the_road_stays_wet_under_cover_as_in_the_original`). The clone reads
+  The clone gives the same values at the same places and clocks
+  (`the_road_stays_wet_under_cover_as_in_the_original`). These values do
+  not make the road surface look wet: covered or open, it looks the same
+  in a shower as on a dry night (**observed** under Wine). Wet Roads
+  (opt-in) keeps the road under these zones dry
+  (docs/notes/graphics/reflections.md "Dry under cover"). A record's
+  polygon is tested with all its points (+0x40, as 0x5D9C00 hands it to
+  0x43D890; L4RA's kind 6 has one of 14, **observed**: +0x1E4 is 0 at
+  (-1180, -866), in its box but outside its polygon, and 1 at
+  (-1100, -850) inside it). The clone reads
   the kind 5 / 6 triggers from the route data the track load reads: free
   roam's L4RA PathsFreeRoam.bin, a race's own Paths<track>.bin when it is
   there (`RouteTriggers::load_kind_for`).

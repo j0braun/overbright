@@ -180,7 +180,7 @@ impl crate::render::WorldRenderer {
             .rt_shadow
             .as_ref()
             .map_or_else(|| crate::render::rt_shadow::placeholder_uniform(gpu), |r| r.uniform().clone());
-        let [e3, e4, e5, e6, e7, e8, e9, e10, e12, e13, e14] = lamps.entries();
+        let [e3, e4, e5, e6, e7, e8, e9, e10, e12, e13, e14, e17] = lamps.entries();
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("frame (modern lighting rt)"),
             layout: &layout,
@@ -206,6 +206,7 @@ impl crate::render::WorldRenderer {
                 e12,
                 e13,
                 e14,
+                e17,
             ],
         })
     }

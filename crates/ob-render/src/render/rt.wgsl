@@ -226,7 +226,7 @@ var<private> g_rt_dist: f32 = -1.0;
 // The drawn scene is the exact lit picture: where it holds the ray's hit,
 // it is taken in place of the traced hit's colour (FidelityFX Hybrid
 // Reflections' reuse of the screen).
-fn rt_screen(hv: vec3<f32>, origin: vec3<f32>, car: bool) -> vec4<f32> {
+fn rt_screen(hv: vec3<f32>, origin: vec3<f32>, car: bool, term: vec3<f32>) -> vec4<f32> {
     if hv.z <= p.depth.x * 1.5 {
         return vec4<f32>(0.0);
     }
@@ -262,6 +262,10 @@ fn rt_screen(hv: vec3<f32>, origin: vec3<f32>, car: bool) -> vec4<f32> {
     let path = length(hv - origin);
     if p.up.w > 0.5 && !near_car {
         colour += min(textureSampleLevel(glow_tex, samp, at, 0.0).rgb * GLOW_STEADY, vec3<f32>(1.0)) * smoothstep(2.0, 4.0, path);
+    }
+    if !car && !hit_car && g_dry > 0.0 {
+        // (A covered road on a wet frame, held as fs_trace does.)
+        colour = colour * dry_hold(colour, term, g_dry);
     }
     if car && p.fog.w > 0.5 {
         let f = fog_at(path);
@@ -299,7 +303,7 @@ fn rt_trace(c: vec4<f32>, origin: vec3<f32>, r: vec3<f32>, n: vec3<f32>, car: bo
     if primary && !missed {
         g_rt_dist = path;
         let hw = start + d * path - rt.eye.xyz;
-        screen = rt_screen(vec3<f32>(dot(hw, p.right.xyz), dot(hw, p.up.xyz), dot(hw, p.forward.xyz)), origin, car);
+        screen = rt_screen(vec3<f32>(dot(hw, p.right.xyz), dot(hw, p.up.xyz), dot(hw, p.forward.xyz)), origin, car, term.rgb);
         if rt.misc.w > 1.5 {
             // NFSU2_RT_DEBUG=primary (a check aid).
             return vec4<f32>(screen.a, 1.0 - screen.a, 0.0, 1.0);
@@ -311,7 +315,7 @@ fn rt_trace(c: vec4<f32>, origin: vec3<f32>, r: vec3<f32>, n: vec3<f32>, car: bo
     var glow = vec3<f32>(0.0);
     // Not from a dry road: its reflection is held to the native term's
     // luminance below, which the glow could not pass.
-    if rt.misc.y > 0.5 && (car || p.fog_color.w >= 0.5) {
+    if rt.misc.y > 0.5 && (car || g_dry < 1.0) {
         let glow_reach = select(path, min(rt.eye.w, GLOW_REACH), missed);
         glow = rt_glow(start, d, select(0.25, 0.12, car), glow_reach, length(origin), car);
         glow += rt_car_glows(start, d, select(0.25, 0.12, car), glow_reach, length(origin), car);
@@ -329,9 +333,8 @@ fn rt_trace(c: vec4<f32>, origin: vec3<f32>, r: vec3<f32>, n: vec3<f32>, car: bo
         }
         // The reflection's own term (the planar capture or the cube) with the glow on it.
         var sky = term.rgb + glow;
-        if !car && p.fog_color.w < 0.5 {
-            let lp = dot(term.rgb, vec3<f32>(0.299, 0.587, 0.114));
-            sky = sky * min(1.0, lp / max(dot(sky, vec3<f32>(0.299, 0.587, 0.114)), 1e-5));
+        if !car && g_dry > 0.0 {
+            sky = sky * dry_hold(sky, term.rgb, g_dry);
         }
         return vec4<f32>(c.rgb * c.a + sky * (1.0 - c.a), 1.0);
     }
@@ -349,10 +352,8 @@ fn rt_trace(c: vec4<f32>, origin: vec3<f32>, r: vec3<f32>, n: vec3<f32>, car: bo
         let f = fog_at(path);
         col = col * f + p.fog_color.rgb * (1.0 - f);
     }
-    if !car && !on_car && p.fog_color.w < 0.5 {
-        let lp = dot(term.rgb, vec3<f32>(0.299, 0.587, 0.114));
-        let lc = dot(col, vec3<f32>(0.299, 0.587, 0.114));
-        col = col * min(1.0, lp / max(lc, 1e-5));
+    if !car && !on_car && g_dry > 0.0 {
+        col = col * dry_hold(col, term.rgb, g_dry);
     }
     if primary {
         col = mix(col, screen.rgb, screen.a);

@@ -9,6 +9,10 @@ use ob_formats::formats::bundle::{chunks, read_f32, read_u16, read_u32};
 use ob_formats::formats::hash::bin_hash;
 use crate::frontend::career::routes::load_markers;
 
+/// The most points a route trigger's polygon holds: the game tests them
+/// all (0x5D9C00 hands +0x40 to 0x43D890 as it is); its data has up to 14.
+pub const TRIGGER_POINTS: usize = 16;
+
 /// A trigger the player drives into: its name, position, the box it
 /// covers on the ground and, for a route trigger, the polygon inside it.
 #[derive(Clone, Copy, Debug)]
@@ -22,7 +26,7 @@ pub struct Trigger {
     pub min: Vec2,
     pub max: Vec2,
     /// The ground polygon (route triggers; 0 points: the box alone).
-    pub polygon: [Vec2; 8],
+    pub polygon: [Vec2; TRIGGER_POINTS],
     pub points: u8,
 }
 
@@ -204,8 +208,8 @@ impl RouteTriggers {
                 break;
             }
             if kinds.contains(&kind) {
-                let mut polygon = [Vec2::ZERO; 8];
-                let fits = n <= 8 && 0x44 + n * 8 <= size;
+                let mut polygon = [Vec2::ZERO; TRIGGER_POINTS];
+                let fits = n <= TRIGGER_POINTS && 0x44 + n * 8 <= size;
                 if fits {
                     for (k, v) in polygon.iter_mut().enumerate().take(n) {
                         *v = Vec2::new(read_f32(d, p + 0x44 + k * 8), read_f32(d, p + 0x48 + k * 8));
@@ -276,7 +280,7 @@ pub fn world_triggers(root: &Path, region: &str) -> HashMap<u32, Trigger> {
                     gps: position,
                     min: lo.min(hi),
                     max: lo.max(hi),
-                    polygon: [Vec2::ZERO; 8],
+                    polygon: [Vec2::ZERO; TRIGGER_POINTS],
                     points: 0,
                 };
                 (t.name, t)

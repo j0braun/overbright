@@ -114,8 +114,8 @@ impl LampBindings {
         }
     }
 
-    pub(in crate::render) fn entries(&self) -> [wgpu::BindGroupEntry<'_>; 11] {
-        let [w12, w13, w14] = self.wet.entries();
+    pub(in crate::render) fn entries(&self) -> [wgpu::BindGroupEntry<'_>; 12] {
+        let [w12, w13, w14, w17] = self.wet.entries();
         [
             wgpu::BindGroupEntry { binding: 3, resource: self.lights.as_entire_binding() },
             wgpu::BindGroupEntry { binding: 4, resource: self.clusters.as_entire_binding() },
@@ -128,6 +128,7 @@ impl LampBindings {
             w12,
             w13,
             w14,
+            w17,
         ]
     }
 }
@@ -184,7 +185,7 @@ impl WorldRenderer {
         buffer: &wgpu::Buffer,
         lamps: &LampBindings,
     ) -> wgpu::BindGroup {
-        let [e3, e4, e5, e6, e7, e8, e9, e10, e12, e13, e14] = lamps.entries();
+        let [e3, e4, e5, e6, e7, e8, e9, e10, e12, e13, e14, e17] = lamps.entries();
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("frame (lamps)"),
             layout: &self.frame_layout,
@@ -203,6 +204,7 @@ impl WorldRenderer {
                 e12,
                 e13,
                 e14,
+                e17,
             ],
         })
     }

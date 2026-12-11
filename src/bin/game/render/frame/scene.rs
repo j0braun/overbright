@@ -556,6 +556,12 @@ impl WorldScene<'_, '_> {
             }
             // The wet roads' ripples on the world clock as drawn.
             r.set_weather(d.weather.amount, d.weather.road_wet, inp.clocks.world.unwrap_or(d.clock));
+            // Under the game's cover zones Wet Roads keeps the dry road.
+            r.set_wet_covers(((opts.wet_roads || opts.wet_interaction != 0) && d.weather.road_wet > 0.0).then(|| {
+                use ob_render::render::enh::materials::world::cover;
+                let centre = cover::centre(cam.position);
+                (centre, cover::window(d.weather.covers(), centre))
+            }));
             // Ambient Detail: its props for this world, once the row is on.
             r.ensure_ambient(gpu, &d.world, opts);
             water_prepare(
