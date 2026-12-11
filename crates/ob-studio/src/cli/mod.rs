@@ -261,6 +261,8 @@ fn dispatch(line: &args::Line, env: &Env) -> Done {
         "data.set" | "data.import" if data::is_record_edit(line) => with_mod(line, |m| data::edit_records(line, env, m)),
         "bench.launch" => with_mod(line, |m| bench::launch(line, env, m)),
         "bench.compare" => with_mod(line, |m| bench::compare(line, env, m)),
+        "bench.runs" => with_mod(line, |m| bench::runs(line, env, m)),
+        "bench.find" => with_mod(line, |m| bench::find_mod(line, env, m)),
         "dyno.show" => with_mod(line, |m| dyno::show(line, env, m)),
         "dyno.set" | "dyno.beyond" => with_mod(line, |m| data::edit_records(line, env, m)),
         "data.export" => with_mod(line, |m| data::export(line, env, m)),

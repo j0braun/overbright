@@ -1215,6 +1215,29 @@ impl Studio {
         }
     }
 
+    /// What the Bench's Runs and Find views read: the open mod's runs, the player's mods, the game.
+    fn bench_env(&mut self) -> bench::Env {
+        let runs_dir = self.open_mod().map(|m| ob_studio::runs::library::dir(&self.maps, &m.folder));
+        bench::Env {
+            runs_dir,
+            mods_dir: ob_assets::mod_packs::mods_dir(),
+            exe: crate::editor::testplay::game_exe(),
+            game_root: self.game.get_or_insert_with(ob_assets::qol::setup::game_root).clone(),
+        }
+    }
+
+    /// The open mod as the game plays it (its run copy, written now), for the rate check and the search: from the
+    /// editor when it has the mod open, else from the mod's file.
+    fn bench_run_copy(&self) -> Option<std::path::PathBuf> {
+        let folder = self.open_mod()?.folder.clone();
+        let hosted = self.editor.as_ref().and_then(|h| h.app.state.as_ref()).filter(|s| s.session.folder == folder);
+        if let Some(s) = hosted {
+            return crate::editor::testplay::write_run_copy(s).ok();
+        }
+        let map = ob_map::tools::map::store::read_file(&self.maps.join(&folder).join(ob_map::tools::map::store::FILE)).ok()?;
+        ob_map::tools::map::store::write_run_copy(&self.maps, &folder, &map).ok()
+    }
+
     /// What the Bench's Dyno asks: the same edits, opt-in and test drive as the Data page's, with the note shown on
     /// the Bench.
     pub(super) fn bench_ask(&mut self, a: data::Ask) {
@@ -2356,6 +2379,7 @@ impl Studio {
         let hud_rows = self.on_hud_rows() || (self.on_bench_rows() && !self.bench.typing());
         let bench_keys = self.on_bench_rows() && !self.bench.typing();
         let mut bench_run_key = false;
+        let mut bench_go: Option<bench::Start> = None;
         let mut bench_spin_key = false;
         let browser_chips = browser_rows && self.browser.focus < browser::FIRST_RESULT;
         let mut chip_keys = vec![];
@@ -2459,6 +2483,14 @@ impl Studio {
             }
             egui::Event::Key { key, pressed: true, modifiers, .. } if bench_keys && bindings::hit("bench.run", *key, modifiers) => {
                 bench_run_key = true;
+                false
+            }
+            egui::Event::Key { key, pressed: true, modifiers, .. } if bench_keys && bindings::hit("bench.prove", *key, modifiers) => {
+                bench_go = Some(bench::Start::Prove);
+                false
+            }
+            egui::Event::Key { key, pressed: true, modifiers, .. } if bench_keys && bindings::hit("bench.find", *key, modifiers) => {
+                bench_go = Some(bench::Start::Find);
                 false
             }
             egui::Event::Key { key, pressed: true, modifiers, .. } if bench_keys && bindings::hit("bench.spin", *key, modifiers) => {
@@ -2643,6 +2675,10 @@ impl Studio {
         if bench_run_key {
             self.nav.input = InputKind::Keyboard;
             self.bench.run();
+        }
+        if let Some(what) = bench_go {
+            self.nav.input = InputKind::Keyboard;
+            self.bench.go_key(what);
         }
         if bench_spin_key {
             self.nav.input = InputKind::Keyboard;
@@ -3548,9 +3584,15 @@ impl Studio {
                 let focused = self.nav.area == Area::View && self.nav.legend();
                 let text = self.bench_text();
                 let originals = self.records_of(ob_studio::records::CAR);
-                let src = bench::Source { originals, text: text.as_deref(), has_mod: self.open_mod().is_some() };
+                let env = self.bench_env();
+                let src = bench::Source { originals, text: text.as_deref(), has_mod: self.open_mod().is_some(), env };
                 if let Some(a) = self.bench.draw(ui, inner, focused, src) {
                     self.bench_ask(a);
+                }
+                if let Some(what) = self.bench.take_start() {
+                    let map = self.bench_run_copy();
+                    let ctx = self.ctx.clone();
+                    self.bench.begin(what, &ctx, map);
                 }
             }
             Workspace::Hud => {

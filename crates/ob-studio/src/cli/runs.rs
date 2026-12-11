@@ -61,6 +61,19 @@ pub(super) fn race_request(line: &args::Line, env: &super::Env, m: &Mod, map: &o
     serde_json::to_value(ob_map::tools::map::sim::to_race::op(&made)).map_err(|e| fail(FAILED, e.to_string()))
 }
 
+/// The mod as it is now, as the window's test runs read it: its run copy, written now.
+pub(super) fn run_copy(m: &Mod) -> Result<std::path::PathBuf, Done> {
+    let map = crate::history::History::open_read(&m.dir, &m.edir, &crate::mod_docs(&m.dir), std::sync::Arc::new(crate::history::disk::Real))
+        .ok()
+        .and_then(|h| ob_map::tools::map::format::MapMod::parse(h.doc(ob_map::tools::map::store::FILE)?).ok());
+    let Some(maps) = m.dir.parent() else { return Err(fail(FAILED, "the mod's folder has no parent".to_string())) };
+    match map.map(|map| ob_map::tools::map::store::write_run_copy(maps, &m.folder, &map)) {
+        Some(Ok(f)) => Ok(f),
+        Some(Err(e)) => Err(fail(FAILED, format!("the run copy was not written: {e:#}"))),
+        None => Err(fail(FAILED, "the mod's map does not read".to_string())),
+    }
+}
+
 /// `runs replay`: the run replayed by the game at every rate of [`replay::RATES`] and compared tick for tick
 /// ([`crate::runs::replay::check`]); the verdict kept with the run, as the window's Replay check keeps it.
 pub(super) fn replay_check(line: &args::Line, env: &super::Env, m: &Mod) -> Done {
@@ -74,15 +87,9 @@ pub(super) fn replay_check(line: &args::Line, env: &super::Env, m: &Mod) -> Done
         Ok(r) => r,
         Err(d) => return d,
     };
-    // The mod as it is now, as the window's test runs read it (the run copy).
-    let map = crate::history::History::open_read(&m.dir, &m.edir, &crate::mod_docs(&m.dir), std::sync::Arc::new(crate::history::disk::Real))
-        .ok()
-        .and_then(|h| ob_map::tools::map::format::MapMod::parse(h.doc(ob_map::tools::map::store::FILE)?).ok());
-    let Some(maps) = m.dir.parent() else { return fail(FAILED, "the mod's folder has no parent".to_string()) };
-    let file = match map.map(|map| ob_map::tools::map::store::write_run_copy(maps, &m.folder, &map)) {
-        Some(Ok(f)) => f,
-        Some(Err(e)) => return fail(FAILED, format!("the run copy was not written: {e:#}")),
-        None => return fail(FAILED, "the mod's map does not read".to_string()),
+    let file = match run_copy(m) {
+        Ok(f) => f,
+        Err(d) => return d,
     };
     let run = library::path(&dir, name);
     let work = m.edir.join("replay-check");

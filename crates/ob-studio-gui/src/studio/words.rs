@@ -1940,7 +1940,9 @@ pub const BENCH_TURNTABLE: &str = "Turntable";
 pub const BENCH_LAUNCH: &str = "Launch test";
 pub const BENCH_DYNO: &str = "Dyno";
 pub const BENCH_COMPARE: &str = "Compare";
-pub const BENCH_VIEWS: [&str; 4] = [BENCH_TURNTABLE, BENCH_LAUNCH, BENCH_DYNO, BENCH_COMPARE];
+pub const BENCH_RUN_COMPARE: &str = "Run compare";
+pub const BENCH_FIND_VIEW: &str = "Find the broken mod";
+pub const BENCH_VIEWS: [&str; 6] = [BENCH_TURNTABLE, BENCH_LAUNCH, BENCH_DYNO, BENCH_COMPARE, BENCH_RUN_COMPARE, BENCH_FIND_VIEW];
 pub const BENCH_VIEW: &str = "View";
 pub const BENCH_CAR: &str = "Car";
 pub const BENCH_TURN: &str = "Turn";
@@ -1991,6 +1993,15 @@ pub fn bench_row(id: &str) -> &'static str {
         "gears" => "Gears",
         "first_shift_mph" => "First shift at",
         "class" => "Performance class",
+        "run_time" => "Time",
+        "best_lap" => "Best lap",
+        "run_top_mph" => "Top speed",
+        "avg_mph" => "Average speed",
+        "distance_m" => "Distance",
+        "crashes" => "Crashes",
+        "apart_max" => "Line apart, most",
+        "apart_mean" => "Line apart, on average",
+        "sector" => "Sector",
         _ => "",
     }
 }
@@ -1999,7 +2010,9 @@ pub fn bench_row(id: &str) -> &'static str {
 pub fn bench_unit(id: &str) -> &'static str {
     match id {
         "zero_60" | "zero_100" | "quarter" => "s",
-        "quarter_mph" | "top_mph" | "first_shift_mph" => "mph",
+        "quarter_mph" | "top_mph" | "first_shift_mph" | "run_top_mph" | "avg_mph" => "mph",
+        "run_time" | "best_lap" | "sector" => "s",
+        "distance_m" | "apart_max" | "apart_mean" => "m",
         "peak_hp" => "hp",
         "peak_nm" => "N m",
         "mass_kg" => "kg",
@@ -2025,6 +2038,14 @@ pub fn bench_play(id: &str, a: f64, b: f64, decimals: usize) -> String {
         "peak_hp" | "peak_nm" => format!("{}: {by}{unit} {} ({was}{unit})", bench_row(id), if more { "more" } else { "less" }),
         "mass_kg" => format!("{}: {by} kg {} ({was} kg)", bench_row(id), if more { "heavier" } else { "lighter" }),
         "class" => format!("{}: class {} → {}", bench_row(id), a as i32, b as i32),
+        "run_time" | "best_lap" => {
+            format!("{}: {by} s {} ({was} s)", bench_row(id), if more { "slower" } else { "quicker" })
+        }
+        "run_top_mph" | "avg_mph" => {
+            format!("{}: {by} mph {} ({was} mph)", bench_row(id), if more { "faster" } else { "slower" })
+        }
+        "crashes" => format!("{}: {} → {}", bench_row(id), a as i32, b as i32),
+        "apart_max" | "apart_mean" => format!("{}: B's line runs {shown_b} m from A's", bench_row(id), shown_b = shown(b)),
         _ => format!("{}: the first gear lasts {by}{unit} {} ({was}{unit})", bench_row(id), if more { "longer" } else { "shorter" }),
     }
 }
@@ -2042,3 +2063,89 @@ pub const BENCH_DIMENSIONS: &str = "Show dimensions";
 pub const BENCH_ON: &str = "on";
 pub const BENCH_OFF: &str = "off";
 pub const BENCH_MOUSE_HINT: &str = "Drag to turn and raise the car, scroll to zoom";
+
+// Run compare and Find the broken mod (the Bench's other two views).
+pub const BENCH_RUN_A: &str = "Run A";
+pub const BENCH_RUN_B: &str = "Run B";
+pub const BENCH_PROVE: &str = "Check at every frame rate";
+pub const BENCH_PROVE_STOP: &str = "Stop the check";
+pub const BENCH_NO_RUNS: &str = "No runs yet: record one in Runs, or put run files in the mod's runs folder.";
+pub const BENCH_ONE_RUN: &str = "One run is saved: record a second to compare it with.";
+pub const BENCH_RUNS_NEED_MOD: &str = "Runs belong to a mod: open one to compare its runs.";
+pub const BENCH_CANNOT_COMPARE: &str = "A run has no car to look at.";
+pub const BENCH_SPEED: &str = "Speed";
+pub const BENCH_LINE: &str = "Line driven";
+pub const BENCH_SECTORS: &str = "Sectors";
+pub const BENCH_SECTOR: &str = "Sector";
+pub const BENCH_RUNS_NOTHING: &str = "Nothing a driver would feel: the two runs give the same figures.";
+pub const BENCH_RATE_NOT_CHECKED: &str = "Frame rates: not checked yet. The check replays both runs at 30, 60, 120 and 200 frames a second.";
+pub const BENCH_RATE_NEEDS: &str = "The check needs the game, the mod's map and runs that carry their inputs.";
+pub const BENCH_PROBLEM: &str = "Problem";
+pub const BENCH_PROBLEM_CHECK: &str = "A check fails";
+pub const BENCH_PROBLEM_CRASH: &str = "The test game crashes";
+pub const BENCH_PROBLEM_DIFFERS: &str = "A run differs";
+pub const BENCH_PROBLEMS: [&str; 3] = [BENCH_PROBLEM_CHECK, BENCH_PROBLEM_CRASH, BENCH_PROBLEM_DIFFERS];
+pub const BENCH_PROBLEM_HELP: [&str; 3] = [
+    "A mod that is on is refused by the stack's checks: the engine range, the base set, dependencies, conflicts and residual data.",
+    "The test game, started headless on the stack, stops without finishing the run.",
+    "The run played again on the stack is not the run that was recorded.",
+];
+pub const BENCH_FIND_RUN: &str = "With run";
+pub const BENCH_FIND: &str = "Find the broken mod";
+pub const BENCH_FIND_STOP: &str = "Cancel the search";
+pub const BENCH_FIND_NO_MODS: &str = "No mod pack is switched on: there is nothing to search.";
+pub const BENCH_FIND_SAFE: &str = "The search works on a temporary stack of its own; your mods and their order are never changed.";
+pub const BENCH_FIND_NEEDS_RUN: &str = "This problem needs a run to play: record one in Runs first.";
+pub const BENCH_FIND_NEEDS_GAME: &str = "This problem needs the game and the open mod's map.";
+pub const BENCH_FIND_IDLE: &str = "Press Enter on Find the broken mod to start. Each trial switches half of the mods off and tests what is left.";
+pub const BENCH_FIND_YOUR_MODS: &str = "Your mods, weakest first";
+pub const BENCH_FIND_CANCELLED: &str = "The search was cancelled. Nothing was changed.";
+pub const BENCH_FIND_DONE_ONE: &str = "The broken mod";
+pub const BENCH_FIND_DONE_MANY: &str = "These mods cause it together";
+pub const BENCH_FIND_FINE: &str = "fine";
+pub const BENCH_FIND_SHOWS: &str = "shows the problem";
+pub const BENCH_FIND_NOT_MODS: &str = "The problem does not come from your mods";
+pub const BENCH_FIND_FAILED: &str = "The search stopped";
+
+/// "Trial 3 of about 8" while the search runs.
+pub fn bench_trial(n: usize, of: usize) -> String {
+    format!("Trial {n} of about {of}")
+}
+
+/// A trial's line: the mods that were on and what was found.
+pub fn bench_step(n: usize, on: &[String], bad: bool) -> String {
+    let list = if on.is_empty() { "no mod".to_string() } else { on.join(" ") };
+    format!("{n}. With {list} on: {}", if bad { BENCH_FIND_SHOWS } else { BENCH_FIND_FINE })
+}
+
+/// The check's state line under way: "Replaying at 60 fps (2 of 4)".
+pub fn bench_rate_going(fps: u32, k: usize, of: usize) -> String {
+    format!("Replaying both runs at {fps} fps ({k} of {of})")
+}
+
+/// The check's verdict.
+pub fn bench_rate_done(p: &ob_studio::bench_runs::Proof) -> String {
+    use ob_studio::bench_runs::Proof;
+    match p {
+        Proof::Identical { rates } => format!(
+            "Frame rates: the comparison is identical at {} fps",
+            rates.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")
+        ),
+        Proof::Differs { fps, what } => format!("Frame rates: at {fps} fps the comparison differs: {what}"),
+        Proof::Cannot(why) => format!("Frame rates: not checked: {why}"),
+    }
+}
+
+/// Where the two runs part.
+pub fn bench_parting(time: Option<f32>, tick: u64) -> String {
+    match time {
+        Some(t) => format!("The runs part at {t:.2} s (tick {tick})"),
+        None => format!("The runs part at tick {tick}"),
+    }
+}
+
+/// A sector's line in the strip.
+pub fn bench_sector_play(n: usize, a: f32, b: f32) -> String {
+    let d = b - a;
+    format!("Sector {n}: {:.2} s {} ({a:.2} → {b:.2} s)", d.abs(), if d > 0.0 { "slower" } else { "quicker" })
+}

@@ -1,0 +1,25 @@
+{
+  "command": "bench.find",
+  "exit": 0,
+  "format": 1,
+  "ok": true,
+  "problem": "check",
+  "result": {
+    "found": true,
+    "mods": [
+      "m6"
+    ],
+    "trials": 7,
+    "what": "m6: holds residual data or an import record, which only a base set may (MRG.6)"
+  },
+  "stack": [
+    "m1",
+    "m2",
+    "m3",
+    "m4",
+    "m5",
+    "m6",
+    "m7",
+    "m8"
+  ]
+}

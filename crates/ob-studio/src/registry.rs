@@ -909,6 +909,26 @@ pub const COMMANDS: &[Command] = &[
         ],
     },
     Command {
+        name: "bench.runs",
+        kind: CommandKind::Read,
+        summary: "Two recorded runs of the mod side by side, B read against A: time, best lap, top and average speed, distance, crashes, how far B's line runs from A's, the sector and lap times, where the runs part; `--prove` replays both at 30, 60, 120 and 200 frames a second and says whether the comparison is identical at each",
+        args: &[
+            f("run-a", TEXT, Req::Yes, "The first run's name, as `runs list` gives it"),
+            f("run-b", TEXT, Req::Yes, "The second run's name (B)"),
+            f("prove", Ty::Bool, Req::No, "Also replay both runs at every frame rate (needs the game)"),
+        ],
+    },
+    Command {
+        name: "bench.find",
+        kind: CommandKind::Read,
+        summary: "Find the broken mod: the player's mod packs are switched on and off in halves on a temporary stack and tested, until the one mod that causes the problem (or the smallest group that needs each other) is named; the player's own mods and order are never changed",
+        args: &[
+            f("problem", TEXT, Req::No, "check (a mod is refused by the stack's checks; the default), crash (the test game stops while it plays --run) or differs (the run played again is not the run)"),
+            f("run", TEXT, Req::No, "The run to play for crash and differs"),
+            f("mods", TEXT, Req::No, "The mods folder to search (default: the player's)"),
+        ],
+    },
+    Command {
         name: "dyno.show",
         kind: CommandKind::Read,
         summary: "One car's engine and gearbox as the dyno shows them: the torque and power curves over rpm, the shift points and speeds per gear, the original's values beside the mod's, and the range each value may take",

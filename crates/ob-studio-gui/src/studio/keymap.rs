@@ -102,6 +102,8 @@ pub const LOCAL: &[Local] = &[
     Local { id: "data.dyno_prev", on: &[W::Data], key: plain(K::PageUp), what: "Dyno: the previous car", over_editor: false },
     Local { id: "data.dyno_next", on: &[W::Data], key: plain(K::PageDown), what: "Dyno: the next car", over_editor: false },
     Local { id: "bench.run", on: &[W::Bench], key: plain(K::R), what: "Run the launch test again", over_editor: false },
+    Local { id: "bench.prove", on: &[W::Bench], key: plain(K::P), what: "Check two runs at every frame rate", over_editor: false },
+    Local { id: "bench.find", on: &[W::Bench], key: plain(K::F), what: "Find the broken mod", over_editor: false },
     Local { id: "bench.spin", on: &[W::Bench], key: plain(K::Space), what: "Turn the car or hold it still", over_editor: false },
     Local { id: "browser.export", on: BROWSER, key: ctrl(K::E), what: "Export the shown item", over_editor: false },
     Local { id: "browser.export_area", on: BROWSER, key: Key { key: K::E, ctrl: true, shift: true, alt: false }, what: "Export the area", over_editor: false },

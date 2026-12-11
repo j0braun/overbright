@@ -1,0 +1,10 @@
+{
+  "command": "bench.find",
+  "error": {
+    "kind": "usage",
+    "message": "--problem: `x` is not check, crash or differs"
+  },
+  "exit": 2,
+  "format": 1,
+  "ok": false
+}

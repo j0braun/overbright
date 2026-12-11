@@ -1518,6 +1518,50 @@ fn the_bench_works_a_launch_and_compares_cars_and_holds_the_mod_to_the_games_ran
 }
 
 #[test]
+fn the_bench_compares_two_runs_and_finds_the_broken_mod() {
+    let (s, dir) = fixture("cli-bench-runs", false);
+    let e = env();
+    let runs = dir.join(store::EDITOR_DIR).join("runs");
+    std::fs::create_dir_all(&runs).unwrap();
+    for (name, mps, swerve) in [("slow", 20.0, 0.0), ("fast", 25.0, 3.0)] {
+        let text: String = ob_studio::runs::fixtures::sprint(mps, swerve, 9).iter().map(|l| l.write() + "\n").collect();
+        std::fs::write(runs.join(format!("{name}.obrun")), text).unwrap();
+    }
+    // Eight packs, the sixth holding residual data a mod pack may not.
+    let mods = s.path().join("mods");
+    let mut order = String::from("# Overbright mods v1\n");
+    for i in (1..=8).rev() {
+        let d = mods.join(format!("m{i}"));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            d.join("pack.toml"),
+            format!("format = 2\nkind = \"mod\"\nid = \"m{i}\"\nname = \"m{i}\"\nversion = \"1.0.0\"\noverbright = \">=0.1\"\norigin = \"own-work\"\nshare = \"local-only\"\ncontents = [\"world\"]\naffects_play = true\n"),
+        )
+        .unwrap();
+        if i == 6 {
+            std::fs::create_dir_all(d.join("residual")).unwrap();
+        }
+        order += &format!("m{i}\n");
+    }
+    std::fs::write(mods.join("order.txt"), &order).unwrap();
+    let before = std::fs::read(mods.join("order.txt")).unwrap();
+    let mods_s = mods.to_string_lossy().to_string();
+    let cases: &[(&str, Vec<&str>, i32)] = &[
+        ("bench-runs", vec!["bench", "runs", "--mod", "<mod>", "--run-a", "slow", "--run-b", "fast"], cli::OK),
+        ("bench-runs-same", vec!["bench", "runs", "--mod", "<mod>", "--run-a", "slow", "--run-b", "slow"], cli::OK),
+        ("bench-runs-no-run", vec!["bench", "runs", "--mod", "<mod>", "--run-a", "slow", "--run-b", "nope"], cli::USAGE),
+        ("bench-find", vec!["bench", "find", "--mod", "<mod>", "--mods", &mods_s], cli::OK),
+        ("bench-find-bad-problem", vec!["bench", "find", "--mod", "<mod>", "--mods", &mods_s, "--problem", "x"], cli::USAGE),
+    ];
+    for (case, words, code) in cases {
+        assert_eq!(golden(case, words, &s, &dir, &e), *code, "{case}");
+    }
+    let (_, out, _) = run(&["bench", "find", "--mod", "<mod>", "--mods", &mods_s, "--json"], &dir, &e);
+    assert!(out.contains("\"mods\": [\n        \"m6\"") || out.contains("m6"), "{out}");
+    assert_eq!(std::fs::read(mods.join("order.txt")).unwrap(), before, "the player's order is as it was");
+}
+
+#[test]
 fn the_car_records_are_data_rows_whose_edits_are_overlay_steps() {
     let (s, dir) = fixture("cli-cars", false);
     let e = car_env();

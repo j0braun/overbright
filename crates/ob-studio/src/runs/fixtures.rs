@@ -2,7 +2,7 @@
 
 use glam::{Quat, Vec3};
 
-use super::format::{AiSample, CarInfo, CarKind, CarLook, CarSample, Drive, Event, EventKind, Frame, Header, Line, ResultRow, StateHash};
+use super::format::{Input, AiSample, CarInfo, CarKind, CarLook, CarSample, Drive, Event, EventKind, Frame, Header, Line, ResultRow, StateHash};
 use super::record::Recording;
 
 /// A recorded sprint along y = 0 (x = 20 m/s × t): racer 1 stops at
@@ -224,3 +224,51 @@ pub fn ai_lines(seed: u64) -> Vec<Line> {
     }
     out
 }
+
+/// A complete run (with its inputs and a hash at every tick) of the player's slot over `secs` seconds at `mps` m/s,
+/// swerving `swerve` m sideways from 4 s; checkpoints every third of the way, the finish at the end.
+pub fn sprint(mps: f32, swerve: f32, secs: u64) -> Vec<Line> {
+    let mut r = vec![Line::Header(Header {
+        version: 1,
+        seed: 1,
+        hash_every: 1,
+        race: "r".into(),
+        track: 1,
+        laps: 1,
+        checkpoints: 2,
+        ..Default::default()
+    })];
+    r.push(Line::Car(CarInfo { id: 0, kind: CarKind::Player, name: "Me".into() }));
+    r.push(Line::Look(CarLook { id: 0, model: "PEUGOT206".into(), camber_bits: 0, parts: Vec::new() }));
+    for tick in 0..secs * 60 {
+        let t = tick as f32 / 60.0;
+        r.push(Line::Input(Input { tick, dt: 1.0 / 60.0, throttle: 1.0, ..Default::default() }));
+        let y = if t > 4.0 { swerve } else { 0.0 };
+        let car = CarSample {
+            id: 0,
+            kind: CarKind::Player,
+            position: Vec3::new(mps * t, y, 0.0),
+            rotation: Quat::IDENTITY,
+            speed: mps,
+            lap: 0,
+            checkpoint: 0,
+            place: 1,
+            wheels: Some(Default::default()),
+            drive: None,
+        };
+        r.push(Line::Frame(Frame { tick, time: t, cars: vec![car] }));
+        r.push(Line::Hash { tick, hash: StateHash(tick * 31 + (mps * 100.0) as u64 + (swerve * 7.0) as u64) });
+    }
+    let ev = |time: f32, kind, checkpoint, value| {
+        Line::Event(Event { tick: (time * 60.0) as u64, time, kind, car: 0, checkpoint, value })
+    };
+    let third = secs as f32 / 3.0 * (20.0 / mps);
+    r.push(ev(0.0, EventKind::Start, 0, 0.0));
+    r.push(ev(third, EventKind::Checkpoint, 1, 0.0));
+    r.push(ev(2.0 * third, EventKind::Checkpoint, 2, 0.0));
+    let end = secs as f32 * 20.0 / mps;
+    r.push(ev(end, EventKind::Finish, 0, end));
+    r.push(Line::End("finish".into()));
+    r
+}
+
