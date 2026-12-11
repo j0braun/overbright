@@ -60,6 +60,8 @@ struct WetSurface {
     // The world normal (facing the eye) and the roughness (0 mirror).
     normal: vec3<f32>,
     rough: f32,
+    // How far a cover zone keeps it dry (0 in the open and on a dry frame).
+    cover: f32,
     // Wet Road Interaction: the cars' lights mirrored, added after
     // the weighted reflection (0 without the row).
     extra: vec3<f32>,
@@ -89,8 +91,15 @@ fn wet_surface(in: VertexOut, screen: vec2<f32>, n: vec3<f32>, ndotv: f32, alpha
     if frame.clip.x > 0.5 {
         native = filtered_road_reflection(screen, native, alpha, ndotv);
     }
-    if frame.wet.x < 0.5 {
-        // SSR alone (mask pass): the native or Enhanced term as drawn.
+    // Under the game's cover zones the road stays dry, as drawn without
+    // Wet Roads; the water fades in outside them.
+    var open = 1.0;
+    if frame.wet.x > 0.5 {
+        open = 1.0 - wet_cover(in.world_position);
+    }
+    out.cover = 1.0 - open;
+    if frame.wet.x < 0.5 || open <= 0.0 {
+        // SSR alone (mask pass) or a covered road: the native or Enhanced term as drawn.
         out.reflected = native;
         out.weight = alpha;
         out.darken = 1.0;
@@ -110,10 +119,10 @@ fn wet_surface(in: VertexOut, screen: vec2<f32>, n: vec3<f32>, ndotv: f32, alpha
         return out;
     }
     let p = in.world_position.xy;
-    let rain = clamp(frame.wet.y, 0.0, 1.0);
+    let rain = clamp(frame.wet.y, 0.0, 1.0) * open;
     // One wetness (wetness.wgsl): the film and the puddles as
     // every wet effect reads them.
-    let level = wetness_film(frame.wet.y, frame.wet.z);
+    let level = wetness_film(frame.wet.y, frame.wet.z) * open;
     // How far the wet look is in: none on a road the rain has not wetted
     // (the native look, continuous with the native path the CPU picks at
     // level 0), all of it from a level of 0.15 on.
@@ -206,6 +215,15 @@ fn wet_surface(in: VertexOut, screen: vec2<f32>, n: vec3<f32>, ndotv: f32, alpha
     // sheen neither lifts the road nor turns the lit kerbs dark).
     out.darken = (1.0 - FILM_DIFFUSE * max(film - authored, 0.0)) * (1.0 - 0.25 * puddle);
     out.normal = normalize(geo - vec3<f32>(slope, 0.0) * 1.5);
+    #if LAMPS
+    // BEGIN LAMPS
+    // The dry road's grain (above) comes back as the water goes.
+    if g_surface.on > 0.5 && k < 1.0 {
+        let tilt = g_surface.n - geo * dot(g_surface.n, geo);
+        out.normal = normalize(out.normal + tilt * (SURFACE_SSR_DRY * (1.0 - k)));
+    }
+    // END LAMPS
+    #endif
     out.rough = max(rough, 0.03 * (1.0 - k));
     if interact {
         wet_interact(&out, in.world_position, trail, puddle, k);

@@ -74,8 +74,11 @@ impl Game {
         let wet_span = ob_core::prof::acc::span("tick: wet car");
         let mut cars = Vec::new();
         for (id, state) in drawn {
+            // Under a cover zone the road is dry: no road film on the car, no spray behind it.
+            let open = scene.map_or(1.0, |_| 1.0 - ob_render::render::enh::materials::world::cover::share(d.weather.covers(), state.position));
+            let here = scene.map(|s| ob_render::render::wet_car::Scene { road_wet: s.road_wet * open, ..s });
             if let Some(cr) = self.render.cars.get_mut(id)
-                && let Some(sample) = cr.tick_wet(scene.as_ref(), state.transform())
+                && let Some(sample) = cr.tick_wet(here.as_ref(), state.transform()).map(|s| s.on_road(open))
             {
                 ob_render::render::weather_fx::add_car(&mut cars, sample);
             }

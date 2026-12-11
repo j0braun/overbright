@@ -18,7 +18,7 @@ use super::junction_cache::JunctionCache;
 use ob_formats::formats::ai_routes::{RouteFile, lane, lane_offset};
 use ob_formats::formats::bundle::{chunks, read_f32, read_u16, read_u32, walk};
 use ob_assets::frontend::career::tracks::Track;
-use ob_assets::frontend::career::triggers::Trigger;
+use ob_assets::frontend::career::triggers::{TRIGGER_POINTS, Trigger};
 use crate::opponents::Bounds;
 use ob_core::game_rng::GameRng;
 
@@ -173,8 +173,8 @@ impl ResetZone {
                 break;
             }
             if kind == want {
-                let mut polygon = [Vec2::ZERO; 8];
-                let fits = n <= 8 && 0x44 + n * 8 <= size;
+                let mut polygon = [Vec2::ZERO; TRIGGER_POINTS];
+                let fits = n <= TRIGGER_POINTS && 0x44 + n * 8 <= size;
                 if fits {
                     for (k, v) in polygon.iter_mut().enumerate().take(n) {
                         *v = Vec2::new(read_f32(d, p + 0x44 + k * 8), read_f32(d, p + 0x48 + k * 8));

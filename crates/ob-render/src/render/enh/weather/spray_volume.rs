@@ -358,7 +358,7 @@ mod tests {
         use super::super::wet_road::CarLight;
         let car = |x: f32| {
             let world = Mat4::from_translation(Vec3::new(x, 0.0, 0.0));
-            CarSample { world, contacts: [Vec3::ZERO; 4], velocity: Vec3::X * 20.0 }
+            CarSample { world, contacts: [Vec3::ZERO; 4], velocity: Vec3::X * 20.0, open: 1.0 }
         };
         let lights = |brake: f32| {
             vec![
@@ -403,7 +403,7 @@ mod tests {
         assert!(LOOK.spot < LOOK.lamp && LOOK.spot <= 1.0);
         assert!(SPOT_REACH <= 24.0 && MAX_RADIUS <= 1.2);
         assert!(STEP_SCALE < 1.0 && JITTER < 0.5);
-        let car = CarSample { world: Mat4::IDENTITY, contacts: [Vec3::ZERO; 4], velocity: Vec3::X * 20.0 };
+        let car = CarSample { world: Mat4::IDENTITY, contacts: [Vec3::ZERO; 4], velocity: Vec3::X * 20.0, open: 1.0 };
         let extra = CarExtra {
             at: Vec3::ZERO,
             lights: vec![super::super::wet_road::CarLight {

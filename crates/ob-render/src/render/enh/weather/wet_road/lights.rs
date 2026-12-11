@@ -183,6 +183,7 @@ mod tests {
             ]
             .map(|c| c + at),
             velocity: Vec3::X * speed,
+            open: 1.0,
         }
     }
 

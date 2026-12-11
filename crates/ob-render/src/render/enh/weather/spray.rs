@@ -8,6 +8,8 @@ pub struct CarSample {
     pub contacts: [Vec3; 4],
     /// m/s, world.
     pub velocity: Vec3,
+    /// How much of the road's wetness it drives on (0 under a cover zone).
+    pub open: f32,
 }
 
 impl CarSample {
@@ -16,7 +18,12 @@ impl CarSample {
     /// `CarRenderer::tick_wet`).
     pub fn of(world: Mat4, wheel_centres: &[Vec3; 4], velocity: Vec3) -> CarSample {
         let contacts = wheel_centres.map(|c| world.transform_point3(Vec3::new(c.x, c.y, 0.05)));
-        CarSample { world, contacts, velocity }
+        CarSample { world, contacts, velocity, open: 1.0 }
+    }
+
+    /// The car on a road with this share of the scene's wetness.
+    pub fn on_road(self, open: f32) -> CarSample {
+        CarSample { open, ..self }
     }
 }
 
@@ -299,7 +306,7 @@ impl Spray {
         for car in cars {
             let v = car.velocity;
             let speed = v.length();
-            let (drops, mut mist) = spray_rates(road_wet, speed);
+            let (drops, mut mist) = spray_rates(road_wet * car.open, speed);
             // With Wet Road Interaction the volume's rooster tails
             // carry the spray's body; this row's mist joins it at half rate
             // (no fog bank of overlapping balls).
@@ -361,7 +368,7 @@ impl Spray {
             let fx = std::mem::take(&mut self.interaction);
             for (k, (car, f)) in cars.iter().zip(&fx).enumerate() {
                 let mut new = Vec::new();
-                super::wet_road::emit(car, f, road_wet, self.tier, dt, &mut || self.rand(), &mut |p| new.push(p));
+                super::wet_road::emit(car, f, road_wet * car.open, self.tier, dt, &mut || self.rand(), &mut |p| new.push(p));
                 for p in new {
                     let seed = self.rand();
                     let q = Particle {
@@ -469,6 +476,7 @@ mod tests {
                 Vec3::new(-1.3, -0.8, 0.0),
             ],
             velocity: Vec3::X * speed,
+            open: 1.0,
         }
     }
 

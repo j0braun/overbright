@@ -98,6 +98,9 @@ pub(in crate::render) struct Frames {
     pub(in crate::render) headlight_view: wgpu::TextureView,
     pub(in crate::render) headlight_sampler: wgpu::Sampler,
     pub(in crate::render) main_frame: (wgpu::Buffer, wgpu::BindGroup),
+    /// Bindings 12–14 of these groups (the main view's too: its cover zones are written there).
+    pub(in crate::render) wet_placeholder: crate::render::wet_road::WetBindings,
+    pub(in crate::render) wet_cover: crate::render::wet_road::WetCover,
     pub(in crate::render) reflection_frame: (wgpu::Buffer, wgpu::BindGroup),
     pub(in crate::render) reflection_effect_frame: (wgpu::Buffer, wgpu::BindGroup),
     pub(in crate::render) rear_frame: (wgpu::Buffer, wgpu::BindGroup),
@@ -129,7 +132,10 @@ pub(in crate::render) fn make_frames(gpu: &Gpu, world: &World, default_texture: 
     });
     // Bindings 3–8 of every view but the main one with the lamps on:
     // placeholders (their frames never turn the lamps on).
-    let lamp_placeholder = lamps::LampBindings::placeholder(device);
+    let mut lamp_placeholder = lamps::LampBindings::placeholder(device);
+    // Wet Roads' cover map: one for the renderer, in all its groups.
+    let wet_cover = crate::render::wet_road::WetCover::new(device);
+    lamp_placeholder.wet.cover = wet_cover.view();
     let make_frame_of = |label, count: u64| {
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some(label),
@@ -160,7 +166,8 @@ pub(in crate::render) fn make_frames(gpu: &Gpu, world: &World, default_texture: 
     let env = EnvCube::new(gpu, opts.car_reflection_size.max(ENV_SIZE));
     let multiview = device.features().contains(wgpu::Features::MULTIVIEW) && device.limits().max_multiview_view_count >= 6 && !debug_env::nfsu2_no_multiview();
     let env_frames_all = multiview.then(|| make_frame_of("environment faces", 6));
-    Frames { frame_layout, headlight_view, headlight_sampler, main_frame, reflection_frame, reflection_effect_frame, rear_frame, env_frames, env, env_frames_all }
+    let wet_placeholder = lamp_placeholder.wet.clone();
+    Frames { frame_layout, headlight_view, headlight_sampler, main_frame, wet_placeholder, wet_cover, reflection_frame, reflection_effect_frame, rear_frame, env_frames, env, env_frames_all }
 }
 
 /// --- reflection image binding (group 2) ----------------------------

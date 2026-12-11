@@ -316,7 +316,7 @@ pub(super) fn intro(game: &mut Game, cx: &ShotCtx) -> Result<Mode> {
             name: 0,
             min: Vec2::ZERO,
             max: Vec2::ZERO,
-            polygon: [Vec2::ZERO; 8],
+            polygon: [Vec2::ZERO; 16],
             points: 0,
         };
         game.career_world.gps = Some(dday::Gps::engage(g.target, &t, Some((Vec3::new(0.0, 0.0, -500.0), Vec2::X))));

@@ -25,7 +25,7 @@ pub struct SprayCar {
 
 impl SprayCar {
     pub fn of(car: &CarSample, extra: Option<&CarExtra>, rain: f32, road_wet: f32, film: f32) -> SprayCar {
-        let lv = level(rain, road_wet);
+        let lv = level(rain, road_wet) * car.open;
         let mut s = SprayCar { film, rain, down: [true; 4], ..Default::default() };
         for i in 0..4 {
             s.puddle[i] = puddle_at(car.contacts[i].truncate(), lv);
@@ -305,6 +305,7 @@ mod tests {
             ]
             .map(|c| c + at),
             velocity: Vec3::X * speed,
+            open: 1.0,
         }
     }
 
