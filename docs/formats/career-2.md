@@ -587,10 +587,30 @@ Part of [docs/formats.md](../formats.md), the traced behaviour of `SPEED2.EXE`; 
     Left Ctrl → 3, 2, 1 (neutral), 1 (stays: never reverse); Left Shift → 2.
     Which store puts the free-roam car in first gear at the start (the
     set-up's request = car gear, 0x407280, or vt+0x30) is **open**.
+    **The request stays** (**verified**): the mover hands +0x1E4 to
+    0x5AA970 every frame (0x5ABDB9 reads it through vt+0x20, 0x405B20; the
+    call is at 0x5ABDC0) and stores what 0x5AA970 returns back in it
+    (0x5ABDC9, vt+0x28, 0x405B40): outside mode 3, a request of 0 or more
+    comes back as it was, taken or not. 0x5AA970 leaves out a request for the current gear (+0x3C) or the target
+    (+0x38), so a request for the gear a change is just leaving counts
+    once that change is done. **Observed** under Wine
+    (docs/evidence/manual-gear-request/native.txt): the brake let go
+    just after it became reverse (request 0), still in first: request 2,
+    gear 2, target 0 → gear 0 → gear 2, target 2, and the gas drives
+    forward (3 runs, 2 of them rolling with a shift down into first while
+    braking); Shift Up while the change from second to first is under
+    way: request 3, gear 3, target 2 → gear 2, target 3 → gear 3 (3 runs).
+    With the brake held throughout, the car reverses, and Shift Down in
+    reverse does nothing (one run, as in the clone). The clone gave the
+    gearbox each request once: the first case left the car in reverse,
+    where the shift keys do nothing, until the brake was pressed again,
+    and the second lost the press.
     Clone: `Game::explore_key` and `Game::race_key` both pass Shift Up /
     Shift Down (keyboard rows, controller actions 7 / 8) to
-    `CarState::shift` → `Drivetrain::shift` on the target gear (the last
-    request); the free-roam drive-in asks for first gear with the manual
+    `CarState::shift` → `Drivetrain::shift` on the request, which stays in
+    `CarState::gear_request` and goes to the gearbox every step; a
+    placement and the way back from the MeloMvr drop it as before (what
+    the original does there is **not traced**); the free-roam drive-in asks for first gear with the manual
     gearbox; not during a shop's drive-in / drive-out scene or the D-Day
     script (0x605C80 binds only pause, skip and Read SMS there). Tests:
     `tests::manual_gears`.

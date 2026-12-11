@@ -160,7 +160,7 @@ mod tests {
         let grade = |d: &mut super::Drivetrain, shown: f32| {
             let mut d = d.clone();
             d.shown_rpm = Some(shown);
-            d.shift(&h, true);
+            d.shift(&h, d.target_gear, true);
             d.shift_bonus
         };
         // The engine leads the shown rpm while revving: the light follows

@@ -312,13 +312,14 @@ impl CarState {
             Input::Ai(_) | Input::Melo(_) | Input::Belt(_) => drivetrain.choose_gear(h, false, gripping),
             // The race start's hold asks for neutral (0x41E38F).
             _ if self.held => drivetrain.request_gear(h, ob_assets::handling::NEUTRAL),
-            // A manual gearbox takes the player's shifts, reverse while the
-            // pedals ask for it (+0x1E4 = 0) and first gear from vt+0x30;
-            // 0x5AA970 with code −1 runs for the automatic one.
+            // A manual gearbox gets the request (+0x1E4) every frame:
+            // reverse (0) while the pedals ask for it, else the player's
+            // shifts or first gear from vt+0x30; 0x5AA970 with code −1
+            // runs for the automatic one.
             _ if self.manual => {
                 if self.reverse_requested {
                     drivetrain.request_gear(h, 0);
-                } else if let Some(g) = self.gear_request.take() {
+                } else if let Some(g) = self.gear_request {
                     drivetrain.request_gear(h, g);
                 }
             }

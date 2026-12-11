@@ -70,7 +70,12 @@ impl Game {
                     page,
                 )
             }
-            None => (self.settings.keys.clone(), screens::ControlsPage::Keyboard),
+            None => (
+                self.settings.keys.each_ref().map(|k| {
+                    k.each_ref().map(|k| shown_name(k, &self.platform.key_labels, &self.settings.key_labels))
+                }),
+                screens::ControlsPage::Keyboard,
+            ),
         }
     }
 

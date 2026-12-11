@@ -87,27 +87,28 @@ impl Drivetrain {
     /// the shift (0x5A1710 → 0x594F30) at the engine's rpm.
     /// A manual shift, the human input's handlers for Transmission Manual
     /// (input mode +0x2C0 = 1; 0x407FC0 up, 0x4080B0 down, **verified**):
-    /// they step the gear request +0x1E4 (here the target gear, which is
-    /// the request the gearbox was last given) and 0x5AA970 takes it.
+    /// they step the gear request +0x1E4 (`request`), and 0x5AA970 takes
+    /// the new one, returned here: the caller keeps it, as it counts later
+    /// when it is the gear a change is just leaving.
     /// Up: not in reverse (request 0), at most the top gear (the gear
     /// count + 1). Down: only from first gear (2) or higher, so first goes
     /// to neutral and neutral stays (**observed** under Wine in free roam:
     /// 1st → N → N → 1st, never reverse).
-    pub fn shift(&mut self, h: &Handling, up: bool) {
-        let request = self.target_gear;
+    pub fn shift(&mut self, h: &Handling, request: usize, up: bool) -> Option<usize> {
         let top = h.gearbox.ratios.len() - 1;
         let gear = if up {
             if request == 0 || request >= top {
-                return;
+                return None;
             }
             request + 1
         } else {
             if request < NEUTRAL + 1 {
-                return;
+                return None;
             }
             request - 1
         };
         self.request(h, gear);
+        Some(gear)
     }
 
     pub fn request(&mut self, h: &Handling, gear: usize) {
