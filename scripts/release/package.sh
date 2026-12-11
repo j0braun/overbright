@@ -152,16 +152,20 @@ install -m 755 "$B/dist/linux/overbright" "$B/dist/linux/game" \
 install -m 644 "$B/src/LICENSE" "$B/src/THIRD-PARTY-NOTICES.md" "$W/overbright.png" \
     "$B/src/scripts/release/player/overbright.desktop" "$S/$LIN/"
 install -m 644 "$W/LICENSES-x86_64-unknown-linux-gnu.txt" "$S/$LIN/THIRD-PARTY-LICENSES.txt"
+# RecompLauncher reads this file at the top of the archive's folder, next to the programs (docs/playing/recomplauncher.md).
+[ -f "$B/src/recomplauncher.json" ] || die "no recomplauncher.json in the commit"
+install -m 644 "$B/src/recomplauncher.json" "$S/$LIN/"
 readme linux LICENSE THIRD-PARTY-LICENSES.txt "$S/$LIN/README.txt"
 install -m 755 "$B/dist/windows/overbright.exe" "$B/dist/windows/game.exe" \
     "$B/dist/windows/overbright-studio.exe" "$B/dist/windows/overbright-studio-cli.exe" "$S/$WIN/"
 readme windows LICENSE.txt THIRD-PARTY-LICENSES.txt "$W/README-win.txt"
 crlf "$W/README-win.txt" "$S/$WIN/README.txt"
+install -m 644 "$B/src/recomplauncher.json" "$S/$WIN/"
 crlf "$B/src/LICENSE" "$S/$WIN/LICENSE.txt"
 crlf "$B/src/THIRD-PARTY-NOTICES.md" "$S/$WIN/THIRD-PARTY-NOTICES.md"
 crlf "$W/LICENSES-x86_64-pc-windows-gnu.txt" "$S/$WIN/THIRD-PARTY-LICENSES.txt"
-LIN_FILES="LICENSE README.txt THIRD-PARTY-LICENSES.txt THIRD-PARTY-NOTICES.md game overbright overbright-studio overbright-studio-cli overbright.desktop overbright.png"
-WIN_FILES="LICENSE.txt README.txt THIRD-PARTY-LICENSES.txt THIRD-PARTY-NOTICES.md game.exe overbright-studio-cli.exe overbright-studio.exe overbright.exe"
+LIN_FILES="LICENSE README.txt THIRD-PARTY-LICENSES.txt THIRD-PARTY-NOTICES.md game overbright overbright-studio overbright-studio-cli overbright.desktop overbright.png recomplauncher.json"
+WIN_FILES="LICENSE.txt README.txt THIRD-PARTY-LICENSES.txt THIRD-PARTY-NOTICES.md game.exe overbright-studio-cli.exe overbright-studio.exe overbright.exe recomplauncher.json"
 if [ -n "${DXC_DIR:-}" ]; then
     case $(cd "$DXC_DIR" && pwd)/ in "$REPO"/*) die "DXC_DIR must be outside the repository" ;; esac
     for f in dxcompiler.dll dxil.dll LICENSE-DXC.txt; do
@@ -206,6 +210,13 @@ listing "$ZIP" "$WIN" $WIN_FILES
 lf=$(python3 -I -c 'import sys, pathlib; print(" ".join(p.name for p in sorted(pathlib.Path(sys.argv[1]).iterdir())
     if p.suffix in (".txt", ".md") and b"\n" in p.read_bytes().replace(b"\r\n", b"")))' "$WD")
 [ -z "$lf" ] && ok "zip text files: CRLF line ends" || bad "zip text files with LF-only lines: $lf"
+
+# 1b. recomplauncher.json: in both archives, the commit's file byte for byte, JSON with format 1 and a start program
+for f in "$L/recomplauncher.json" "$WD/recomplauncher.json"; do
+    if cmp -s "$f" "$B/src/recomplauncher.json" && python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1], encoding="utf-8"))
+assert d["format"] == 1 and d["start"]["program"]' "$f"; then ok "recomplauncher.json in $(basename "$(dirname "$f")"): the commit's file, format 1, a start program"
+    else bad "recomplauncher.json in $(basename "$(dirname "$f")"): differs from the commit's file or is not a valid launcher file"; fi
+done
 
 # 2. the version stamp: in all ten binaries, equal to the archive name's
 for b in "$L/game" "$L/overbright" "$L/overbright-studio" "$L/overbright-studio-cli" \

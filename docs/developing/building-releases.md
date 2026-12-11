@@ -34,7 +34,7 @@ The shipped game has no developer harness. `--no-build` reuses `<out>/build` fro
 | `overbright` (the launcher), `game`, `overbright-studio` (Studio with the map editor, a preview), `overbright-studio-cli` (its command-line tool) | `overbright.exe` (the launcher), `game.exe`, `overbright-studio.exe`, `overbright-studio-cli.exe` |
 | `README.txt`, `LICENSE`, `THIRD-PARTY-NOTICES.md` | `README.txt`, `LICENSE.txt`, `THIRD-PARTY-NOTICES.md` (CRLF) |
 | `THIRD-PARTY-LICENSES.txt` (crates + Rust std, Linux build) | `THIRD-PARTY-LICENSES.txt` (crates + Rust std + mingw-w64 runtime + libgcc) |
-| `overbright.desktop`, `overbright.png` (256 px icon) | (optional, `DXC_DIR`: `dxcompiler.dll`, `dxil.dll`, `LICENSE-DXC.txt`) |
+| `overbright.desktop`, `overbright.png` (256 px icon), `recomplauncher.json` | `recomplauncher.json` (the same file; [RecompLauncher](../playing/recomplauncher.md)); (optional, `DXC_DIR`: `dxcompiler.dll`, `dxil.dll`, `LICENSE-DXC.txt`) |
 
 Each archive has one top folder named like the archive. `<version>` is `git describe --tags --always` of the
 commit, without the `v` of a tag such as `v0.2.1`: tag the commit first (`git tag v0.2.1 <commit>`) to get a
