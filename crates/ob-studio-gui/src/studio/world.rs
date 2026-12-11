@@ -1,5 +1,5 @@
 //! The World and Races workspaces: the map editor (src/editor/, docs/modding/map-editor.md) hosted in Studio's
-//! window. The editor's parts are the same code `overbright-editor` draws in its own window ([`App::ui`]); here
+//! window. The editor's parts are the editor library's ([`App::ui`] draws them all in one window, as the tests do); here
 //! Studio lays them out: the toolbar in the toolbar row, the mod's tree in the left panel, the properties in the
 //! right dock's Inspector, the bottom tabs (Prop browser, Validation, Simulate) after Problems · Log · Jobs, the
 //! hint line under the view, and the view itself rendered with the window's one GPU device and egui context.
@@ -41,6 +41,8 @@ pub struct Hosted {
     /// The mod folder Studio last asked the editor to open (once per mod, so a mod that fails to open is not
     /// retried every frame).
     asked: Option<String>,
+    /// The region the mod is opened on (`--region`), else the mod's own.
+    region: Option<String>,
     /// The workspace the editor's tools were last brought forward for.
     tools_for: Option<Workspace>,
     /// The editor's bottom tab as last seen (a part asking for its tab brings it forward).
@@ -105,7 +107,14 @@ impl Studio {
             words::t(words::PERFORMANCE),
             Box::new(crate::editor::sim::perf::PerfTab::new(sim)),
         ));
-        self.editor = Some(Hosted { app, asked: None, tools_for: None, seen_tab, kept: Vec::new() });
+        self.editor = Some(Hosted { app, asked: None, region: None, tools_for: None, seen_tab, kept: Vec::new() });
+    }
+
+    /// The region the next mod is opened on in the editor (`--region <code>`), else each mod's own.
+    pub fn set_open_region(&mut self, region: &str) {
+        if let Some(h) = self.editor.as_mut() {
+            h.region = Some(region.to_ascii_uppercase());
+        }
     }
 
     /// The editor shows in this frame: a tool workspace with a mod open in the editor.
@@ -201,7 +210,7 @@ impl Studio {
             h.asked = Some(folder.clone());
             h.kept.clear();
             let open = h.app.state.as_ref().is_some_and(|s| s.session.folder == folder);
-            if !open && let Err(e) = h.app.open(&folder, None) {
+            if !open && let Err(e) = h.app.open(&folder, h.region.as_deref()) {
                 self.verdict = Some(format!("Could not open the mod: {e:#}"));
             }
             h.tools_for = None;
@@ -545,12 +554,28 @@ impl Studio {
             && let Some(h) = self.editor.as_mut()
         {
             h.app.render_view(gpu, egui_r, encoder);
+        } else if self.nav.workspace == Workspace::Bench {
+            // The Bench's cars: the game's own models, drawn for the pictures the page asked for this frame.
+            let root = self.game.get_or_insert_with(ob_assets::qol::setup::game_root).clone();
+            self.bench_stage.set_root(root);
+            let wants = std::mem::take(&mut self.bench.wants);
+            self.bench_stage.render(gpu, egui_r, encoder, &wants);
+            self.bench.pictures = [self.bench_stage.picture(0), self.bench_stage.picture(1)];
+            if self.bench_stage.busy {
+                self.ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            }
         } else if self.nav.workspace == Workspace::Browser
             && let Some(h) = self.editor.as_mut()
         {
             // The Browser's model pictures, drawn by the prop browser's renderer (a few a frame).
             h.app.build_thumbs(gpu);
         }
+    }
+
+    /// The Bench shows and a car's model is still loading or its picture not yet drawn (a `--shot` waits for it).
+    pub fn bench_pictures_pending(&self) -> bool {
+        self.nav.workspace == Workspace::Bench
+            && (self.bench_stage.busy || self.bench.shown.iter().take(self.bench.wanted_slots()).any(|s| !s))
     }
 
     /// The Browser shows and the prop pictures it asked for are not all drawn yet (a `--shot` waits for them).

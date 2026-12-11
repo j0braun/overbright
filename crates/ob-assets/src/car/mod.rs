@@ -27,6 +27,7 @@ mod model;
 mod paint;
 mod parts;
 mod record;
+mod names;
 mod skin;
 mod wheels;
 
@@ -35,6 +36,7 @@ pub use self::lights::*;
 pub use self::lod::*;
 pub use self::material::*;
 pub use self::model::*;
+pub use self::names::*;
 pub use self::paint::*;
 pub use self::parts::*;
 pub use self::record::*;

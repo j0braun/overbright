@@ -136,6 +136,13 @@ impl Game {
             });
             test_isolation::enter();
         }
+        // A new tick clock: the ticks published to the tick-stepped
+        // effects start over. Another game made before in this process (the
+        // tests) left its own mark; one below this game's ticks made its
+        // first ticks count as published, so the effects (the light probes,
+        // LOD Fade) skipped them.
+        ob_render::render::enh::tick_views::rewind();
+        ob_render::render::enh::tick_views::publish(None);
         // The debug knobs as the environment holds them now.
         reload_debug_env();
         let settings = options::Settings::load();

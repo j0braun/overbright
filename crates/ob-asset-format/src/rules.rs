@@ -74,6 +74,8 @@ rules! {
     Aud9 "AUD.9" "audio.md" r#"A reverb preset with a module kind above 9, `p4`/`p6` on a 4-byte kind (or missing on an 8-byte one), a link to a module that does not exist, or not exactly 6 configurations."#;
     Aud10 "AUD.10" "audio.md" r#"An EA stream that breaks §3.1.3: no `SCHl` first, a chunk size under 8 or past the range, an unknown codec, block frame counts that do not sum to the header's."#;
     Aud11 "AUD.11" "audio.md" r#"A `sound` override of a slot the base marks `present = false` (the engine never starts such a slot; overrides of items that do not exist at all are `MRG.1`)."#;
+    Aud12 "AUD.12" "audio.md" r#"An engine recording whose payload cannot be found: a `data` or `source` file that is missing or not a plain file name next to the TOML file."#;
+    Aud13 "AUD.13" "audio.md" r#"An engine-sound assignment that names no car type, a recording key that is not `engine-recording:<name>`, an engine level outside 0–3, or one car type and level twice."#;
     Crr1 "CRR.1" "career.md" r#"Two items of one table with the same key; a `hash` field in a mod pack, or one equal to `bin_hash(name)` (it is written only when they differ)."#;
     Crr2 "CRR.2" "career.md" r#"A string longer than its record field (§3.5), or with a character outside printable ASCII (the records hold single-byte text)."#;
     Crr3 "CRR.3" "career.md" r#"A merge of a field not marked **M** (this kind's case of MRG.3; reported as CRR.3 with the field)."#;

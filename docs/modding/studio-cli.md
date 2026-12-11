@@ -22,12 +22,28 @@ and its schema export (`crates/ob-studio/schema/studio.json`) use, so `help` is 
 
 | Command | Kind | What it does |
 |---|---|---|
+| `saves list` | read | The game's profiles (read only) and Studio's working copies |
+| `saves show` | read | A profile or its working copy read into career, cars, unlocks, statistics and settings, with the check on open |
+| `saves copy` | run | Make a working copy of a profile in Studio's folder (the profile is only read) |
+| `saves set` | run | Change a field of a working copy (`--field`, `--value`; written with `--yes`, after a backup); experimental fields are marked. A part (`part.career.1.0x09`, value a part's name or hash) and an owned part (`slot.1.own.0x09.TSUNAMI`, on or off) are checked against the game's part tables (`--game`) |
+| `saves parts` | read | The parts a car of a working copy takes (`--car career 1`): the slots it can change, or one `--slot`'s parts with hash, level, owned bit, fitted and owned |
+| `saves compare` | read | What differs between a working copy and its profile (`--with profile`) or its earlier state (`--with backup`), or between any two profiles or copies (`--name` and `--with` each `profile:NAME`, `copy:NAME` or a name) |
+| `saves cars` | read | The cars a career slot can be changed to (`saves set --field slot.1.car`) |
+| `saves duplicate` | run | A second working copy under another name (`--to`) |
+| `saves rename` | run | Another name for a working copy (`--to`) |
+| `saves remove` | destructive | Remove a working copy and its backups (`--yes`) |
+| `saves restore` | run | Put one of a copy's backups back (`--backup N`) |
+| `saves export` | run | Write a copy as `<to>/<NAME>/<NAME>` for a test run; refused in the game's profile folder |
+| `saves sets` | run | Profile sets: `--action list`, `make`, `export`, `restore`, `remove` |
+| `saves undo` | run | Put a working copy back to before its last apply |
+| `saves fields` | read | The fields `saves set` writes, verified or experimental, and the read-only fields with the reason each is locked |
 | `props move` | edit | Move a prop (`--key`, `--position`, and `--heading` or `--rotation`) |
 | `props delete` | edit | Hide an original prop or remove an added one |
 | `props reset` | edit | Put an original prop back as the original has it |
 | `props add` | edit | Add a prop of one of the region's objects (`--solid`, `--position`, optional `--heading` or `--rotation`, `--id`, `--ground`) |
 | `props duplicate` | edit | Copy a prop to a new place |
 | `props drop` | edit | Stand a prop on the floor under it |
+| `props stream` | edit | Load and draw an added prop with stream section `--section` (the Streaming tab's fix); without `--section` the prop takes its nearest placement's section again |
 | `props swap` | edit | Put another of the region's textures on one texture of a prop (`--key`, `--from` the texture its model has, `--to` the one it gets; `--to` equal to `--from` takes the swap back; refused when the new texture would change the model's edges) |
 | `props tint` | edit | Multiply a prop's colours by `--tint` (`r,g,b`, each 0 to 2); without `--tint` the tint is taken back |
 | `props look reset` | edit | Take every swapped texture and the tint off a prop |
@@ -88,6 +104,10 @@ and its schema export (`crates/ob-studio/schema/studio.json`) use, so `help` is 
 | `strings addlanguage` | edit | Add a language to the mod (`--name`, such as `Klingon`): its manifest `text/<language>/language.toml`, so the launcher offers it, one undo step; its strings start as the English ones and are changed with `data set --kind strings` or `strings import` |
 | `strings export` | run | Write a language's strings (`--language`, default the one the game is set to) as a translator's table to `--to` (never inside the game's folder): CSV, or PO for a `.po` file, every string with the original's text beside the mod's; `--changed` only the strings the mod gives |
 | `strings import` | edit | Bring a translator's table (`--from`, CSV or PO as `strings export` writes it) back as the mod's texts for `--language`: one undo step with a request, a diff and `--dry-run` like any edit; a line with no text is untranslated and left out (`--keep-empty` keeps it as a blank string), a fuzzy PO entry too; one refused line refuses the whole file |
+| `bench launch` | read | One car's standing start as the garage works it out (`--car`, `--version mod` or `original`): 0-60 and 0-100 mph, the quarter mile and its speed, the top speed, the gear changes, and the values held at the game's own range when the mod has not turned on going beyond it |
+| `bench compare` | read | The car as the original has it (A) against the mod's (B), or with `--with <car>` against another car: the numbers side by side with the difference and whether B is better, the rows that change in play, and how many other values differ by group |
+| `bench runs` | read | Two recorded runs of the mod side by side (`--run-a`, `--run-b`, B read against A): time, best lap, top and average speed, distance, crashes, how far B's line runs from A's, the sector and lap times, what changed in play and where the runs part. `--prove` also replays both runs at 30, 60, 120 and 200 frames a second with the game and says whether the comparison is identical at each (it needs the game and the runs' inputs) |
+| `bench find` | read | Find the broken mod: the mod packs that are on are switched on and off in halves on a temporary stack and tested until one mod, or the smallest group that needs each other, is named. `--problem check` (a mod is refused by the stack's checks; the default), `crash` or `differs` (the test game stops while it plays `--run`, or the run played again is not the recorded one); `--mods <folder>` searches another mods folder. The player's own mods and their order are never changed |
 | `dyno show` | read | One car's engine and gearbox as the Dyno page shows them (`--car`, `--steps` for the curve's points): the torque and power curves with the original's beside, the shift points and speeds per gear, every value with the original and the range it may take, and whether the mod opted in to go beyond |
 | `dyno set` | edit | One value of a car's engine or gearbox (`--car`, `--field` such as `engine.torque.3` or `gearbox.ratio.2`, `--value` in the field's own unit, a torque point in kN m): one undo step with a request, a diff and `--dry-run`. Held to the range the game's own cars use unless the mod opted in (`error.reason` `bad_value`, the range in `error.detail`) |
 | `dyno beyond` | edit | `--state on` or `off`: the mod's opt-in to values beyond the original's limits, one undo step |
@@ -101,6 +121,10 @@ and its schema export (`crates/ob-studio/schema/studio.json`) use, so `help` is 
 | `browser magazines` | read | List and search the magazine covers with the pictures each picks from, as the Browser's Magazines chip does; needs the game |
 | `browser movies` | read | List and search the game's movies with their file, length, size and sound (read from the header only) and the rules the original plays them by, as the Browser's Movies chip does; needs the game |
 | `browser speech` | read | List and search the speech banks' lines (the records of each entry, with their keys and size), as the Browser's Speech chip does; needs the game |
+| `engine list` | read | The engine recordings, the game's and the mod's (`--mod`), with rpm range, rate, length and the cars that play them, as the Browser's Engine sounds chip lists them; needs the game |
+| `engine sweep` | run | The sound bench: an rpm sweep of a recording (`--from`, `--upto`, `--seconds`) through the game's granular player, written as a WAV (`--to`, default the mod's `.editor/reference`) with its loudness over time, peak and clipped samples; needs the game |
+| `engine add` | run | Add a GIN (`--file`, `--name`) to the mod as an engine recording: a new name, or one of the game's to replace it (`audio/engine/recordings`) |
+| `engine assign` | run | Give a car type (`--car`) a recording (`--recording`, `--decel`) at engine levels (`--levels 0,1,2,3`) in the mod's `audio/engine/assign.toml`; without `--recording` back to the game's choice |
 | `browser wav` | run | Write a sound's first sample as a WAV (16 bit, one channel) as the Browser's Export does (the sound's name after the command or `--text`, with words of its bank when two share a name; `--to` a folder, else the mod's `.editor/reference/`; never inside the game's folder), marked as from the game files like a model's export; needs the game |
 | `browser mesh` | read | A model's geometry in numbers (vertices, triangles, size, its parts), as the Browser's model viewer shows it; needs the game |
 | `browser area` | run | Write the area around a point as one glTF 2.0 reference (`--at x,y,z` in the game's metres, Z up, as the camera's place shows; `--radius` 1 to 300, default 60; `--to` a folder, else the mod's `.editor/reference/`), marked and refused as `browser export` is; needs the game |

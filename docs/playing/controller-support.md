@@ -84,16 +84,33 @@ All under **Enhancements → Controller**. Each is off, or at the original's val
 | Stick Saturation | 100 / 95 / 90 / 85 / 80 % | 100 % |
 | Steering Linearity | 1.00 / 1.25 / 1.50 / 2.00 / 0.75 | 1.00 (linear, as the original; inferred: docs/formats/cars-1.md, Steering) |
 | Rumble | Off / Low / Medium / High | Off |
+| Keyboard Steering | Original / Smooth / Smoother | Original |
 | Pause on Disconnect | Off / On | Off |
 | Safe Axis Binding | Off / On | Off |
 | Quit with Both Sticks | Off / On | Off |
+| Controls in Pause Menu | Off / On | Off |
+| Right Stick Shifting | Off / On | Off |
 
 - **Rumble** shakes the pad on crashes, bumps and hard speed changes, on textured ground (kerbs, pavement,
   gravel), in puddles, on a nitrous shot and on a gear change. Every hit — a wall, another car, a sign or other
   knock-over prop — gives a clear pulse, light touches included, and harder hits a harder one. The original has no rumble for XInput pads (Xbox and most
   modern pads); it gives force feedback only to DirectInput devices that report force-feedback actuators. On
-  Windows it uses the pad's motors through Windows.Gaming.Input (XInput pads); this was not yet tried on a real
-  Windows PC.
+  Windows it uses XInput's motors for pads read through XInput (Xbox pads, Steam Input's virtual pad) and
+  Windows.Gaming.Input's for the others; a controller both list gets the rumble once, on its XInput slot, and a
+  copy that is left out is stopped. On Linux it uses gilrs's force feedback, and for a pad whose driver offers
+  rumble but not the wave forms gilrs asks for (some virtual pads) the device node's own FF_RUMBLE effect; the
+  node must be writable by the player. It is **Off by default** as the original has nothing here: turn it on
+  under Enhancements, Controller, Rumble. Not yet tried on a real pad.
+- **Keyboard Steering** ramps the steering keys and the d-pad in instead of full lock at once, so a short tap
+  gives a small correction and a held key a gentler line. In the original a held steer key (and the d-pad,
+  which uses the same digital input) is full lock in one step, and the car's own steering model (response
+  curve, speed-dependent lock, rate limit) does the rest; Original keeps exactly that. Smooth takes 0.12 s up to
+  full and 0.08 s back to centre, Smoother 0.25 s and 0.15 s. Sticks, triggers and wheels are
+  not affected. The ramp moves on the game's fixed 1/60 s world tick, so it and the car's heading are the
+  same at any frame rate. The ramped value goes through the original's steering response curve, so the
+  first half of the travel steers gently; the times were picked by feel against the original's wheel-angle
+  curves at 6, 100 and 135 km/h (the original's own lock and rate limit already slow the wheel at speed, so
+  Smooth is mostly felt at low speed and on taps, Smoother at every speed).
 - **Pause on Disconnect** opens the pause menu when the pad you drive with is unplugged in a race or free
   roam. Without it, the car keeps rolling.
 - **Safe Axis Binding**: when you bind an axis on the Controls page, only the axis you moved most is bound;
@@ -105,6 +122,19 @@ All under **Enhancements → Controller**. Each is off, or at the original's val
   that screen: sticks already held when the main menu appears do nothing, and one stick alone does
   nothing. The original has no pad shortcut for quitting: its default pad maps bind no button to the
   quit question, which the Q key, the help bar's Quit Game button and closing the window reach.
+- **Controls in Pause Menu**: in a race, Pause → Options lists **Controls** after Player. It opens the same
+  Controls page as the main menu's Options (keyboard, every pad and wheel, Reset Keys To Default), drawn over
+  the paused race. A key or button you bind there works as soon as you resume, and it is saved with your
+  settings as the main menu's page saves it. Back returns to the pause's options. It is offered in every
+  race mode's pause, an outrun in free roam included; not in plain free roam and not in the dyno's test run
+  (a shop). Keyboard, pad and mouse work on it as on the main menu's page.
+- **Right Stick Shifting**: with a manual transmission, push the right stick up to shift up and pull it
+  down to shift down, as in drag races on consoles. Your Shift Up / Shift Down keys and buttons keep
+  working. One push is one shift: the stick shifts once it passes half its travel and must come back
+  inside 30 % before the next push counts, so holding it or resting it near the line never shifts again.
+  It reads the stick itself, so it is the same under both layouts and any bindings. Under the Original
+  layout some pads (PlayStation and generic ones) give the right stick's vertical axis to the pedals by
+  default; with this on that axis only shifts and no longer brakes or accelerates, under every layout.
 - **Problem mark (test runs)**: while a test run is being recorded with its inputs (the map editor's test game, Studio's Drive to record), pressing both sticks down together (L3 + R3) drops a problem mark, as F6 does. Raw buttons, so it is the same with both layouts and any bindings; once per press, again only after both sticks were let go. In the game as the original has it there is no recording, so nothing happens.
 - **Restore Native** and the graphics presets leave Controller Layout alone, as they leave the resolution
   alone. Restore Native does put the other settings in this group back to the original's values.
@@ -187,6 +217,18 @@ a_pad_map_saved_under_the_old_guid_carries_over`. The launcher reads XInput's sl
 `xinput::SlotReader` and the same filter as its gilrs pads (docs/launcher.md; test
 `launcher::pad_filter::tests::a_steam_pad_through_xinput_navigates`).
 
+Linux: gilrs also reads some keyboards' extra nodes (a "System Control" node, say) as pads, with a default mapping
+(`No mapping found for UUID …` in the log; they are not standard pads). Only two devices get a channel, and the
+pad that drives is the one that shows input. So (`host::Host::attach`, `pick_driver`): a standard pad that connects
+while both channels are taken replaces a device that is neither a standard pad nor a wheel or legacy product and has
+never sent anything (one log line); a device that is not a standard pad and whose reading has not changed for ten
+seconds (an axis that rests off centre) no longer keeps the driving from a standard pad that shows input; and the
+log names the first input of each device (`pads: first input from …`), so a log shows whether a pad sends anything.
+A pad whose Steam Input virtual pad (28DE:11FF) stays silent sends nothing for the game to read: Steam routes
+the controller to it only while the game runs under Steam Input (add the game to Steam as a non-Steam game).
+Tests: `host::tests::a_stuck_default_mapped_node_does_not_hold_the_driving_from_a_standard_pad`,
+`a_played_non_standard_pad_is_not_replaced_by_a_standard_one`, `a_standard_pad_takes_the_place_of_a_silent_non_pad_node`.
+
 A controller can still reach the game as two devices (a pad beside the virtual pad a remapping tool makes of it).
 Their presses arrive a few ms apart, often on two ticks. A press (or a stick step in a menu) on one device that
 follows the same one on another within three 60 Hz ticks (50 ms) is its copy and is not counted (`host::Echo`);
@@ -251,7 +293,8 @@ pad's presses are never filtered, and a button one pad holds keeps no press from
 
 Options.txt keys `enh.pad_*`, written only when not at the original's value. Label ids: Controller Layout
 0xC104E033, Stick Dead Zone …34, Trigger Dead Zone …35, Stick Saturation …36, Steering Linearity …37 (1.00 is
-the original's 0x57C250 identity graph), Rumble …39, Pause on Disconnect …3A, Safe Axis Binding …3B, Quit with Both Sticks …3C (`enh.pad_sticks_quit 1`); the group
+the original's 0x57C250 identity graph), Rumble …39, Pause on Disconnect …3A, Safe Axis Binding …3B, Quit with Both Sticks …3C (`enh.pad_sticks_quit 1`), Keyboard Steering …3D (`enh.kb_steer_smooth 1|2`, 0 = Original is not written), Controls in Pause Menu …3E
+(`enh.pad_pause_controls 1`), Right Stick Shifting …3F (`enh.pad_stick_shift 1`); the group
 label 0xC104E032 "Controller". The ids were checked unused in the tree.
 
 - The presets leave the group alone (quality-of-life settings).
@@ -261,6 +304,25 @@ label 0xC104E032 "Controller". The ids were checked unused in the tree.
   a preset pad of 0x7FE7F8 or a custom menu binding on a stick button keeps its action as well). It fires on the main menu under the
   same condition as the Q key (0x558B80: a screen with a help bar) and opens the same question
   (`Game::quit_question`). Off, it tracks nothing.
+- Controls in Pause Menu. The original's UI_PauseOptionsMain builder (0x4C3000) always adds the same four
+  options, Audio, Display, Gameplay and Player (classes 0x7918B8..0x7918D0, whose handlers 0x49A620..0x49A680
+  set the category 0x83AA04 to 0..3); its screen's handler (0x4A7EF3) opens UI_PauseOptions.fng on Accept
+  whatever the category, and Back opens UI_Pause.fng (the dyno's paused test run its own, 0x89E7E6).
+  UI_OptionsMain (0x4B6230) adds Controls as a fifth option (icon 0xA04A7B26, label 0x04DC6DB5, class
+  0x7918D8 → 0x49A6A0: category 4), and its handler (0x4B6180, the table 0x4B620C) opens
+  UI_Options_PC_Controller.fng for category 4. That package is in FRONTEND/FrontB.lzc only; the in-game
+  bundle GLOBAL/InGameCommon holds UI_PauseOptionsMain and UI_PauseOptions, and the front end's bundle is
+  unloaded for a race, so the original cannot show the Controls page in a race. Overbright keeps every
+  package loaded, so the extra appends UI_OptionsMain's own Controls option to the pause's options
+  (`screens::PAUSE_CONTROLS_OPTION`) and opens the existing Controls page for the pause
+  (`ControlsScreen::pause`): the paused race drawn under it, Back to UI_PauseOptionsMain, and the help bar as
+  UI_PauseOptions has it (UI_Options_PC_Controller's 0xC01 without Quit Game, with the in-game layout bit
+  0x10000). Bindings are written where the main menu's page writes them, so the next tick reads them. Off,
+  the pause's options are the original's four.
+- Right Stick Shifting (`StickShift`, stepped in `Host::poll`): the latch reads the right stick's vertical
+  value after the dead zone shaping, only on frames that start a new 60 Hz tick of the game clock, and holds
+  the Shift Up or Shift Down bit of the device's report (engage at 0.5, release inside 0.3). The press edge
+  then reaches the game as a bound button's does. Off, nothing is read or kept.
 - The shaping (`PadOptions::shape`) is a pure function of each sample. The rumble model and the capture run on
   60 Hz world / clock ticks, and the menu repeat counts 60 Hz ticks of the game clock, so all of it is the same
   at 30, 60, 120 and 200 Hz (tests).
@@ -300,10 +362,20 @@ a race: a street sign knocked over, a light nudge of an opponent, a wall at 6 an
 hits harder, the light ones under the speed jolt's 4 m/s; a smooth street records no hit), the `qol` round
 trip, `pad::host::tests::both_sticks_together_once_released_first` (one pad's L3 + R3 fire once, only after
 every pad's sticks were let go; one stick or another pad's single stick never; both layouts), game.rs
+`pad::extras::tests::stick_shift_latches_with_hysteresis`,
+`pad::host::tests::right_stick_shifting_is_opt_in_and_rate_independent` (off never shifts; on, one press per
+push on the same tick at 30, 60, 144 and 200 polls a second, both layouts), game.rs
+`right_stick_shifting_is_opt_in` and `right_stick_shifting_is_the_same_at_every_frame_rate` (real assets,
+free roam, a manual car: off does nothing, up and down shift once per push; the gearbox tick for tick as at
+60 fps at 30, 144 and 200 fps), `pause_controls::off_keeps_the_four_pause_options` and
+`pause_controls::on_opens_controls_over_the_paused_race` (real assets, a Quick Race: off the original's four
+options; on, Controls opens over the paused race, Shift Up rebound to E there is saved, Back returns to the
+pause's options, and after Resume E shifts), the shots `race_pause_options`, `race_pause_controls`,
+`settings_controller` and the mouse check `mouse_pause_controls` (in the resolution matrix),
 `both_sticks_quit_from_the_main_menu` (real assets: off does nothing, one stick does nothing, both open the
 quit question with Cancel focused, sticks held when the menu appears and other menus do nothing; Original and
 Modern), `pad_only_modern_layout_end_to_end` (real assets: the original's triggers do nothing, Modern
-drives, Start pauses, B resumes, d-pad name entry, unplugging pauses). End to end with a **uinput** virtual
+drives, Start pauses, B resumes, d-pad name entry, unplugging pauses), `pad::ramp::tests` (the ramp's times, a tap, a reversal, any grouping of ticks) and `tests::kb_steer` (real assets: Original is exactly ±1 and the ramp stays out of it; the ramp and the car's heading after a held key are the same at 30, 60, 144 and 200 fps; a tap gives partial lock). End to end with a **uinput** virtual
 Xbox 360 pad read by gilrs (a developer probe, not in the public repository): detection, the Original and
 Modern reports, the hat d-pad, unplugging, and the three-pad rescan.
 

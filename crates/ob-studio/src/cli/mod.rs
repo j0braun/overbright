@@ -22,7 +22,10 @@ pub mod browser;
 pub mod collision;
 pub mod data;
 pub mod diff;
+pub mod bench;
 pub mod dyno;
+pub mod saves;
+pub mod engine;
 pub mod find;
 pub mod hud;
 pub mod looks;
@@ -229,6 +232,7 @@ fn dispatch(line: &args::Line, env: &Env) -> Done {
         "vcs.conflicts" => with_mod(line, vcs::conflicts),
         "vcs.resolve" => with_mod(line, |m| vcs::resolve(line, env, m)),
         "ext.show" | "ext.install" | "ext.list" | "ext.on" | "ext.off" | "ext.remove" => vcs::ext(cmd.name, line),
+        "saves.list" | "saves.show" | "saves.copy" | "saves.set" | "saves.undo" | "saves.fields" | "saves.compare" | "saves.duplicate" | "saves.rename" | "saves.remove" | "saves.restore" | "saves.export" | "saves.sets" | "saves.parts" | "saves.cars" => saves::run(cmd.name, line),
         "agents.show" | "agents.stop" | "agents.resume" | "agents.mode" | "suggestions.accept"
         | "suggestions.reject" => with_mod(line, |m| agents::run(cmd.name, line, env, &m.dir)),
         "tools.list" | "tools.run" | "forms.list" | "forms.show" | "forms.check" | "templates.list" | "templates.show"
@@ -258,6 +262,10 @@ fn dispatch(line: &args::Line, env: &Env) -> Done {
         "strings.export" => with_mod(line, |m| strings::export(line, env, m)),
         "strings.import" => with_mod(line, |m| strings::import(line, env, m)),
         "data.set" | "data.import" if data::is_record_edit(line) => with_mod(line, |m| data::edit_records(line, env, m)),
+        "bench.launch" => with_mod(line, |m| bench::launch(line, env, m)),
+        "bench.compare" => with_mod(line, |m| bench::compare(line, env, m)),
+        "bench.runs" => with_mod(line, |m| bench::runs(line, env, m)),
+        "bench.find" => with_mod(line, |m| bench::find_mod(line, env, m)),
         "dyno.show" => with_mod(line, |m| dyno::show(line, env, m)),
         "dyno.set" | "dyno.beyond" => with_mod(line, |m| data::edit_records(line, env, m)),
         "data.export" => with_mod(line, |m| data::export(line, env, m)),
@@ -266,6 +274,8 @@ fn dispatch(line: &args::Line, env: &Env) -> Done {
         | "browser.mesh" | "browser.area" | "browser.menus" | "browser.fonts" | "browser.animations"
         | "browser.magazines" | "browser.movies" | "browser.speech" => browser::run(cmd.name, line, env),
         "browser.import" => with_mod(line, |m| browser::import(line, env, &m.dir)),
+        "engine.list" | "engine.sweep" => engine::run(cmd.name, line, env, line.flag("mod").filter(|d| !d.is_empty()).map(PathBuf::from)),
+        "engine.add" | "engine.assign" => with_mod(line, |m| engine::run(cmd.name, line, env, Some(m.dir.clone()))),
         "looks.open" | "looks.import" | "looks.watch" | "looks.list" => {
             with_mod(line, |m| crate::cli::looks::run(cmd.name, line, env, m))
         }
@@ -388,9 +398,12 @@ fn needs_world(op: &Op) -> bool {
         | Op::Add { .. }
         | Op::Duplicate { .. }
         | Op::DropToGround { .. }
+        | Op::StreamWith { .. }
         | Op::SwapTexture { .. }
         | Op::TintProp { .. }
         | Op::RevertLook { .. } => true,
+        // Taking out a face of the original's collision is checked against the region's collision.
+        Op::RemoveCollision { target: ob_map::tools::map::ops::CollisionKey::Original(_) } => true,
         Op::Group { ops, .. } => ops.iter().any(needs_world),
         _ => false,
     }

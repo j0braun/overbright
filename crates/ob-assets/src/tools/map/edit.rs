@@ -295,7 +295,7 @@ pub fn add(
         }
         None => None,
     };
-    map.props.push(PropEdit::Add { id, region: region.into(), solid: solid.into(), position, rotation });
+    map.props.push(PropEdit::Add { id, region: region.into(), solid: solid.into(), position, rotation, section: None });
     Ok(Added { edit, placement })
 }
 

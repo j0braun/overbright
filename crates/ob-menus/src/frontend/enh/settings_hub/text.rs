@@ -142,7 +142,7 @@ pub fn text(t: Text) -> &'static str {
         Text::LevelCost => "~{} ms of GPU time at {} in the heaviest scene.",
         Text::HelpLevels => "Levels differ in cost, not in style; Advanced has every row.",
         Text::HelpUpscale => "Renders fewer pixels and rebuilds the screen's from several frames (turns on TAA). FSR 1 and FSR 2 are on Advanced (Performance).",
-        Text::HelpAa => "Edge smoothing: the original's MSAA, TAA, or SSAA (2x to 16x, only with Upscaling Off). MSAA with alpha-to-coverage, FXAA, SMAA and sharpening are on Advanced (Image Quality).",
+        Text::HelpAa => "The original's MSAA, TAA, or SSAA (2x to 16x, only with Upscaling Off). Other filters: Advanced (Image Quality).",
         Text::HelpRayTracing => {
             "Ray-traced shadows from every nearby light and ray-traced reflections of what the screen misses (Modern + RT lighting, Ray Traced reflections). Vulkan desktop GPUs; applies after a restart. Outside the quality levels."
         }
@@ -204,7 +204,7 @@ impl UxGroup {
                 "Field of view, HUD size and colours, reduced flashing, lists, outrun variety, traffic, replay cameras, photo mode and saves."
             }
             UxGroup::Controller => {
-                "Controller layout (triggers as pedals, Start pauses), dead zones, saturation, steering linearity, rumble, pause on disconnect, safe axis binding and quitting with both sticks on the main menu. Bindings are on the Controls page."
+                "Controller layout, dead zones, saturation, steering linearity, rumble, pause on disconnect, safe axis binding, L3 + R3 quit, Controls in a race's pause and right stick shifting. Bindings: Controls page."
             }
             UxGroup::Packs => "The HD UI pack and the world texture pack (made from your own game files).",
         }

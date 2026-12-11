@@ -30,6 +30,8 @@ struct Sky {
     // x the panorama rows updated this frame (row % 4 == x; 4: all), y city glow gain, z the night weight
     // (sky_ng::night_weight: 0 sunrise / sunset, the native dome alone; 1 night), w unused
     p2: vec4<f32>,
+    // xy the cloud layer's drift (m), zw 0
+    p3: vec4<f32>,
     // Per pair, 16 elevation rows of the main texture (0..65.1 deg): clear, mean, lit (rgb, a = alpha mean).
     main_rows: array<vec4<f32>, 192>,
     // Per pair, 16 radial rows of the cap (centre .. rim, 90..31.3 deg): clear, mean, lit.
@@ -213,7 +215,9 @@ fn clouds(dir: vec3<f32>) -> vec4<f32> {
     var far_fade = 0.9;
     if (dir.z > 0.004) {
         let t = (height - sky.eye.z) / dir.z;
-        let wind = vec2<f32>(6.0, 2.5) * mix(1.0, 2.2, rain) * time;
+        // The wind's drift, integrated on the tick (sky_ng `Clouds::drift`:
+        // the rain changes its speed, never jumps the layer).
+        let wind = sky.p3.xy;
         let q = sky.eye.xy + dir.xy * t + wind;
         let dist = t;
         // Against cut-outs at speed: the racing camera looks at the layer low over the

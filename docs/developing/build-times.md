@@ -22,12 +22,12 @@ baseline for splitting the code into several crates: later measurements are comp
   | sim / AI | `src/ai/drag.rs` |
   | frontend | `crates/ob-menus/src/frontend/cheats.rs` |
   | launcher | `crates/ob-launcher/src/launcher/font.rs` |
-  | editor | `crates/ob-studio-gui/src/editor/camera.rs` |
+  | Studio and editor | `crates/ob-studio-gui/src/editor/camera.rs` |
   | game binary | `src/bin/game/state.rs` |
 
 - Target sets:
   - **loop:** the one binary you run after that edit (`--bin game`; `--bin overbright` for the launcher,
-    `--bin overbright-editor` for the editor), with `--features dev-harness`;
+    `--bin overbright-studio` for Studio and its map editor), with `--features dev-harness`;
   - **checks:** what `scripts/checks/checks.sh` builds (`--bins --examples --features dev-harness`);
   - **test:** `cargo test --features dev-harness --no-run` (the test binaries the checks run);
   - **check:** `cargo check --features dev-harness --bins` (dev profile, no code generation).
@@ -71,7 +71,7 @@ examples 40–67 s) do the same in parallel. Under the gate profile the binaries
 | sim / AI | 19.4 | 20.6 | to measure | to measure | to measure |
 | frontend | 20.2 | 19.5 | to measure | to measure | 6.0 |
 | launcher (`--bin overbright`) | 16.8 | 16.5 | to measure | to measure | to measure |
-| editor (`--bin overbright-editor`) | 16.8 | 16.6 | to measure | to measure | to measure |
+| Studio (`--bin overbright-studio`) | 16.8 | 16.6 | to measure | to measure | to measure |
 | game binary (`src/bin/game`) | 17.2 | 16.5 | 18.6 | 37.9 | 5.6 |
 
 - Every area of the library costs the same, about 19–20 s for the game: everything is one crate, so any edit
@@ -88,7 +88,7 @@ examples 40–67 s) do the same in parallel. Under the gate profile the binaries
 |---|---|---|
 | `game` | 31.1 MB | 26.2 MB |
 | `overbright` (launcher) | 10.5 MB | 8.5 MB |
-| `overbright-editor` | 21.4 MB | 17.7 MB |
+| `overbright-studio` | 21.4 MB | 17.7 MB |
 
 The gate profile's binaries are larger (for example `game` with the developer harness ≈ 39.7 MB as built),
 because there is no cross-crate LTO. They are never shipped.

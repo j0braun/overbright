@@ -250,6 +250,13 @@ pub(crate) fn encounter_racer_think(r: &mut EncounterCar, ctx: ThinkCtx, input: 
                 let travel = ob_sim::ai::route::travel(r.state.speed(), r.state.velocity, r.state.forward());
                 route.update(routes, r.state.position, r.state.speed(), travel, h.performance_class, suv, &*r.accel);
                 std::mem::swap(&mut route.rng, rng);
+                // A road-node search in that update resets the lane record
+                // (0x42CDC0 → 0x413860; free roam has no drag race).
+                if route.take_searched()
+                    && let Some(a) = r.controller.actions.as_mut()
+                {
+                    a.reset_lane_record();
+                }
                 if route.node().is_none() || route.past_end() {
                     // 0x428720 returns false without a list and also when
                     // the car's own entry lies past the last point

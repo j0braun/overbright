@@ -119,6 +119,15 @@ pub struct RacerRoute {
     /// (0x865188), which 0x420810 then finds equal and posts driver +0x250
     /// = 4 (0x4208CA). Taken by [`RacerRoute::take_replanned`].
     pub(super) replanned: bool,
+    /// A road-node search ran in the last update (controller vt+0x30 =
+    /// 0x42CDC0: the empty list's search and the re-search of a car off
+    /// its list). Its race kind 1 (outside drag, vt+0x6C = 0x408330) then
+    /// resets the lane record (0x413860); taken by
+    /// [`RacerRoute::take_searched`].
+    pub(super) searched: bool,
+    /// The race clock of the last fresh plan (the path's +0x1C0 tick
+    /// stamp, 0x41D160), for the harness.
+    pub(super) replanned_at: f32,
 }
 
 /// Goal 6's 0x413F50 junction predicate. `second` is the second racer
@@ -225,6 +234,8 @@ impl RacerRoute {
             outrun_chaser: false,
             search_rebuild_pending: false,
             replanned: false,
+            searched: false,
+            replanned_at: f32::NEG_INFINITY,
             line: Vec::new(),
         };
         let f = &routes.file;
@@ -409,6 +420,7 @@ impl RacerRoute {
             // 0x428030 rebuilds the list from it the same frame. With no
             // old node the way is the car's ([`travel`], 0x42D040..0x42D0A4;
             // in a race the record's, 0x40F750).
+            self.searched = true;
             let Some((record, cp, backward)) = RacerRoute::find(routes, position, travel, self.race_coord, true)
             else {
                 return;
@@ -440,6 +452,7 @@ impl RacerRoute {
             let p = &self.points[self.current];
             // The old node's way (its tangent, or the reversed one, 0x401AA0).
             let dir = f.direction(p.record, p.cp, p.backward);
+            self.searched = true;
             match RacerRoute::find(routes, position, dir, self.race_coord, true) {
                 Some((record, cp, backward)) => self.restart(f, position, record, cp, backward),
                 None => {
@@ -630,6 +643,15 @@ impl RacerRoute {
         let blocked = matches!(junction.kind(), 5 | 7 | 10) || junction.flags >> 20 & 1 != 0;
         let record_blocked = f.record(junction.target().0).is_some_and(|r| f.records[r].flags >> 10 & 1 != 0);
         if blocked || record_blocked || self.clock <= self.branch_hold {
+            // 0x41CFA0 keeps every answer of the goal's decision (vt+0x54 →
+            // 0x41BCF0) for a junction its eligibility test (controller
+            // vt+0x5C 0x402330 → the "Win road race" goal's vt+0x30
+            // 0x41BD20: not types 2, 5, 7, 9, 10) passes, the refusals of
+            // bit 20, a blocked record and the start hold included: a
+            // junction met in the hold stays refused after it.
+            if !matches!(junction.kind(), 2 | 5 | 7 | 9 | 10) {
+                self.decisions.insert(j, false);
+            }
             return false;
         }
         let r = self.rng.unit(1.0);

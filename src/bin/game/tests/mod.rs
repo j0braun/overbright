@@ -5,6 +5,7 @@ use crate::*;
 pub(crate) mod testkit;
 mod basics;
 mod dyno_audio;
+mod engine_assign;
 mod encounters;
 // Free roam's encounter racers loaded ahead in the menus.
 #[cfg(test)]
@@ -31,6 +32,7 @@ mod menu_repeat;
 mod pad_navigation;
 #[cfg(test)]
 mod countdown_brake;
+mod countdown_timing;
 #[cfg(test)]
 mod human_road_path;
 #[cfg(test)]
@@ -58,6 +60,8 @@ mod rivals_ahead;
 mod race_again;
 #[cfg(test)]
 mod rumble_feed;
+#[cfg(test)]
+mod kb_steer;
 #[cfg(test)]
 mod rate;
 mod replay;
@@ -128,6 +132,9 @@ mod dyno_entry;
 #[cfg(test)]
 mod manual_gears;
 mod stability_control;
+// Controls in a race's pause (Controller extra).
+#[cfg(test)]
+mod pause_controls;
 // The map editor and custom races (docs/modding/map-editor.md).
 #[cfg(test)]
 mod map_editor;

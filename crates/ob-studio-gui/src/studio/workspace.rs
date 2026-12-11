@@ -20,6 +20,8 @@ pub enum Workspace {
     Runs,
     /// The in-game HUD on every screen shape, with the mod's HUD layout.
     Hud,
+    /// A car on a turntable, its launch test, the dyno and a second car beside it.
+    Bench,
     Mod,
     Settings,
     /// The Changes page (Ctrl+D): not on the rail; it opens over World and goes back to where it was opened.
@@ -34,6 +36,8 @@ pub enum Workspace {
     Extensions,
     /// The Automation page (Ctrl+U): tools, templates, forms, check rules and script lines; not on the rail either.
     Automation,
+    /// The Saves page (Ctrl+F): a profile's career, cars and unlocks, edited on a copy; not on the rail either.
+    Saves,
 }
 
 /// Where a workspace sits on the rail.
@@ -60,7 +64,7 @@ pub enum Kind {
 
 impl Workspace {
     /// Every workspace in rail order (top to bottom).
-    pub const ALL: [Workspace; 9] = [
+    pub const ALL: [Workspace; 10] = [
         Workspace::Home,
         Workspace::World,
         Workspace::Races,
@@ -68,6 +72,7 @@ impl Workspace {
         Workspace::Browser,
         Workspace::Runs,
         Workspace::Hud,
+        Workspace::Bench,
         Workspace::Mod,
         Workspace::Settings,
     ];
@@ -82,6 +87,7 @@ impl Workspace {
             Workspace::Browser => words::t(words::BROWSER),
             Workspace::Runs => words::t(words::RUNS),
             Workspace::Hud => words::t(words::HUD),
+            Workspace::Bench => words::t(words::BENCH),
             Workspace::Mod => words::t(words::MOD),
             Workspace::Settings => words::t(words::SETTINGS),
             Workspace::Changes => words::t(words::CHANGES),
@@ -90,6 +96,7 @@ impl Workspace {
             Workspace::Conflicts => words::t(words::CONFLICTS),
             Workspace::Extensions => words::t(words::EXTENSIONS),
             Workspace::Automation => words::t(words::AUTOMATION),
+            Workspace::Saves => words::t(words::SAVES),
         }
     }
 
@@ -103,6 +110,7 @@ impl Workspace {
             Workspace::Runs => "5",
             Workspace::Looks => "6",
             Workspace::Hud => "7",
+            Workspace::Bench => "8",
             Workspace::Mod => "0",
             Workspace::Settings => ",",
             Workspace::Changes => "D",
@@ -111,6 +119,7 @@ impl Workspace {
             Workspace::Conflicts => "M",
             Workspace::Extensions => "H",
             Workspace::Automation => "U",
+            Workspace::Saves => "F",
         }
     }
 
@@ -124,12 +133,14 @@ impl Workspace {
             Workspace::Browser => words::t(words::FIND_THE_GAME_S_MODELS_AND),
             Workspace::Runs => words::t(words::PLAY_A_RECORDED_RUN_BACK_READ),
             Workspace::Hud => words::t(words::SEE_THE_HUD_ON_EVERY_SCREEN_SHAPE),
+            Workspace::Bench => words::t(words::TEST_A_CAR_SPIN_IT_LAUNCH),
             Workspace::Changes => words::t(words::EVERYTHING_YOUR_MOD_CHANGES_AND_WHICH),
             Workspace::Data => words::t(words::YOUR_PROPS_AND_RACES_AS_A),
             Workspace::Agents => words::t(words::CONNECT_AN_AGENT_SEE_WHAT),
             Workspace::Conflicts => words::t(words::CONFLICTS_WHAT),
             Workspace::Extensions => words::t(words::EXTENSIONS_WHAT),
             Workspace::Automation => words::t(words::AUTOMATION_WHAT),
+            Workspace::Saves => words::t(words::SAVES_WHAT),
             Workspace::Mod => words::t(words::ITS_DETAILS_WHETHER_IT_IS_READY),
             Workspace::Settings => words::t(words::STUDIO_S_OWN_SETTINGS),
         }
@@ -144,10 +155,11 @@ impl Workspace {
             | Workspace::Browser
             | Workspace::Runs
             | Workspace::Hud
+            | Workspace::Bench
             | Workspace::Changes
             | Workspace::Data => Section::Make,
             Workspace::Mod | Workspace::Agents | Workspace::Conflicts | Workspace::Extensions => Section::Share,
-            Workspace::Mod | Workspace::Agents | Workspace::Automation => Section::Share,
+            Workspace::Mod | Workspace::Agents | Workspace::Automation | Workspace::Saves => Section::Share,
             Workspace::Settings => Section::Bottom,
         }
     }
@@ -169,6 +181,7 @@ impl Workspace {
             Workspace::Runs => "@runs",
             Workspace::Looks => "@looks",
             Workspace::Hud => "@hud",
+            Workspace::Bench => "@bench",
             Workspace::Mod => "@mod",
             Workspace::Settings => "@settings",
             Workspace::Changes => "@changes",
@@ -177,6 +190,7 @@ impl Workspace {
             Workspace::Conflicts => "@conflicts",
             Workspace::Extensions => "@extensions",
             Workspace::Automation => "@automation",
+            Workspace::Saves => "@saves",
         }
     }
 
@@ -185,13 +199,14 @@ impl Workspace {
     }
 
     /// The pages that are not on the rail (opened by key, address or a button).
-    pub const PAGES: [Workspace; 6] = [
+    pub const PAGES: [Workspace; 7] = [
         Workspace::Changes,
         Workspace::Data,
         Workspace::Agents,
         Workspace::Automation,
         Workspace::Conflicts,
         Workspace::Extensions,
+        Workspace::Saves,
     ];
 
     /// The rail's entry that shows as current while this is open (Changes: World).
@@ -199,7 +214,7 @@ impl Workspace {
         match self {
             Workspace::Changes | Workspace::Data => Workspace::World,
             Workspace::Agents | Workspace::Conflicts | Workspace::Extensions => Workspace::Mod,
-            Workspace::Agents | Workspace::Automation => Workspace::Mod,
+            Workspace::Agents | Workspace::Automation | Workspace::Saves => Workspace::Mod,
             w => w,
         }
     }
@@ -234,6 +249,7 @@ mod tests {
                 Section::Make,
                 Section::Make,
                 Section::Make,
+                Section::Make,
                 Section::Share,
                 Section::Bottom
             ]
@@ -250,6 +266,7 @@ mod tests {
         assert_eq!(Workspace::for_ctrl_key("5"), Some(Workspace::Runs));
         assert_eq!(Workspace::for_ctrl_key("6"), Some(Workspace::Looks));
         assert_eq!(Workspace::for_ctrl_key("7"), Some(Workspace::Hud));
+        assert_eq!(Workspace::for_ctrl_key("8"), Some(Workspace::Bench));
     }
 
     #[test]

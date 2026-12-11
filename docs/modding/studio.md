@@ -3,33 +3,33 @@
 > **Preview.** Studio's window, `overbright-studio`, is the shell the map editor and the later workspaces move
 > into. This version has the shell, Home, the map editor as the World and Races workspaces, the Looks and Browser workspaces, Runs, the
 > Changes and Data pages and the Mod page.
-> `overbright-editor` ([Map editor](map-editor.md)) still opens the same editor in a window of its own. For starting
+> The map editor ([Map editor](map-editor.md)) lives here only: there is no separate editor program. For starting
 > Studio and what this preview leaves out, see [Getting started with Studio](studio-start.md).
 
 ```
-overbright-studio [--mod <name|folder>] [--maps <dir>]
+overbright-studio [--mod <name|folder>] [--region <code>] [--maps <dir>]
 overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>]
-                  [--workspace home|world|races|looks|browser|runs|hud|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck]
+                  [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions|saves] [--input mouse|keyboard|xbox|playstation|deck]
                   [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--open-row]
-                  [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--job WORDS]
-                  [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--editor-tab telemetry|performance] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial N] [--race-tutorial N]
+                  [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--keys N [--keys-clash]] [--job WORDS]
+                  [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--saves-profiles DIR] [--saves-work DIR] [--saves-open NAME] [--saves-section career|cars|unlocks|stats|settings|compare] [--saves-edit FIELD=VALUE] [--saves-against profile|backup|NAME] [--saves-apply] [--saves-last] [--editor-tab telemetry|performance] [--tool select|move|rotate|checkpoint|start|finish|grid] [--view 3d|street|whole|top] [--light work|game] [--tab browser|validation|race|simulate|log] [--sim stream.txt[,more.txt…][@seconds[:car[:chase]]]] [--hover simulate|drive-here|test-race] [--dialog how-to-test|controls] [--camera x,y,z[,yaw,pitch]] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial N] [--race-tutorial N]
                   [--collision off|invisible|all]
                   [--shading game|textured|unlit|vertex|wire] [--popout runs|log|browser|view]
                   [--search WORDS] [--kind models|textures|sounds|strings|menus|fonts|animations|magazines|movies|speech]
-                  [--run FILE] [--compare FILE] [--car N] [--at FRAME] [--dyno CAR]
+                  [--run FILE] [--compare FILE] [--car N] [--at FRAME] [--dyno CAR] [--bench-view turntable|launch|dyno|compare|runs|find] [--bench-car CAR] [--bench-with CAR] [--bench-go prove|find]
 overbright-studio --version
 ```
 
 `--shot` draws the whole window off-screen into a PNG (no window opens) and prints `studio layout: fits …` or
-`studio layout: clipped: …`. The mods are the map editor's (`--maps`, default the map mods folder); `--mod` takes a
-mod's folder name there or the path of any mod's folder ([Getting started](studio-start.md#starting-it)). `--select N`
+`studio layout: clipped: …`; in World and Races it also prints `editor layout: toolbar fits …` or `editor layout: toolbar clipped: …` for the map editor's toolbar. The mods are the map editor's (`--maps`, default the map mods folder); `--mod` takes a
+mod's folder name there or the path of any mod's folder ([Getting started](studio-start.md#starting-it)). `--region <code>` opens the mod on that region (the one on the map mod's own settings when it is left out). `--select N`
 selects placement N in World (on Changes: focuses value row N); `--preview N` shows Changes row N in World or Races with its
 change drawn against the original; `--new-mod NAME` shows the New mod dialog with NAME
 typed; `--add-language NAME` and `--add-string LABEL` show the Strings tab's Add language and Add string dialogs with it typed. `--files` folds the Mod page's Files open, `--warning` shows its "Made from the original game" question.
 `--tutorial N` shows *Your first mod* at step N (1 to 5; 6 is the last card), `--race-tutorial N` *Make your first
 race* at step N (1 to 6; 7 is the last card). `--row N` focuses the focused
 area's N-th control, `--places` opens the places under ← (after World and Mod), `--job WORDS` shows a running
-job, `--right-tab` picks the right dock's tab, `--bottom-tab agents` the bottom dock's Agents tab, `--install-from` the Extensions page with the install dialog for a folder or .zip, `--editor-tab` Runs' bottom tab (telemetry or performance). `--collision` sets World's collision layer. On Browser, `--search` types
+job, `--right-tab` picks the right dock's tab, `--bottom-tab agents` the bottom dock's Agents tab, `--install-from` the Extensions page with the install dialog for a folder or .zip, `--saves-profiles`, `--saves-work`, `--saves-open`, `--saves-section`, `--saves-against`, `--saves-edit`, `--saves-apply` and `--saves-last` the Saves page (a folder of profiles to read, a folder for copies, the profile to open a copy of, the part shown, what Compare uses, and edits typed as `field=value`), `--editor-tab` Runs' bottom tab (telemetry or performance). `--collision` sets World's collision layer. In World and Races the map editor's own shot options apply: `--tool` (a toolbar tool), `--view` (the 3D view's look or the top view), `--light` (work or game), `--tab` (the editor's bottom tab), `--sim` (a saved simulation at that time, following that car), `--hover` (a toolbar button's tooltip), `--dialog` (a help page) and `--camera` (the 3D camera, metres and degrees). On Browser, `--search` types
 job, `--right-tab` picks the right dock's tab, `--editor-tab` Runs' bottom tab (telemetry or performance). `--access` lists the accessibility choices drawn into the picture (`high-contrast`, `reduced-motion`, `perf`, `ui=100|125|150|200`) without touching the saved settings. `--collision` sets World's collision layer. On Browser, `--search` types
 words into the field, `--kind` picks the chip and `--select N` focuses the N-th result. On Runs, `--run` opens a run
 file of the mod's runs folder, `--compare` compares it with another, `--car` picks the telemetry car and `--at` seeks
@@ -41,7 +41,7 @@ to a frame. The game folder is
 | Part | What it is |
 |---|---|
 | Menu bar | File, Edit, View, Go (every place, Changes and Data included), Test, Mod, Help; back and forward (← →); the address bar; Find; the open mod's name with its lamp. Under 1100 points wide, Test and Mod sit in Go and File. |
-| Rail | Home at the top, then the workspaces that make things (MAKE) in the order they shipped, then Mod (SHARE) and Settings at the bottom. With names and Ctrl+number at 850 or more points high, icons only below (the name shows on hover). The entries share the rail's height when it is shorter than their full size (never under 74 points); `studio::access_tests` checks that no entry meets another at any standard size. A workspace never moves and its Ctrl+number is never given to another. Changes (Ctrl+D), Data (Ctrl+G), Agents (Ctrl+J), Automation (Ctrl+U), Conflicts (Ctrl+M) and Extensions (Ctrl+H) are pages, not rail entries (Changes and Data open over World, the others under Mod): the Go menu, Home's list of places and Find open them. |
+| Rail | Home at the top, then the workspaces that make things (MAKE) in the order they shipped, then Mod (SHARE) and Settings at the bottom. With names and Ctrl+number at 850 or more points high, icons only below (the name shows on hover). The entries share the rail's height when it is shorter than their full size (never under 70 points); `studio::access_tests` checks that no entry meets another at any standard size. A workspace never moves and its Ctrl+number is never given to another. Changes (Ctrl+D), Data (Ctrl+G), Agents (Ctrl+J), Automation (Ctrl+U), Conflicts (Ctrl+M), Extensions (Ctrl+H) and Saves (Ctrl+F) are pages, not rail entries (Changes and Data open over World, the others under Mod): the Go menu, Home's list of places and Find open them. |
 | Left panel | The workspace's own (World: the Mod tree). 270 points (230 under 1400 wide), dragged between 180 and 40 % of the width; folds to a 28-point strip under 1400 wide. |
 | Right dock | Inspector, History, Help, Browser (the Mod page's dock holds the Browser only, open from 1400 wide, a drawer under that). 320 points (300 under 1400 wide), 260 to 40 %; under 1180 wide a 28-point strip that opens a 340-point drawer over the view (Esc or B closes it). |
 | Bottom dock | Problems, Log, Jobs, then the workspace's tabs. 20 % of the height (120 to 240); folded to its tab strip under 700 points high (Runs: open at any height, 36 % of it, for its graphs). It spans the view's width only. |
@@ -62,7 +62,7 @@ pink diamond is another mod's that wins in your game.
 
 ## World and Races
 
-Both are the map editor ([Map editor](map-editor.md)) on the open mod, the same editor `overbright-editor` shows:
+Both are the map editor ([Map editor](map-editor.md)) on the open mod:
 its toolbar in the toolbar row, the Mod tree in the left panel, the selection's properties in the Inspector, its
 tabs (Prop browser, Race, Validation, Simulate) after Problems, Log and Jobs, the hint line under the view, and the 3D
 view or the map drawn in the window by the game's own renderer. The two show different parts of it:
@@ -117,7 +117,7 @@ The open mod's name; a card that says how it stands, with the next steps (Go to 
 its changes, whether it is in your game, how it is saved and whether this window may change it (another program
 that has the mod open keeps it; Studio then only looks). Beside them: your mods and something new to start. All of
 it is read from the mod's history, as the program that writes it has it. Under the rows, **What each place does**
-lists every place (World, Races, Browser, Runs, Data, Changes, Mod, Settings) with its Ctrl+number and one line each,
+lists every place (World, Races, Browser, Runs, HUD, Bench, Data, Changes, Mod, Settings) with its Ctrl+number and one line each,
 as many as the window has room for (one line each when the tall rows do not fit); a row goes there. A mod whose file
 does not read and has a safe repair gets a card of its own with **Repair** (see [The Mod page](#the-mod-page)). Over your mods,
 **Start here** has the two tutorials, *Your first mod* and *Make your first race*. Rows that do not fit the window
@@ -240,6 +240,22 @@ Ctrl+7 (MAKE ▸ HUD, `ob://<mod id>/@hud`) draws the in-game HUD of a race mode
 the open mod's HUD layout applied, and edits it: moving, resizing, hiding and anchoring each top-level element, every
 change one step of the mod's history ([Studio HUD](studio-hud.md)).
 
+## Bench
+
+Ctrl+8 (MAKE ▸ Bench, `ob://<mod id>/@bench`) tests one car as the game has it and as the open mod makes it. Six views, chosen with ← → on the first row: **Turntable**, **Launch test**, **Dyno**, **Compare**, **Run compare** and **Find the broken mod**; in the first four the second row picks the car (← → step through the game's cars). Without a mod the Bench shows the game's own cars.
+
+- **Turntable.** The car's own model from your game files, textured and lit as the garage lights a car, turning on the stage: it is drawn by the game's car renderer from the player's copy, as the Browser and Looks read it, and nothing of it is kept or shipped. Drag on the picture to turn the car and raise the camera, scroll to zoom; the rows below the car do the same with ← → (Turn, Zoom; Enter turns or holds it, Enter on Zoom resets it). **Show dimensions** (also a row in Compare) draws the record's body box, wheels and centre of mass over the car, and the original's in grey behind them when the mod changes them. The line under the picture gives the car's length, width, height, wheelbase and track. The model is the stock one: a record does not name parts or paint, so none are applied. Without a graphics card for the picture (or while the model loads) the dimensions alone are drawn. Space turns or holds the car; the reduced-motion setting starts it held.
+- **Launch test.** The garage's own standing start, shown as speed over time for the original (grey) and the mod (lime), with a dot at each gear change, and the numbers under it: 0-60 and 0-100 mph, the quarter mile and its speed, and the top speed, with the difference. The figures are the game's: the standing-start loop of the garage's performance figures (1/60 s steps from a standstill at full throttle, the game's own gear changes), the same one the race belt reads, not a new model. **Run the launch test** (Enter, or R) plays the curves from the start; it plays three times faster than real time. Nothing in the figures depends on how often the window draws: the loop has fixed steps and the run is shown for the time since it was started, so 30, 60, 120 and 200 frames a second, irregular frames and stalls all show the same step at the same time and end on the same numbers. Where the original's loop hands a gear change a step with no push, the curve joins the steps that were pushed.
+- **Dyno.** The Dyno of the Data page's Cars table, the same view and the same edits (one undo step each, the shaded range, **Beyond the original's limits**, **Test drive**), hosted here. Enter on **Edit the values** goes into its list, where ↑ ↓ change the focused value (Shift: big steps), ← → choose a value (past the ends, the car before or after) and Enter types one; Esc goes back. A value stays inside the range the game's own cars use unless the mod turned on **Beyond the original's limits**.
+- **Compare.** Two cars side by side: A on the left, B on the right, the game's models drawn at the same scale and the same angle (the turn, raise and zoom are shared; a car and its mod look alike unless the mod changes the model's files), then **What changed in play** (the rows a driver feels: 0-60, 0-100, the quarter mile, the top speed, the performance class, where the first gear ends, the weight, the peak power; each with how far it moved and what it was, green when B is better, red when it is worse), the count of other values that differ by group (body, wheels, tyres, suspension, aero, driving), and the full table of numbers with the difference. B is read against A. The third row picks what A is compared with: *Its original* (A is the car as the game has it, B the same car with the mod's values) or another car (A is the car with the mod's values, B the other car as the mod has it). The rows of the table are rows of the focus, so the keys scroll to the last one.
+
+- **Run compare.** Two recorded runs of the open mod (the runs of the Runs workspace; the second row picks run A and the third run B, the two newest at first) side by side, B read against A. The page shows the speed of each run over the race clock (A grey, B lime) and the line each drove seen from above, then **What changed in play**: the time, best lap, top and average speed, crashes and how far B's line runs from A's, each only when it differs, with the sectors (the time between one checkpoint and the next) that differ and the tick the runs part at, and under it the table of every figure and every sector with the difference (green when B is better, red when worse). Everything is read from the runs' records by tick and race time, never by how often anything was drawn, so a comparison does not depend on the frame rate. **Check at every frame rate** (P) proves it: the game replays both runs from their inputs at 30, 60, 120 and 200 frames a second, headless, and the page says whether each pair compares exactly as the recorded pair does, or at which rate it does not and what differs; Esc or the same row stops it. It needs the game, the mod's map and runs that carry their inputs. A second run is needed to compare; with fewer the page says what to record.
+- **Find the broken mod.** For a problem that shows with your mods on: **Problem** picks what to look for (*A check fails*: a mod pack that is on is refused by the stack's checks; *The test game crashes* and *A run differs*: the test game, started headless on the stack, stops while it plays the run chosen on the **With run** row, or plays it differently from how it was recorded). **Find the broken mod** (F) then switches the mod packs that are on off and on in halves on a temporary stack of its own, tests each stack with the same check or the same test game, and names the one mod that causes the problem; when it only shows with two mods together, both are named, and when it does not show with every mod on, or shows with none on, the page says the problem does not come from your mods. The progress view lists each trial (which mods were on and whether the problem showed), how many there are likely to be (about twice the number of halvings) and the result; **Cancel the search** (the same row, Esc or F) stops it between two trials. The search never touches your mods or their order: each trial builds a folder of its own with the packs in it, which is removed when the search ends.
+
+The mod's car values are held to the range the game's own cars use unless the mod turned on *Beyond the original's limits*; a value outside it is shown at the range's end and the Launch test lists which ones were held, so a launch is never shown for a car the Dyno would have refused. The numbers of a car with a turbo include the turbo curve, as the game's set-up adds it. Keys: ← → ↑ ↓, Enter, Esc; R runs the launch test, P checks two runs at every frame rate, F finds the broken mod, Space turns or holds the car (all are in Settings ▸ Keys and pads). The pad: D-pad, A and B. The command line has the numbers: `bench launch`, `bench compare`, `bench runs` and `bench find`, with `dyno show`, `dyno set` and `dyno beyond` for the Dyno ([studio-cli.md](studio-cli.md)).
+
+**How the Bench is checked.** `ob_studio::bench` tests the figures against the garage's own loop (every car of the game, with the game's files), the range rule and the playback at 30, 60, 120 and 200 frames a second, with irregular frames and with stalls; `studio::bench::tests` draws every view at the window sizes, walks the rows with keys, plays the launch at the same schedules and edits through the hosted Dyno; the run compare and the search are tested without a game (`ob_studio::bench_runs` and `ob_studio::bisect`: a comparison made at the four rates against stand-in games, a search over eight packs for one mod and for two that need each other, with the player's folder checked unchanged) and, with the game's files and the built game program, on the real game: `studio::bench::game_tests` has the game record two runs headless from a driver's inputs, then starts the Bench's rate check on them (both replayed at 30, 60, 120 and 200 frames a second) and requires the identical verdict, and a record with one position edited to be told apart at the first rate (a picture of the view with that data is in `docs/evidence/bench-run-compare/`); `tests/cli.rs` holds the command line's output.
+
 ## Looks
 
 Ctrl+6 (MAKE ▸ Looks, `ob://<mod id>/@looks`) is where the textures of the game are painted in your own paint
@@ -291,7 +307,7 @@ search.
 Ctrl+4 (MAKE ▸ Browser, `ob://<mod id>/@browser`) searches the game's assets of the region the open mod is edited
 on: its models (the solids the region draws) and its textures, by name across both kinds. Type words of a name (all
 must be in it), a hash (`0x1A2B3C4D`) or `section:1407` (what is placed or seen in that streaming section). The chips
-under the field pick the kind (All, Models, Textures, Sounds, Strings, Menus, Fonts, Animations, Magazines, Movies, Speech, each with how many the words find; the chips run on to a second line when they do not fit one) and that kind's filter:
+under the field pick the kind (All, Models, Textures, Sounds, Strings, Menus, Fonts, Animations, Magazines, Movies, Speech, Engine sounds, each with how many the words find; the chips run on to a second line when they do not fit one) and that kind's filter:
 models by category (the prop browser's), textures by use (In use, Unused, Animated, Large).
 
 Every result says where it is used, worked out once from the loaded region and kept while it stays the same: a
@@ -304,7 +320,7 @@ Looks reads them.
 Browser only reads. Enter (A) or the button takes a result to where it is worked on: a model to World, selecting
 its first placement (and choosing it in the prop browser, so Ctrl+D places another; a model with no placement says
 so); a texture to Looks, with its row focused (the Open in Looks button).
-Export glTF (Ctrl+U, X on the pad) writes the model as a glTF 2.0 file for an outside 3D program (Blender, any glTF
+Export glTF (Ctrl+E, X on the pad) writes the model as a glTF 2.0 file for an outside 3D program (Blender, any glTF
 viewer): `<name>.gltf`, `<name>.bin` and its textures as PNG, in the mod's `.editor/reference/` folder, which the
 mod's shared copy leaves out. It is a read-only reference: the pictures and shapes are your own game files, so the
 file says `origin = "from-game-files"`, `share = "local-only"` (its `asset.extras` and a `LOCAL-ONLY.txt` beside it)
@@ -328,7 +344,7 @@ The Sounds chip lists the game's sound banks by event (`FX_TURBO_01`, with its b
 a language file's lines by their hash, with the language chips under the kind chips (English unless another is
 chosen), and finds a line by words, by `0x` hash or by its label. Both are read from the game folder the first time
 the chip is chosen and kept; they are searched by the same field. Enter (A) on a sound plays it on the audio output:
-the output is opened by that first click and never before, and nothing plays by itself. Export WAV (Ctrl+U, X)
+the output is opened by that first click and never before, and nothing plays by itself. Export WAV (Ctrl+E, X)
 writes the sound as a 16-bit mono WAV into `.editor/reference/`, marked as from the game files like a glTF; only the
 banks' own codec is decoded, the others are listed and say so. `browser sounds`, `browser strings` and `browser wav`
 do the same from the command line, and `browser area` the area export.
@@ -360,10 +376,37 @@ name or the line under it); each has a `browser` command that lists the same thi
   with their keys and size; the viewer measures the line it shows. Enter (A) or Play plays it through the same player
   as a sound, opened by that click and never before. `browser speech`.
 
+### Engine sounds
+
+The Engine sounds chip lists the engine recordings: the game's (`SOUND/ENGINE/*.gin`) and the open mod's
+(`audio/engine/recordings/`, docs/modding/asset-format/audio.md §3.3), each with its rpm range, sample rate, length,
+cycles and the cars that play it at which engine level as the executable picks it (the car-type switch 0x459240, the
+mapping rows 0x7F2230 and the engine records 0x7F0DE0), and the cars the mod gives it to. Search by a recording's
+name or by a car that plays it. The viewer draws the recording's rpm table: the place in the recording the game's
+granular player reads at each rpm, the curve the bench sweeps along.
+
+- **The sound bench.** Play sweep (Enter, A) plays an rpm sweep of the recording, from its lowest rpm to its highest
+  and back over 6 seconds, rendered by the game's own granular player at the recording's rate (the 60 ms rpm glide
+  of the game's engine voice; the volume chain, the bank layers and the mix are not in it). The output is opened by
+  that click and never before. Export WAV (Ctrl+E, X) writes the sweep as a 16-bit mono WAV into
+  `.editor/reference/`, marked as from the game files when it is the game's recording. `engine sweep` does the same
+  from the command line (`--from`, `--upto`, `--seconds`) and prints the sweep's loudness over time, its peak and its
+  clipped samples, so a recording can be checked without listening to it.
+- **Assignment.** Use for the Bench car gives the car chosen on the Bench this recording at every engine level, in
+  the mod's `audio/engine/assign.toml` (`ob.engine-assignment`): the player's car then plays it as its engine's accel
+  layer; the car's engine banks, shifts and turbo stay its own. `engine assign --car RX7 --recording GIN_Hummer
+  [--levels 2,3] [--decel …]` gives other levels and the decel layer; without `--recording` the car plays the
+  game's choice again.
+- **New recordings.** `engine add --file <GIN>` adds a GIN (the format the community's engine-sound tools write) to
+  the mod as a recording: a new name, or one of the game's names to replace that recording. Each is checked against
+  its file (`AUD.5`). A FLAC recording (16-bit mono, with its tables in the TOML file, audio.md §3.3) written by
+  hand is listed and swept the same way. A pack exported from the mod carries the recordings and the assignment.
+- `engine list` prints the list with the same words.
+
 ↑ ↓ and Tab move over the chips and results, ← → change a chip (in the results they move in the search field), Esc
 (B) goes back. Cars and regions the mod is not edited on are not indexed yet.
 
-**How the Browser's output is checked.** `studio::browser_tests` draws the models, sounds, strings, menus, fonts, animations, magazines, movies and speech kinds at the six matrix sizes for the mouse, keys and pad (every part inside its slab, none over the viewer), reads the index against the world, checks that the command line prints the viewer's numbers, and checks that a missing game folder is said instead of listing nothing.
+**How the Browser's output is checked.** `studio::browser_tests` draws the models, sounds, strings, menus, fonts, animations, magazines, movies, speech and engine sound kinds at the six matrix sizes for the mouse, keys and pad (every part inside its slab, none over the viewer), reads the index against the world, checks that the command line prints the viewer's numbers, and checks that a missing game folder is said instead of listing nothing.
 
 ## Runs
 
@@ -562,7 +605,7 @@ holds only what the mod gives.
   or comma-separated text: one value goes into every selected cell, a block starts at the focused cell and has to fit
   the table. Every cell is checked by the same rules as a single edit, a block is all or none, and it is one undo
   step ("Paste 6 cells").
-- **Table file.** Export table (Ctrl+U) writes the shown table as CSV to `.editor/reference/<kind>.csv` in the mod's
+- **Table file.** Export table (Ctrl+E) writes the shown table as CSV to `.editor/reference/<kind>.csv` in the mod's
   folder (never the game's folder): a `row` column with each row's key, then the columns by field name. Edit the file
   in a spreadsheet and Import table (Ctrl+I) brings it back: only the cells that differ become edits, each checked as a
   single edit is, all as one undo step ("Import table 3 cells"). A file that changes nothing changes nothing. The
@@ -667,6 +710,85 @@ The command line has the same: `ext show`, `ext install`, `ext list`, `ext on`, 
 **How the Extensions page's output is checked.** `studio::lists_tests` draws it at the matrix sizes and installs, turns
 off and removes by key; `crates/ob-studio/tests/extensions.rs` checks the list, that nothing runs at install, the
 refusals and the access rules.
+## Saves
+
+Ctrl+F (or `ob://<mod id>/@saves`; the Go menu) opens a profile of the game as a **working copy** and shows it: career
+progress, money, cars with their parts and vinyls, unlocks, statistics and settings. It is built from the same rows and
+chips as Conflicts and Extensions, so keys, pad and scrolling are the same.
+
+- **The profile is never changed.** The game's profiles are only read. **Make a copy** puts one in Studio's own folder
+  (`studio-saves`); every edit is written into that copy, never into a profile the game uses. Putting a copy back as a
+  profile is the launcher's Saves page (import and restore).
+- **Show**: Career (stage, money, races entered, what is completed), Cars (each car with its type, parts, paint and
+  vinyl layers; the career slots' lock and money spent; the parts picker and Set a part), Unlocks (the eight stage records' completed
+  flag with their wins, the visit table, cash pickups, World Map groups, messages), Compare (against the profile or the last backup), Statistics (driving time, each
+  record's reputation and outruns, the record book) and Settings (difficulty, autosave, save prompts, volumes).
+- **Draft, Apply, Discard.** An edit (Enter types a new value; on and off fields switch with Enter) is a draft: the
+  row shows the new value beside the old one, and the Draft row lists every change as before and after. **Apply**
+  writes the draft into the copy after keeping the copy's earlier bytes as a backup (`backups/0001-NAME`, `0002-NAME` ...)
+  and reading the written copy back; **Discard** drops it; **Undo the last apply** (the Last apply row) puts the
+  copy back. Esc with a draft asks once, Esc again closes the copy and drops the draft.
+- **Names.** Cars shows each car as the game names it (make and model from the language table, "Peugeot 206"), its
+  paint, vinyls and parts by the game's part names under each slot's name ("Hood: COBRA"). **Parts shown** picks
+  what is listed: **Changed from stock** (the default; the rest counted), **All parts**, or **Raw values** (the
+  record's slot values as hashes). Without the game folder only the raw values can be shown.
+- **Parts.** On Cars each car has a **Part slot** row (Previous, Next: the slots the car can change, with the part it
+  has) and a **Part** row (Previous, Next through that slot's parts, with the level and whether it is fitted or owned;
+  **Fit** puts it on the car, **Owned on or off** marks it bought, career cars only), so keys and pad pick parts
+  without typing; **Set a part** takes `slot=part` typed (a name such as `0x09=COBRA` or a hash). Only parts the game's
+  own reader finds for that car in that slot are taken, from the game's part tables; without the game folder parts
+  are shown but not written. Owning a part sets the bit the game sets when it is bought; parts that share the bit are
+  owned together, as in the game, and the Draft row says so.
+- **Change the car.** On Cars each career slot with a car has a **Change the car** row (Previous, Next through the
+  game's stock cars the car lot can offer, **Change the car** puts one in the draft). Applying it does what the car
+  lot's trade-in does: the slot's car record is rebuilt as the stock car of the new type (the game's own builder, so every
+  part slot holds its stock part, the paint and vinyl colours are the stock ones and the dyno settings are 100), and the
+  slot's owned parts, performance bits, brand list and money spent are cleared. The car's parts are edited after the
+  apply, against the new car; the career's unlock state is not asked (every stock car is offered). On the command line:
+  `saves cars` lists the cars and `saves set --field slot.1.car --value 240SX`.
+- **Experimental.** Money, the stage, a stage record's completed flag, a career slot's locked flag, a slot's car, a car's parts and
+  its owned parts were traced in the original and loaded there from an edited copy; they carry no label. The other fields are written where the file keeps them, but what the game does
+  with an unusual value is not traced: their rows and their lines in the summary say **Experimental**. They change the
+  copy only. Values outside what the game's own saves hold (money over 999,999,999, a stage past 6, a volume over 1) are
+  refused.
+- **Check on open.** Opening a copy runs the game reader's own checks (size, magic, header checksum, block type; a
+  wrong section checksum is only noted, the game loads it) and lists what looks odd (a stage past the career's end,
+  more stages completed than reached, a car slot with no car type, a difficulty that is not Easy, Normal or Hard).
+- **Read only, and why.** Each part ends with the fields Studio shows but does not write, each with its reason: the
+  visit table and the event states, the stage records' wins and covers, the brand lists, paint ownership, the fitted
+  performance parts and so on. The reasons are the ones in docs/formats/saves-options.md ("Known fields", sections 3
+  and 5 to 7): **not traced yet** (what the game does with a written value was not seen), **the game's own record**
+  (it only says what happened), **padding** or **nothing to write**. `saves fields` lists them, and `saves set` of
+  such a field says why it refuses.
+- Car names need the game folder; without it a car shows its type hash.
+- **Compare** (the last part): the copy against **the profile** it came from (what a session of play changed: make a copy
+  before, play, compare), against **the last backup** (what the last apply changed) or against **another profile or
+  copy** (a second row steps through every other working copy and every profile of the game; `saves compare --name A
+  --with B` takes `profile:NAME`, `copy:NAME` or a bare name, the copy first). It lists each field that
+  differs as before and after, cars that hold another car, and how many bytes differ in all; bytes the editor has no
+  field for (the visit table, messages, controls) are counted and said to be only that.
+- **Manager.** In the list, a copy has Open, **Duplicate**, **Rename**, **Export** and **Remove** (Enter again).
+  Duplicate and Rename write the new name into the folder, the file and the profile's own name together. **Export**
+  writes the copy as `<folder>/<NAME>/<NAME>` into a folder you type, for a test run to use as its profile folder; it
+  refuses the game's own profile folder. **Profile sets** keep all the copies together under a name (Keep the copies
+  as a set), to test a mod against the same profiles again: **Bring back** makes the set's profiles the copies again
+  (what each had is kept as a backup), **Export** writes the set into a folder, **Remove** deletes it. Studio never
+  writes into the game's profile folder; putting a profile there, restoring the game's own backups, importing and
+  exporting zips stay on the launcher's Saves page.
+
+The command line has the same: `saves list`, `saves show`, `saves copy`, `saves set` (shows the change, writes it into
+the copy with `--yes`), `saves undo`, `saves fields`, `saves compare`, `saves duplicate`, `saves rename`, `saves remove`,
+`saves restore`, `saves export`, `saves sets` and `saves parts` (a car's slots and parts with the owned bit each sets) and `saves cars` (the cars a slot can take);
+`saves fields` lists which fields are verified.
+
+**How the Saves page's output is checked.** `ob_studio::saves` tests read a made-up profile into its parts, build
+drafts, apply them with a backup, undo, refuse values and a copy folder inside the game's profile folder, and compare
+the whole profile folder byte for byte before and after; `studio::saves_tests` makes a copy from the page by key, edits,
+applies and undoes, checks the Experimental labels and draws the page at the matrix sizes with the mouse, the keys and
+the pad; with the game files it picks, fits and owns a part with the keys and the pad, draws the picker at the matrix
+sizes and refuses a part the game would not find. Every profile in them is made up; `ob_studio`'s `saves_load` test
+loads an edited copy of a save the original wrote (private test set).
+
 ## Automation
 
 Ctrl+U (or `ob://<mod id>/@automation`; Go ▸ Automation, Home's list of places and Find) opens the Automation page for the open
@@ -798,6 +920,8 @@ dock. F6 and Shift+F6 (the pad's RT and LT) step through the areas that are show
 drawer counts as its dock and opens when it gets focus. The focused area has a lime line along its top. Esc (B)
 goes one level out: menu, field, row, area, and on a page the back link; it never leaves the workspace.
 
+The keys and pad buttons below are the defaults. Settings ▸ Keys and pads changes them (see [Settings and accessibility](#settings-and-accessibility)); the key table of Help ▸ Controls, the menus' shortcuts, the tooltips, the status bar's test target, Find's list, the legend row and the rail show the keys as set.
+
 Inside an area the arrows (the D-pad) move between its controls in reading order: the rail's workspaces, ← → the
 address and Find, the toolbar's main action, a dock's tabs and rows, a page's rows. The focused one wears the
 launcher's focus, the selection fill and a lime ring; ← → (◀ ▶) change a dock's tab, Enter (A) takes the control as
@@ -827,6 +951,7 @@ letters are the tools' keys and typing here (the launcher keeps Q E, Space and R
 | – | Ctrl+J | Agents |
 | – | Ctrl+M | Conflicts |
 | – | Ctrl+H | Extensions |
+| – | Ctrl+F | Saves |
 | – | Ctrl+U | Automation |
 | – | Ctrl+N | New mod |
 | – (Home's card) | F1 | The tutorial's step; starts the tutorial |
@@ -849,6 +974,39 @@ takes the next one, and a click takes the one clicked. A change is in force at o
 | High contrast | Off, On | A black page, white text, stronger lines and outlines, and status colours chosen to stay apart for the common kinds of colour blindness (blue for passed, vermilion for a problem, yellow for a warning). Text and marks read at 7:1 or better; a test checks every pair. |
 | Reduced motion | Off, On | Busy marks stand still and animations run for no time. |
 | Performance overlay | Off, On | A small panel at the top right, under the menu bar: what building a frame costs (mean and longest of the last 240 frames) and, while the window repaints without a pause, the frame rate, the mean frame time, the slowest 1 in 100 and the longest. Studio only repaints when something changes, so a gap of more than a quarter second is a rest and not a slow frame, and is left out. Off until chosen; while it is off nothing of it runs, not even the clock. The game has its own overlay (docs/playing/perf-overlay.md); Studio's does not read the game's spans. |
+| Keys and pads | Change… | Opens the section below. |
+
+**Keys and pads.** Change… on the Keys and pads row opens a list of every command that can be given another key or pad
+button: the shell's (Test, Find, Undo, Redo, the workspaces' keys, the areas and the places), each page's own (Data,
+Browser, Looks, Runs, Bench, World's Streaming tab) and the map editor's (the tools, Frame the selection, the top view
+and its fit, Hide, Isolate and Show all, the collision layer, the snap mode, Draw wall and Draw ground, Drop to the
+ground, Delete, the previous and next checkpoint, and Play / pause), each with its key, its pad button, and a mark that
+clears each. ↑ ↓ move between commands, ← → between the cells of a row (Key, clear, Pad, clear, Reset), Enter (A) takes
+the cell: a key or pad cell then waits for the new key or button (Esc or B cancels the wait), a clear mark clears it,
+Reset puts the command back. Back and Reset all are at the top, and Esc (B) leaves the section. Keyboard-only and
+pad-only both work: a pad-only player changes pad buttons, a keyboard-only player changes keys. A key or button that
+another command reads in the same place is a clash: a banner says what has it, and the change waits there until it is
+resolved (Take it from the other command, which then has none, or Cancel); nothing that meets another command is saved.
+Where a command is read decides what it meets: the shell's commands everywhere, a page's while that page is shown, the
+map editor's in World and Races (and so a page's key meets the editor's on those workspaces); two pages that are never
+shown together can have the same key or button. Enter, Esc, Tab, the arrows, the pad's A, B, X and D-pad keep their roles
+and cannot be taken; so do the map editor's keys that hold the mouse (flying, dragging, the prop menu), its Esc, Enter,
+Backspace and arrows, its file keys, Ctrl+D, undo and redo and the test keys (the shell's Test, Undo and Redo are in the
+list); a shell command needs Ctrl or Alt (or a function key) so that typing is never taken, a page's or the map
+editor's key may be a plain key where its own default is one. A page's command can have a pad button too: it works while
+that page's rows have the focus and does what its key does. The nine buttons that can change are all a shell command's
+by default (Find, the workspaces, the areas, Test, the last place, Undo and Redo), so a page command has none until it is
+given one, and taking one from a shell command asks first. The map editor's commands have keys only: the pad drives the
+editor through the shell's own commands and its rows. The changes are kept in `studio-settings.toml`
+(`[keys]` and `[pads]`: the command's id and the key or button, empty for none), never in a mod; a file edited by hand into a clash
+keeps one of the pair. What is set shows where the player looks for it: Studio's Help tab and Help ▸ Controls, the
+legend row, the menus' key text, Find, the tooltips and the toolbar, and in the map editor Help ▸ Controls, its menus,
+the tools' tooltips and the hint line; the tables of defaults in these docs are the defaults.
+`studio::keys_tests` checks that the defaults meet nowhere, that every key is read through the table and, for the map
+editor's commands, that each is in the table with the key its key table shows, what each meets and that a press is read
+with exactly the key as set; `studio::keys_page_tests` draws the section at the six matrix sizes for the mouse, keys and
+pad (with a clash shown), changes a key by keyboard alone (a map editor command too) and a pad button by the pad alone
+(and presses it on its page), and `editor::menu::tests` presses a changed editor key in the editor's own frame.
 
 A status is never shown by colour alone. Each mark has a shape of its own, a disc with a tick (passed), a ring with a
 dot (note), a triangle with an exclamation mark (warning), a rounded square with a cross (problem) and an open arc
@@ -896,6 +1054,32 @@ open, Last place and Next place when there is one, Address, Copy address, Change
 move in the list; Enter (A) or a click runs the command or goes to the workspace or place; a pasted `ob://` address
 goes straight there. An address Studio cannot follow (a mod you do not have, a screen this version lacks) is
 not followed silently: the window says why.
+
+## Streaming check
+
+World's dock has a **Streaming** tab (Ctrl+Shift+J opens it; the dock's tabs are reached by keyboard and pad as the others
+are) that answers "will my additions stream in". It shows, for the camera's spot: the road section under it, the
+sections the game loads there (the shared 2400, 2500 and 2600, the road's visible list and each listed section's
+other level of detail) with what they take of the original's streaming pool (each section rounded up to 128 bytes,
+out of 58.6 MB), and the sections it draws. With one prop selected it says
+which section the prop is in, how many road sections draw it, and whether the roads near it load its collision.
+
+Below, the flags for the props the mod added or moved:
+
+- **pop-in**: a road section within sight of the prop does not draw its section, so the prop appears late or not at
+  all from there;
+- **collision gap**: a road section within 30 m of the prop does not load its section, so a car there passes through
+  it (inferred from the loader, not seen in the original);
+- **size**: a spot would load more than the original's Track Streaming pool holds (60,000 KB in a one-player game,
+  each section rounded up to 128 bytes; the original then leaves a section that does not fit unloaded). Other parts
+  of the game can borrow from the pool for a while, so a set close to the limit can still miss at times.
+
+An addition's flag has **Stream with section N**: the section that the most road sections around it draw. It is one
+history step (Ctrl+Z takes it back) and is kept in the mod as `section = N` on the prop's `[prop.add]` entry, and
+as the command `props stream`. A mod without it behaves as before: an addition takes its nearest placement's
+section. A moved original keeps its own section; its flag says where it pops in from. The rules and the addresses
+they were read from are in `docs/original/streaming.md`; `ob_studio::streaming` holds them and its tests seed a
+pop-in, flag it, fix it and read the section back from the drawn set.
 
 ## Checks
 

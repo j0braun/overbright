@@ -21,6 +21,10 @@ pub(super) const TARGETS: &[Target] = &[
     Target::name("replay", replay),
     Target::name("qrstart", qrstart),
     Target::name("race_pause", qrstart),
+    // Controls in Pause Menu (Controller extra): the pause's options with
+    // Controls after Player, and the Controls page over the paused race.
+    Target::name("race_pause_options", qrstart),
+    Target::name("race_pause_controls", qrstart),
     Target::name("lapko", lapko),
     Target::name("crashcam", crashcam),
 ];
@@ -559,7 +563,7 @@ pub(super) fn qrstart(game: &mut Game, cx: &ShotCtx) -> Result<Mode> {
         }
         eprintln!("qrstart: scene {:?}", game.scenes.shop.as_ref().map(|r| (r.scene.kind.name(), r.frame)));
     }
-    if screen == "race_pause" {
+    if screen.starts_with("race_pause") {
         // Past the start (scene / countdown), then Escape's pause.
         for _ in 0..30 * 60 {
             if game.scenes.shop.is_none() && matches!(&game.mode, Mode::Race(r) if r.timing.clock >= 1.0) {
@@ -570,6 +574,24 @@ pub(super) fn qrstart(game: &mut Game, cx: &ShotCtx) -> Result<Mode> {
         let Mode::Race(race) = std::mem::replace(&mut game.mode, Mode::Explore) else { anyhow::bail!("racing") };
         game.sim.paused_race = Some(race);
         game.mode = game.icon_menu(MenuKind::RacePause);
+        if screen != "race_pause" {
+            game.settings.enh.pad.pause_controls = true;
+            game.act(Action::Options, MenuKind::RacePause)?;
+            if let Mode::Menu(Menu::Icons(m, _)) = &mut game.mode {
+                m.select_now(m.options.len() - 1);
+            }
+            anyhow::ensure!(
+                matches!(&game.mode, Mode::Menu(Menu::Icons(m, MenuKind::PauseOptions(true))) if m.options.len() == 5),
+                "the pause's options with Controls"
+            );
+            if screen == "race_pause_controls" {
+                game.act(Action::PauseSetting(4), MenuKind::PauseOptions(true))?;
+                anyhow::ensure!(
+                    matches!(&game.mode, Mode::Menu(Menu::Controls(c)) if c.pause == Some(true)),
+                    "the Controls page over the paused race"
+                );
+            }
+        }
         game.pacing.started = Instant::now();
     }
     finish_scene(game, gpu, format);

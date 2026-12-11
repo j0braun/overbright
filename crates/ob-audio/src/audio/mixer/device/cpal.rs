@@ -119,6 +119,7 @@ fn open_stream(mix: &Arc<Mutex<Mix>>, rate: Option<u32>, beat: &Beat) -> Option<
             let line = format!("{} output: {what}", host.id().name());
             log::debug!("audio: {line}");
             ob_core::log_file::fact(&format!("audio: {line}"));
+            ob_core::log_file::note_sound_output(&line);
             ob_settings::qol::crash::set_audio_output(line);
             return Some((stream, rate));
         }

@@ -909,12 +909,13 @@ impl Props {
         use egui::{Key, Modifiers};
         let hosted = super::menu::hosted(ctx);
         let (q, w, e, del, end, dup, esc) = ctx.input_mut(|i| {
+            use crate::studio::bindings::consume;
             (
-                i.consume_key(Modifiers::NONE, Key::Q),
-                i.consume_key(Modifiers::NONE, Key::W),
-                i.consume_key(Modifiers::NONE, Key::E),
-                i.consume_key(Modifiers::NONE, Key::Delete),
-                i.consume_key(Modifiers::NONE, Key::End),
+                consume(i, super::menu::Tool::Select.id()),
+                consume(i, super::menu::Tool::Move.id()),
+                consume(i, super::menu::Tool::Rotate.id()),
+                consume(i, "editor.delete"),
+                consume(i, "editor.drop"),
                 !hosted && i.consume_key(Modifiers::COMMAND, Key::D),
                 i.consume_key(Modifiers::NONE, Key::Escape),
             )

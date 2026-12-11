@@ -304,6 +304,25 @@ changes its recommendation asked for:
   the panorama's quarter-row update nor a reprojection: the eye moves ~0.4 m a frame against a layer 1.5 km
   up). Now ≥ 3 octaves, the rim widens with distance (+0.6 by 20 km), the city glow on far undersides × 0.55
   and the fade into the dome's mean at 10–30 km (was 18–42). Evidence `docs/evidence/gfx-b2/`.
+* **Rain clouds build up instead of popping in.** Reported: when rain started, the clouds raced across the
+  sky in wavy streaks and the overcast appeared within about a second. Cause (clone): the layer's wind offset
+  was speed × clock with the speed rising with the rain (6.5 → 14 m/s), and the rain was the weather's amount
+  as it is, which reaches its target within about a second (0x61F130, `Weather::step`). At a clock of 300 s
+  the rain's ramp moved the whole layer ~2 km in that second; the panorama's quarter-row update sampled the
+  moving layer at four different offsets, hence the streaks; cover, height and darkness jumped with it.
+  Now the layer keeps its own state on the world tick (`sky_ng::CloudState`, stepped where the tick's sky
+  rows are queued): its rain follows the weather's with a time constant of 8 s (90 % after ~20 s), and its
+  drift is integrated tick by tick (`Clouds::drift`: the rain changes how fast the clouds move, never where
+  they are). The first tick (and after a clock jump: a load) starts from the rain as it is and the old
+  drift (a dry sky unchanged, a rainy load starts rainy, no build-up from zero). Stepped per tick, so the
+  same at every display rate. The frame's own uniforms (stars and the city glow under the rain, the far fade)
+  read the same smoothed rain. Tests: `sky_ng::tests::clouds_build_up_smoothly_on_the_tick` (the weather's
+  1 s ramp: the layer moves at most wind × tick a tick; 90 % of the rain look after 15–25 s),
+  `clouds_are_rate_independent`. Evidence (the maintainer's private captures, `rain_onset_sky_*`: `--bench explore`
+  frozen, NFSU2_RAIN_CLOCK=95 (the rain starts at tick 1496), the α = 0 frames every 20 ticks from 1491 for
+  3.7 s, at 30 and 144 Hz, before and after, the sky brightened for viewing): before, diagonal streaks sweep
+  the sky from the first second; after, the clouds stay where they were and fill in; 30 and 144 Hz give the
+  same sky (the only pixels that differ across rates are rain streaks and splashes, the same before and after).
 * Tuning aids kept: `NFSU2_NIGHT_SKY_COVER`, `_RAIN`, `_TIME`, `_DEBUG`, and `NFSU2_SKY_GLOW`.
 
 ## Cost (GPU busy ms/frame, reference desktop GPU (RADV), 3840 × 2160, `--bench explore 600` frozen at two night spots,

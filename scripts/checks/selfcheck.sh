@@ -31,19 +31,19 @@ export PRESET_user="enh.stub 1"
 export PERF_BASELINES="$O/baselines"
 EOF
 export TMPDIR="$O/tmp" NFSU2_HEADLESS_ONLY=1
-unset CK_LOCAL_ENV SHOTS GATES FLOWS ENH_PRESETS RATE RATES RATE_FLOWS CONFIGS SET REPS FRAMES IGPU 2> /dev/null
+unset CK_LOCAL_ENV IMAGE_EVIDENCE_DIR RATE_EVIDENCE_DIR SHOTS GATES FLOWS ENH_PRESETS RATE RATES RATE_FLOWS CONFIGS SET REPS FRAMES IGPU 2> /dev/null
 # The caller's switches for its own run (a full check started with FRESH=1 WINE_SMOKE=1 RELEASE=1 PREV=...)
 # must not reach the cases: each case names the switches it needs.
 unset FRESH WINE_SMOKE WINE_SMOKE_SH WINE_UNBUILT RELEASE PREV NPREV LAVAPIPE SOAK FUZZ DEVPROBES SELFCHECK DET TESTS \
   SKIP_BUILD SKIP_TESTS FAST_SHOTS_FILE GATE_EXCLUDE GATE_ENH_PRESETS KNOWN NEWNONDET RES_SET CHECKS \
-  EDITOR_SHOTS EDITOR_SET EDITOR_SIZES EDITOR_SCREENS EDITOR_SCALES EDITOR_MIN_STD 2> /dev/null
+  STUDIO_SHOTS STUDIO_SET STUDIO_SIZES STUDIO_SCREENS STUDIO_SCALES STUDIO_MIN_STD 2> /dev/null
 
 # stub DIR [FAULT…]: a fake game binary in DIR (game, faults, pixdiff next to it).
 stub() {
   local d=$1; shift
   mkdir -p "$d"; cp "$HERE/selfcheck_stub.py" "$d/game"; chmod +x "$d/game"; ln -sf "$PIXDIFF" "$d/pixdiff"
-  # The map editor's stand-in: the same script under the editor's name (it answers as the editor).
-  cp "$d/game" "$d/overbright-editor"
+  # Studio's stand-in: the same script under Studio's name (it answers as Studio's shots)
+  cp "$d/game" "$d/overbright-studio"
   printf '%s\n' "$@" > "$d/faults"
 }
 
@@ -108,12 +108,43 @@ img_evidence_case() {
   grep -q "img-race-64x64: evidence in ${f%/}" "$O/parity-image-evidence/out/gates.txt" || { echo "gates.txt does not name the folder"; return 1; }
 }
 expect pass parity-image-evidence img_evidence_case
+# A set that differs once by a flake's size is run again on both sides (fresh processes): reruns that agree make it
+# FLAKY (reported, not counted, all four sides' frames kept); reruns that differ too keep it a failure
+# (parity-image-differs). IMG_RERUN=0 turns the rerun off: the flake fails.
+img_flaky_case() {
+  local e="$O/img-flaky-evidence"; rm -rf "$e"
+  parity parity-image-flaky "" "imgflake:img-race-64x64" IMAGE_EVIDENCE_DIR="$e" GATES=images || { echo "the gate failed"; return 1; }
+  local g="$O/parity-image-flaky/out/gates.txt"
+  grep -q '^images (Original, AE 0): 2 dump sets, 0 failed .*, 1 flaky ' "$g" || { echo "no flaky count"; cat "$g"; return 1; }
+  grep -q '^  img-race-64x64: FLAKY (the reruns agree: base vs its rerun same, new vs its rerun differs): ' "$g" || { echo "no FLAKY line"; cat "$g"; return 1; }
+  local f; f=$(ls -d "$e"/*-img-race-64x64/ 2> /dev/null | head -1); [ -n "$f" ] || { echo "no evidence folder"; return 1; }
+  for n in base-frame0000.png new-frame0000.png base-rerun-frame0000.png new-rerun-frame0000.png new-rerun-img-race-64x64.log; do
+    [ -s "$f$n" ] || { echo "missing $n"; return 1; }
+  done
+  grep -q '^rerun: new vs new-rerun' "$f/pixdiff.txt" || { echo "no rerun lines"; return 1; }
+}
+expect pass parity-image-flaky img_flaky_case
+expect fail parity-image-flaky-norerun parity parity-image-flaky-norerun "" "imgflake:img-race-64x64" IMG_RERUN=0
 expect fail parity-side-run-fails parity parity-side-run-fails "" "rc:img-explore-64x64"
 expect fail parity-base-run-fails parity parity-base-run-fails "rc:win-explore" ""
 expect fail parity-shot-panic parity parity-shot-panic "" "panic:race"
 expect fail parity-shot-missing parity parity-shot-missing "" "noshot:race"
 expect fail parity-shot-differs parity parity-shot-differs "" "shotdiff:race"
 expect fail parity-shot-rc parity parity-shot-rc "" "rc:explore"
+# A shot the base draws differently run to run is reported (counts first, so a cut line still says it), not
+# counted, and keeps its evidence: the three base images and where their pixels differ.
+shot_nd_case() {
+  local e="$O/shot-nd-evidence"; rm -rf "$e"
+  parity parity-shot-nondet "nondet:race" "shotdiff:race" IMAGE_EVIDENCE_DIR="$e" GATES=shots || { echo "the gate failed"; return 1; }
+  local g="$O/parity-shot-nondet/out/gates.txt"
+  grep -q '^shots (AE 0; 2 targets; 0 real differences; 1 not deterministic base vs base): .*not deterministic (not counted): race$' "$g" \
+    || { echo "no counted verdict line"; cat "$g"; return 1; }
+  grep -qE '^  shot race: NOT DETERMINISTIC \(base vs base\): 16 of 16 pixels differ .*bbox x 0..3 y 0..3' "$g" || { echo "no place line"; return 1; }
+  local f; f=$(ls -d "$e"/*-shot-race/ 2> /dev/null | head -1); [ -n "$f" ] || { echo "no evidence folder"; return 1; }
+  grep -q '^shot race base vs base: .*loadavg ' "$f/pixdiff.txt" || { echo "no head line"; return 1; }
+  for n in base-race.png rerun1-race.png rerun2-race.png base-race.log; do [ -s "$f$n" ] || { echo "missing $n"; return 1; }; done
+}
+expect pass parity-shot-nondet shot_nd_case
 expect fail parity-shots-empty parity parity-shots-empty "" "" GATES=shots SHOTS=
 # A target renamed since the base (scripts/checks/shot-renames.txt): the base draws it under its old name only.
 expect pass parity-shot-renamed parity parity-shot-renamed "unknown:new_name" "unknown:old_name" GATES=shots \
@@ -266,6 +297,10 @@ expect fail checks-shots-none checks checks-shots-none "" shots
 expect fail checks-no-harness checks checks-no-harness "noharness" shots explore race
 expect fail checks-shots-panic checks checks-shots-panic "panic:race" shots explore race
 expect fail checks-shots-rc checks checks-shots-rc "rc:race" shots explore race
+# Never heard: a stub that would open a sound output finds none (checks.sh sets NFSU2_AUDIO_HOST=none: pass); one
+# that opens one anyway (its own host) leaves a line in the sink record and fails the set.
+expect pass checks-shots-sink-host-none checks checks-shots-sink-host-none "sink:race" shots explore race
+expect fail checks-shots-sink-opened checks checks-shots-sink-opened "sinkalways:race" shots explore race
 expect fail checks-shots-nondet checks checks-shots-nondet "nondet:race" shots explore race -- DET=1
 expect fail checks-shots-nopng-det checks checks-shots-nopng-det "noshot:race" shots explore race -- DET=1
 expect pass checks-fast-good checks checks-fast-good "" fast -- FAST_SHOTS_FILE="$O/two-shots.txt"
@@ -286,42 +321,43 @@ expect fail checks-fast-prepare-level-stale checks checks-fast-prepare-level-sta
 : > "$O/empty.env"
 expect fail checks-no-root env NFSU2_LOCAL_ENV="$O/empty.env" NFSU2_ROOT= "$HERE/checks.sh" shots "$O/no-root" explore
 
-# The editor shot matrix in the fast set (EDITOR_SHOTS=1; full runs it always): a broken editor shot fails the set.
-expect pass checks-fast-editor-good checks checks-fast-editor-good "" fast -- FAST_SHOTS_FILE="$O/two-shots.txt" \
-  EDITOR_SHOTS=1 EDITOR_SIZES=1280x720
-expect fail checks-fast-editor-broken checks checks-fast-editor-broken "edrc:props_3d" fast -- FAST_SHOTS_FILE="$O/two-shots.txt" \
-  EDITOR_SHOTS=1 EDITOR_SIZES=1280x720
+# Studio's shot matrix in the fast set (STUDIO_SHOTS=1; full runs it always): a broken Studio shot fails the set.
+expect pass checks-fast-studio-good checks checks-fast-studio-good "" fast -- FAST_SHOTS_FILE="$O/two-shots.txt" \
+  STUDIO_SHOTS=1 STUDIO_SIZES=1280x720
+expect fail checks-fast-studio-broken checks checks-fast-studio-broken "edrc:props_3d" fast -- FAST_SHOTS_FILE="$O/two-shots.txt" \
+  STUDIO_SHOTS=1 STUDIO_SIZES=1280x720
 
-# ---- editor_shots.sh: the map editor's shot matrix on the stand-in ---------------------------------------------
+# ---- studio_shots.sh: Studio's World and Races shot matrix on the stand-in ---------------------------------------------
 # edshots CASE FAULTS [ENV…]: two sizes (one at display scale 1.5) x the three screens.
 edshots() {
   local c=$1 f=$2; shift 2
   stub "$O/$c/b" $f
-  env EDITOR_SIZES=1280x720,1920x1080@1.5 JOBS=2 "$@" "$HERE/editor_shots.sh" "$O/$c/out" "$O/$c/b/overbright-editor"
+  env STUDIO_SIZES=1280x720,1920x1080@1.5 JOBS=2 "$@" "$HERE/studio_shots.sh" "$O/$c/out" "$O/$c/b/overbright-studio"
 }
-expect pass editor-shots-good edshots editor-shots-good ""
-expect fail editor-shots-rc edshots editor-shots-rc "edrc:races_map"
-expect fail editor-shots-panic edshots editor-shots-panic "edpanic:start"
-expect fail editor-shots-no-png edshots editor-shots-no-png "ednoshot:props_3d"
-expect fail editor-shots-wrong-size edshots editor-shots-wrong-size "edsize:start"
-expect fail editor-shots-flat edshots editor-shots-flat "edflat:start"
-expect fail editor-shots-empty-view edshots editor-shots-empty-view "edworld:props_3d"
-expect fail editor-shots-toolbar-clipped edshots editor-shots-toolbar-clipped "edclip:races_map"
-expect fail editor-shots-not-repeatable edshots editor-shots-not-repeatable "ednondet:props_3d"
-expect fail editor-shots-unknown-screen edshots editor-shots-unknown-screen "" EDITOR_SCREENS=start,nonesuch
-expect fail editor-shots-no-binary env "$HERE/editor_shots.sh" "$O/editor-shots-no-binary/out" "$O/nonexistent/overbright-editor"
+expect pass studio-shots-good edshots studio-shots-good ""
+expect fail studio-shots-rc edshots studio-shots-rc "edrc:races_map"
+expect fail studio-shots-panic edshots studio-shots-panic "edpanic:start"
+expect fail studio-shots-no-png edshots studio-shots-no-png "ednoshot:props_3d"
+expect fail studio-shots-wrong-size edshots studio-shots-wrong-size "edsize:start"
+expect fail studio-shots-flat edshots studio-shots-flat "edflat:start"
+expect fail studio-shots-empty-view edshots studio-shots-empty-view "edworld:props_3d"
+expect fail studio-shots-toolbar-clipped edshots studio-shots-toolbar-clipped "edclip:races_map"
+expect fail studio-shots-layout-clipped edshots studio-shots-layout-clipped "edstudioclip:start"
+expect fail studio-shots-not-repeatable edshots studio-shots-not-repeatable "ednondet:props_3d"
+expect fail studio-shots-unknown-screen edshots studio-shots-unknown-screen "" STUDIO_SCREENS=start,nonesuch
+expect fail studio-shots-no-binary env "$HERE/studio_shots.sh" "$O/studio-shots-no-binary/out" "$O/nonexistent/overbright-studio"
 # Headless: the runs start with no display variable (the stand-in refuses one). A copy of the script that keeps
 # DISPLAY must fail with the desktop's display set (each copy must differ from the script).
 edshots_display() {
   local c=$1 d="$O/$1/s"
   mkdir -p "$d/checks"; ln -sfn "$REPO/scripts/lib" "$d/lib"; cp "$HERE/resolutions.py" "$d/checks/"
-  sed 's/env -u DISPLAY -u WAYLAND_DISPLAY/env -u WAYLAND_DISPLAY/' "$HERE/editor_shots.sh" > "$d/checks/editor_shots.sh"
-  cmp -s "$HERE/editor_shots.sh" "$d/checks/editor_shots.sh" && { echo "the edit changed nothing"; return 0; }
+  sed 's/env -u DISPLAY -u WAYLAND_DISPLAY/env -u WAYLAND_DISPLAY/' "$HERE/studio_shots.sh" > "$d/checks/studio_shots.sh"
+  cmp -s "$HERE/studio_shots.sh" "$d/checks/studio_shots.sh" && { echo "the edit changed nothing"; return 0; }
   stub "$O/$c/b"
-  DISPLAY=:0 EDITOR_SIZES=1280x720 bash "$d/checks/editor_shots.sh" "$O/$c/out" "$O/$c/b/overbright-editor"
+  DISPLAY=:0 STUDIO_SIZES=1280x720 bash "$d/checks/studio_shots.sh" "$O/$c/out" "$O/$c/b/overbright-studio"
 }
-expect fail editor-shots-display-kept edshots_display editor-shots-display-kept
-expect pass editor-shots-display-unset edshots editor-shots-display-unset "" DISPLAY=:0 WAYLAND_DISPLAY=wayland-0
+expect fail studio-shots-display-kept edshots_display studio-shots-display-kept
+expect pass studio-shots-display-unset edshots studio-shots-display-unset "" DISPLAY=:0 WAYLAND_DISPLAY=wayland-0
 
 # ---- the data-test rule (ck_data_tests): a skip fails only when the run could have avoided it ----------------------
 # datatests CASE GAME PRIV BOTH [ENV…]: a cargo test log with that many tests ignored for the game files, the private
@@ -441,7 +477,8 @@ expect fail memsoak-panic msoak memsoak-panic panic:soak
 # ---- wine_smoke.sh: the runs' environment (--env-check, a stand-in for wine) ----------------------------------
 # Good: the windowed steps drop the inherited NFSU2_HEADLESS_ONLY (exported above, as checks.sh does), every run
 # stays on the script's own display, the headless runs set the guard themselves, the windowed runs name no sound
-# host (a check is never heard). Broken: copies of the script with
+# host themselves (not inherited from checks.sh) and every run has Wine's sound drivers off (a check is never
+# heard). Broken: copies of the script with
 # one of those taken out (each copy must differ from the script, or the case proves nothing).
 wsenv() {
   local c=$1 sedexpr=$2 d="$O/$1/s"
@@ -459,6 +496,7 @@ expect fail wineenv-window-desktop-display wsenv wineenv-window-desktop-display 
 expect fail wineenv-window-wayland wsenv wineenv-window-wayland '/^  env -u WAYLAND_DISPLAY/s/-u WAYLAND_DISPLAY //'
 expect fail wineenv-headless-unguarded wsenv wineenv-headless-unguarded '/^  W "\${WENV\[@\]}"/s/ NFSU2_HEADLESS_ONLY=1//'
 expect fail wineenv-window-heard wsenv wineenv-window-heard '/^  env -u WAYLAND_DISPLAY/s/ NFSU2_AUDIO_HOST=none//'
+expect fail wineenv-wine-sound-driver wsenv wineenv-wine-sound-driver '/WINEDLLOVERRIDES=/s/winepulse\.drv=;//'
 # rc 137 from Wine after the program's own exit counts as its status (the note), a kill before it does not.
 expect fail wineenv-exit-note-ignored wsenv wineenv-exit-note-ignored '/REAPED+=/s/ RC=\$st;//'
 expect fail wineenv-exit-note-any wsenv wineenv-exit-note-any '/^  if \[ \$RC = 137 \]; then/a\    RC=0'
@@ -478,17 +516,17 @@ expect pass wineenv-evidence-kept wsevid wineenv-evidence-kept
 
 # A step whose program the scoped build did not make (WINE_UNBUILT) is SKIP, not FAIL; the same miss in a full run
 # (WINE_UNBUILT empty) is FAIL, and a scope that left out another program does not excuse it. The env-check
-# runs one such step (fake_missing) with the editor missing.
+# runs one such step (fake_missing) with Studio missing.
 wsskip() { # wsskip CASE UNBUILT WANT: the env-check's line for fake_missing; 0 when it reads WANT (SKIP or FAIL)
   local c=$1 u=$2 want=$3
   WINE_SKIP_FAKE=1 WINE_UNBUILT="$u" wsenv "$c" "" > "$O/$c.out" 2>&1
   local f="$O/$c/out/wine_smoke.txt"
-  if [ "$want" = SKIP ]; then grep -qx 'fake_missing: SKIP (not built in this scope: overbright-editor)' "$f" 2> /dev/null
-  else grep -qx 'fake_missing: FAIL faked missing editor' "$f" 2> /dev/null; fi
+  if [ "$want" = SKIP ]; then grep -qx 'fake_missing: SKIP (not built in this scope: overbright-studio)' "$f" 2> /dev/null
+  else grep -qx 'fake_missing: FAIL faked missing Studio' "$f" 2> /dev/null; fi
 }
-wsskip_scoped() { wsskip wineskip-scoped "overbright-editor overbright" SKIP; }
+wsskip_scoped() { wsskip wineskip-scoped "overbright-studio overbright" SKIP; }
 wsskip_full() { wsskip wineskip-full "" FAIL; }
-wsskip_other() { wsskip wineskip-other "overbright-studio overbright" FAIL; }
+wsskip_other() { wsskip wineskip-other "overbright" FAIL; }
 expect pass wineskip-scoped-skips wsskip_scoped
 expect pass wineskip-full-fails wsskip_full
 expect pass wineskip-other-scope-fails wsskip_other
@@ -681,7 +719,6 @@ player_game() {
 }
 expect pass player-game-seen player_game players-folders
 expect pass player-studio-seen player_game players-folders overbright-studio
-expect pass player-editor-seen player_game players-folders overbright-editor
 expect fail player-game-with-own-cache-not-seen player_game own-cache
 expect fail player-game-with-own-data-not-seen player_game own-data
 expect fail player-game-under-a-fake-home-not-seen player_game fake-home

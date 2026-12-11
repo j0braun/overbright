@@ -89,6 +89,10 @@ const AVOID_PRIORITY: i32 = 300;
 const AVOID_EXTRA: f32 = 2.0;
 const AVOID_HOLD: f32 = 0.5;
 const AVOID_RATE_TOP: f32 = 0.151;
+/// The lane record a racer's road-node search leaves (0x413860 → the
+/// controller's slot +0x20 = 0x40D4A0(0)): lane 0, offset 0, rate 0.151
+/// (0x7837D8).
+pub const SEARCH_RATE: f32 = 0.151;
 /// 0x428FD0's cost of a side with no room (the slow test).
 const AVOID_NO_ROOM: f32 = 99_999.0;
 const AVOID_RATE_STEP: f32 = 0.05;
@@ -167,6 +171,22 @@ pub struct Actions {
     pub updated: bool,
 }
 
+impl Actions {
+    /// 0x413860, after a road-node search of race kind 1 (0x42CEE0; a drag
+    /// race's kind 2 takes 0x4233E0 instead): the lane record becomes
+    /// {lane 0, offset 0, rate 0.151} through the controller's slot +0x20
+    /// (0x40D4A0), whose stamp (+0x0C) is 0 for any rate but the jump rate
+    /// 999. The running action is not told: whatever its next update
+    /// writes over the record replaces this (Block writes offset and rate
+    /// on every update, Pass while its target is ahead and its side plan
+    /// holds, JustDrive the plain line once that is clear), and an action
+    /// that writes nothing drives on the reset record.
+    pub fn reset_lane_record(&mut self) {
+        self.plan = Plan { lane: 0, offset: 0.0, rate: SEARCH_RATE };
+        self.stamp = None;
+    }
+}
+
 impl Default for Actions {
     fn default() -> Actions {
         Actions {
@@ -197,6 +217,17 @@ impl Default for Actions {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 0x413860 → 0x40D4A0(0): a road search leaves the lane record at
+    /// lane 0, offset 0, rate 0.151 with no stamp, whatever the action.
+    #[test]
+    fn a_road_search_resets_the_lane_record() {
+        let mut a = Actions { kind: Kind::Pass, plan: Plan { lane: 0, offset: -3.4, rate: PASS_RATE }, stamp: Some(4.0), ..Actions::default() };
+        a.reset_lane_record();
+        assert_eq!(a.plan, Plan { lane: 0, offset: 0.0, rate: 0.151 });
+        assert_eq!(a.stamp, None);
+        assert_eq!(a.kind, Kind::Pass, "the running action is not told");
+    }
 
     #[test]
     fn only_block_requests_between_think_updates() {

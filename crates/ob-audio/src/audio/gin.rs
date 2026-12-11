@@ -20,6 +20,9 @@ pub struct Gin {
     pub samples: i32,
     pub rate: u32,
     data: Vec<u8>,
+    /// A recording given as 16-bit samples (a mod pack's FLAC, docs/modding/asset-format/audio.md §3.3) instead of
+    /// the GIN's blocks: read as they are.
+    pcm: Option<Vec<i16>>,
     /// The decoded block (0x466590 keeps one: its index and 32 samples).
     block: Option<(usize, [f32; 32])>,
 }
@@ -50,7 +53,37 @@ impl Gin {
         let rpm_pos: Vec<i32> = (0..=n).map(|i| read_u32(d, a + i * 4) as i32).collect();
         let cycles: Vec<i32> = (0..=m).map(|i| read_u32(d, b + i * 4) as i32).collect();
         let samples = read_u32(d, 0x18) as i32;
-        Some(Gin { min_rpm: read_f32(d, 8), max_rpm: read_f32(d, 0xC), rpm_pos, cycles, samples, rate: read_u32(d, 0x1C), data: d[data..].to_vec(), block: None })
+        Some(Gin { min_rpm: read_f32(d, 8), max_rpm: read_f32(d, 0xC), rpm_pos, cycles, samples, rate: read_u32(d, 0x1C), data: d[data..].to_vec(), pcm: None, block: None })
+    }
+
+    /// A recording from 16-bit samples and its tables (a mod pack's FLAC recording): the granular player reads it
+    /// as it reads a decoded GIN. None when the tables do not fit the samples.
+    pub fn from_pcm(min_rpm: f32, max_rpm: f32, rpm_pos: Vec<i32>, cycles: Vec<i32>, rate: u32, samples: Vec<i16>) -> Option<Gin> {
+        let n = samples.len() as i32;
+        if rpm_pos.len() < 2 || cycles.len() < 3 || !(1..=384_000).contains(&rate) || n == 0 {
+            return None;
+        }
+        if rpm_pos.iter().chain(cycles.iter()).any(|&p| p < 0 || p > n) {
+            return None;
+        }
+        Some(Gin { min_rpm, max_rpm, rpm_pos, cycles, samples: n, rate, data: Vec::new(), pcm: Some(samples), block: None })
+    }
+
+    /// A mod pack's recording (`ob_assets::engine_sounds`): a GIN's bytes, or a FLAC recording's samples with its
+    /// tables.
+    pub fn from_payload(p: &ob_assets::engine_sounds::Payload) -> Option<Gin> {
+        use ob_assets::engine_sounds::Payload;
+        match p {
+            Payload::Gin(b) => Gin::parse(b),
+            Payload::Pcm(s, h) => Gin::from_pcm(
+                h.min_rpm,
+                h.max_rpm,
+                h.rpm_positions.iter().map(|&x| x as i32).collect(),
+                h.cycle_starts.iter().map(|&x| x as i32).collect(),
+                h.rate_hz,
+                s.to_vec(),
+            ),
+        }
     }
 
     /// Decode block `i` (0x466590): two 12-bit history samples in the
@@ -85,6 +118,10 @@ impl Gin {
     /// when the range runs outside the recording).
     pub fn read(&mut self, start: i32, n: usize, out: &mut [i16]) {
         if start < 0 || start as i64 + n as i64 - 1 >= self.samples as i64 {
+            return;
+        }
+        if let Some(p) = &self.pcm {
+            out[..n].copy_from_slice(&p[start as usize..start as usize + n]);
             return;
         }
         for k in 0..n {
@@ -337,6 +374,7 @@ mod tests {
             samples: 256,
             rate: 36000,
             data: vec![0; 0x13 * 8],
+            pcm: None,
             block: None,
         }
     }

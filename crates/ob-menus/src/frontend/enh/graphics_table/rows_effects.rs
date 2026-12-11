@@ -35,7 +35,7 @@ pub(super) const ROWS: &[GraphicsRow] = &[
         id: RowId::Particles,
         label: PARTICLES,
         group: GraphicsGroup::Effects,
-        help: "Tyre, purge and crash smoke as many small, soft puffs lit by the lamps and car lights; same emitters.",
+        help: "Tyre, purge and crash smoke as small, soft puffs lit by the lamps and car lights; same emitters.",
         tiers: &[
             t("Original", "Original: the native smoke sprites."),
             tc(
@@ -52,7 +52,7 @@ pub(super) const ROWS: &[GraphicsRow] = &[
             ),
             tc(
                 "Cinematic",
-                "Volumetric smoke: thick, billowing, self-shadowed clouds lit by the street lamps, head and tail lights and underglow, stirred by the cars' wakes; steam on wet roads (cheaper than Ultra in thick smoke).",
+                "Volumetric smoke: thick, self-shadowed clouds lit by lamps, car lights and underglow, stirred by the cars' wakes; steam on wet roads.",
                 PARTICLES_CINEMATIC_COST_4K,
                 0.0,
             ),
@@ -143,24 +143,24 @@ pub(super) const ROWS: &[GraphicsRow] = &[
         id: RowId::AnimatedWater,
         label: ANIMATED_WATER,
         group: GraphicsGroup::Effects,
-        help: "Fountains, pools and streams: flowing ripples, splash rings, moving falling water, spray and mist, lit by the lamps.",
+        help: "Fountains, pools and streams: ripples, splashes, falling water, spray and mist.",
         tiers: &[
             t("Off", "Off: the original's water textures."),
             tc(
                 "On",
-                "Animated surfaces and falling sheets, spray and mist where the water lands; costs only with water in view (integrated GPU: ~5 ms at a fountain filling the screen).",
+                "Animated surfaces, falling sheets, spray and mist; costs only with water in view (integrated GPU: ~5 ms at a full-screen fountain).",
                 WATER_COST_4K,
                 0.0,
             ),
             tc(
                 "Realistic",
-                "As On, plus reflections of the scene, see-through water with depth and caustics, glassy lit jets, more spray and wet stone around the basins; only with water in view (integrated GPU: ~15 ms at a fountain filling the screen).",
+                "As On, plus reflections, see-through water with caustics, glassy jets, more spray and wet stone; only with water in view (integrated GPU: ~15 ms at a full-screen fountain).",
                 WATER_REALISTIC_COST_4K,
                 0.0,
             ),
             tc(
                 "Next-Gen",
-                "As Realistic, with the jets breaking into thousands of simulated drops where they fall and land (lit by the lamps), basins with real waves from the falling water and the rain, and volumetric mist; only with water in view.",
+                "As Realistic, with jets breaking into thousands of simulated drops, real waves in the basins and volumetric mist; only with water in view.",
                 WATER_NEXTGEN_COST_4K,
                 0.0,
             ),
@@ -176,18 +176,18 @@ pub(super) const ROWS: &[GraphicsRow] = &[
         id: RowId::AmbientDetail,
         label: AMBIENT_DETAIL,
         group: GraphicsGroup::Effects,
-        help: "A living street: litter and small props along the kerbs, leaves and paper whirled up by passing cars, tyre dust, steam from the road grates; visual only.",
+        help: "A living street: litter and small props along the kerbs, blown leaves and paper, tyre dust, steam; visual only.",
         tiers: &[
             t("Off", "Off: the original's streets."),
             tc(
                 "On",
-                "Cans, bottles, cups, boxes, paper and leaves along the kerbs and pavements (never on the racing line), lit by the street lamps and headlights (integrated GPU: ≈ 0).",
+                "Cans, bottles, cups, boxes, paper and leaves along the kerbs (never on the racing line), lit by lamps and headlights (integrated GPU: ≈ 0).",
                 AMBIENT_COST_4K,
                 0.0,
             ),
             tc(
                 "Next-Gen",
-                "As On, plus leaves and paper blown up by passing cars and gusts that settle again, lit tyre dust on dry roads, drifting steam from road grates and drains, moths round the street lamps (integrated GPU: ~8 ms).",
+                "As On, plus leaves and paper blown up by cars and gusts, lit tyre dust, steam from grates and drains, moths round the lamps (integrated GPU: ~8 ms).",
                 AMBIENT_NEXTGEN_COST_4K,
                 0.0,
             ),

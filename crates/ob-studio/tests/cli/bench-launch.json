@@ -1,0 +1,39 @@
+{
+  "car": "ALPHA",
+  "class": 2,
+  "command": "bench.launch",
+  "exit": 0,
+  "format": 1,
+  "held": [],
+  "ok": true,
+  "peak_hp": 362.875,
+  "quarter": 13.1,
+  "quarter_mph": 107.505,
+  "shifts": [
+    {
+      "gear": 1,
+      "mph": 63.802,
+      "seconds": 4.917
+    },
+    {
+      "gear": 2,
+      "mph": 80.274,
+      "seconds": 6.933
+    },
+    {
+      "gear": 3,
+      "mph": 92.283,
+      "seconds": 8.95
+    },
+    {
+      "gear": 4,
+      "mph": 99.654,
+      "seconds": 10.967
+    }
+  ],
+  "steps": 786,
+  "top_mph": 173.995,
+  "version": "mod",
+  "zero_100": 13.501,
+  "zero_60": 4.624
+}

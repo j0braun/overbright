@@ -87,12 +87,16 @@ pub fn layers(map: &MapMod, pack: &str) -> (Vec<(String, toml::Table)>, Layer, L
                     fields: toml::Table::new(),
                 });
             }
-            PropEdit::Add { id, region, solid, position, rotation } => {
-                let fields = table(vec![
+            PropEdit::Add { id, region, solid, position, rotation, section } => {
+                let mut f = vec![
                     ("solid", toml::Value::String(solid.clone())),
                     ("position", v3(*position)),
                     ("heading", toml::Value::Float(heading(*rotation))),
-                ]);
+                ];
+                if let Some(n) = section {
+                    f.push(("section", toml::Value::Integer(i64::from(*n))));
+                }
+                let fields = table(f);
                 places.push(Entry { key: added_key(region, pack, id), op: Some(Op::Add), disabled: None, fields });
             }
         }

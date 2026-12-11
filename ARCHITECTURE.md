@@ -2,7 +2,7 @@
 
 A Cargo workspace. The main package, `nfsu2` (a library and several binaries), sits on the library's lower
 layers, `crates/ob-core` and `crates/ob-formats` (see Layers), and on `crates/ob-testkit` (the test kit, a dev-dependency; docs/developing/testing.md). The map editor lives in Studio's window crate, a leaf on the library, `crates/ob-studio-gui`
-(its `src/editor/` and the `overbright-editor` binary; docs/modding/map-editor.md), so the game's dependency tree has
+(its `src/editor/`, drawn by the `overbright-studio` binary; docs/modding/map-editor.md), so the game's dependency tree has
 no egui; what the game and the editor share (the map data and the simulation stream, `tools::map::…`) is in `crates/ob-map`, below the library. In the maintainer's full tree only there is also the `devprobes`
 workspace member (developer probes, not built by default; not in the public repository), and `fuzz/` is a separate crate.
 Package dependencies point one way only, from the programs down to the library and from there to the kit
@@ -104,7 +104,7 @@ lower one's. Each library crate has its own build id for the asset cache
 | `dev/`, `dev_hooks.rs` | The developer harness (`--shot`, `--selftest`, `--flow`, `--bench`, `--playthrough`, parity, audio capture). Compiled only with the Cargo feature `dev-harness`; the game's paths call it only through `dev_hooks.rs`, which is a set of no-op stubs without the feature (layering rule 3). |
 | `tests/` | The game binary's tests (built with `dev-harness`). |
 
-The map editor's binary is `crates/ob-studio-gui/src/bin/overbright-editor.rs`. Other binaries in `src/bin/`:
+Studio's binary, which hosts the map editor, is `crates/ob-studio-gui/src/bin/overbright-studio.rs`. Other binaries in `src/bin/`:
 `overbright` (the launcher), `overbright-upscale` (texture-pack generator) and
 developer tools (`inspect`, `world`, `car_check`, `car_inspect`, `car_textures`, `dump_textures`,
 `bundle_dump`, `frontend`). `examples/` holds public check programs; `devprobes/` (private set) the developer probes.

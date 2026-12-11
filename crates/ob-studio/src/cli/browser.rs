@@ -114,6 +114,12 @@ fn item_json(ix: &Index, kind: Kind, i: usize) -> Value {
             d["keys"] = json!(s.keys);
             d["bytes"] = json!(s.bytes);
         }
+        Data::Engine(e) => {
+            d["min_rpm"] = json!(e.min_rpm);
+            d["max_rpm"] = json!(e.max_rpm);
+            d["frames"] = json!(e.frames);
+            d["rpm_positions"] = json!(e.positions);
+        }
     }
     d
 }
@@ -200,7 +206,7 @@ fn search_kind(line: &args::Line, env: &Env, preset: Option<Kind>) -> Done {
         q.kind = k;
     }
     // Sounds and lines come from the game's files, not from a region's world: no world is loaded for them.
-    let (region, ix) = if matches!(q.kind, Kind::Sounds | Kind::Strings | Kind::Menus | Kind::Fonts | Kind::Magazines | Kind::Movies | Kind::Speech) {
+    let (region, ix) = if matches!(q.kind, Kind::Sounds | Kind::Strings | Kind::Menus | Kind::Fonts | Kind::Magazines | Kind::Movies | Kind::Speech | Kind::Engines) {
         let mut ix = Index::empty(line.flag("region").unwrap_or(REGION));
         if let Err(d) = read_media(line, env, &mut ix, q.kind) {
             return d;

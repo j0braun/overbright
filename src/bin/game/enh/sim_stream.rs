@@ -887,8 +887,32 @@ mod tests {
         let (walled, _) = simulate_with(3, 25.0, "sim-lights", props, Vec::new());
         let ticks = racers(&walled);
         assert!(ticks.len() > 600 && ticks[0].len() >= 2, "{} ticks", ticks.len());
-        let got = past(&ticks);
-        eprintln!("furthest past the row: without the lights {:.1} m, with them {got:.2} m", past(&racers(&plain)));
+        // A racer that stands stuck at the posts may be placed back on the
+        // road ahead (a jump of metres in one tick); the lights stop the
+        // cars, so only the samples before a car's first such placement
+        // count.
+        let mut placed = std::collections::HashSet::new();
+        let mut last = std::collections::HashMap::new();
+        let driven: Vec<Vec<CarSample>> = ticks
+            .iter()
+            .map(|tick| {
+                tick.iter()
+                    .filter(|c| {
+                        if last.insert(c.id, c.position).is_some_and(|p: Vec3| p.distance(c.position) > 3.0) {
+                            placed.insert(c.id);
+                        }
+                        !placed.contains(&c.id)
+                    })
+                    .cloned()
+                    .collect()
+            })
+            .collect();
+        let got = past(&driven);
+        eprintln!(
+            "furthest past the row: without the lights {:.1} m, with them {got:.2} m ({} cars placed ahead)",
+            past(&racers(&plain)),
+            placed.len()
+        );
         assert!(got < 0.0, "a racer's centre passed the moved lights ({got} m)");
     }
 

@@ -72,6 +72,12 @@ pub enum Act {
     PlayAnimation { kind: AnimKind, index: usize, name: String },
     /// Play a speech line through the Browser's player (only on a click or Enter: nothing plays by itself).
     PlaySpeech { bank: String, entry: u32, record: usize, name: String },
+    /// The sound bench: play an engine recording's rpm sweep (only on a click or Enter).
+    PlayEngine { name: String },
+    /// Write an engine recording's rpm sweep as a WAV (into the mod's `.editor/reference/`).
+    ExportEngine { name: String },
+    /// Give the Bench's car this engine recording in the mod (`audio/engine/assign.toml`).
+    AssignEngine { name: String },
 }
 
 /// What the page drew where (the layout check).
@@ -121,6 +127,8 @@ pub struct Page {
     pub(super) speech_len: Option<((String, u32, usize), Option<f32>)>,
     /// The animation playing in World, if one is (shown in the viewer; the editor steps it).
     pub playing: Option<(AnimKind, usize)>,
+    /// The open mod's folder: its engine recordings and assignment join the game's in Engine sounds.
+    pub mod_dir: Option<std::path::PathBuf>,
 }
 
 #[derive(Clone, Debug)]
@@ -162,6 +170,7 @@ impl Page {
             fe_tex: HashMap::new(),
             speech_len: None,
             playing: None,
+            mod_dir: None,
         }
     }
 
@@ -236,6 +245,15 @@ impl Page {
         self.focus = self.focus.min(FIRST_RESULT + self.hits.len().saturating_sub(1));
     }
 
+    /// The engine recordings are read again on the next look (the mod's engine sounds changed).
+    pub fn reload_engines(&mut self) {
+        if let Some((_, ix)) = self.index.as_mut()
+            && ix.items.remove(&Kind::Engines).is_some()
+        {
+            self.hits_for = None;
+        }
+    }
+
     /// Read what the chosen kind looks at when it is not read yet: the sounds, or the language's lines.
     fn load_media(&mut self, game: Option<&std::path::Path>, kind: Kind) {
         let from_media = matches!(kind, Kind::Sounds | Kind::Strings)
@@ -251,6 +269,15 @@ impl Page {
             return;
         };
         let was = (ix.sounds.is_some(), ix.lines.is_some(), ix.language.clone(), ix.items.len());
+        // Engine sounds with a mod open: the game's recordings and the mod's, with the mod's assignment (read once;
+        // [`Page::reload_engines`] after the mod's engine sounds change).
+        if kind == Kind::Engines
+            && !ix.items.contains_key(&kind)
+            && let (Some(g), Some(d)) = (game, self.mod_dir.as_deref())
+        {
+            let items = ob_studio::engine_sounds::list(Some(g), Some(d)).into_iter().map(ob_studio::browser::views::engine_item).collect();
+            ix.items.insert(kind, items);
+        }
         self.media_error = media::load(ix, m, kind, &self.language).err();
         if was != (ix.sounds.is_some(), ix.lines.is_some(), ix.language.clone(), ix.items.len()) {
             self.hits_for = None;
@@ -345,6 +372,7 @@ impl Page {
                     Data::Speech(s) => {
                         Some(Act::PlaySpeech { bank: s.bank.clone(), entry: s.entry, record: s.record, name: it.name.clone() })
                     }
+                    Data::Engine(e) => Some(Act::PlayEngine { name: e.name.clone() }),
                     _ => None,
                 }
             }
@@ -362,7 +390,11 @@ impl Page {
                 let s = self.index()?.sounds.as_deref()?.get(i)?;
                 Some(Act::ExportSound { bank: s.bank.clone(), sample: *s.samples.first()?, name: s.name.clone() })
             }
-            Hit::Texture(_) | Hit::Line(_) | Hit::Item(..) => None,
+            Hit::Item(k, i) => match &self.index()?.item(k, i)?.data {
+                ob_studio::browser::views::Data::Engine(e) => Some(Act::ExportEngine { name: e.name.clone() }),
+                _ => None,
+            },
+            Hit::Texture(_) | Hit::Line(_) => None,
         }
     }
 
@@ -532,6 +564,7 @@ impl Page {
                     Kind::Magazines => words::t(words::SEARCH_MAGAZINES),
                     Kind::Movies => words::t(words::SEARCH_MOVIES),
                     Kind::Speech => words::t(words::SEARCH_SPEECH),
+                    Kind::Engines => words::t(words::SEARCH_ENGINES),
                     _ => words::t(words::SEARCH_MODELS_AND_TEXTURES_BY_NAME),
                 })
                 .font(font("body", 15.0))
@@ -660,7 +693,7 @@ impl Page {
                     );
                 }
             }
-            Kind::Sounds | Kind::All | Kind::Menus | Kind::Fonts | Kind::Animations | Kind::Magazines | Kind::Movies | Kind::Speech => {
+            Kind::Sounds | Kind::All | Kind::Menus | Kind::Fonts | Kind::Animations | Kind::Magazines | Kind::Movies | Kind::Speech | Kind::Engines => {
                 let hint = match self.query.kind {
                     Kind::Sounds => words::t(words::ENTER_PLAYS_A_SOUND),
                     Kind::Menus => words::t(words::HINT_MENUS),
@@ -669,6 +702,7 @@ impl Page {
                     Kind::Magazines => words::t(words::HINT_MAGAZINES),
                     Kind::Movies => words::t(words::HINT_MOVIES),
                     Kind::Speech => words::t(words::HINT_SPEECH),
+                    Kind::Engines => words::t(words::HINT_ENGINES),
                     _ => words::t(words::CHOOSE_MODELS_OR_TEXTURES_TO_FILTER),
                 };
                 clip.text(
@@ -772,6 +806,7 @@ impl Page {
                 (_, Kind::Magazines) => words::t(words::NO_MAGAZINES).into(),
                 (_, Kind::Movies) => words::t(words::NO_MOVIES).into(),
                 (_, Kind::Speech) => words::t(words::NO_SPEECH).into(),
+                (_, Kind::Engines) => words::t(words::NO_ENGINES).into(),
                 _ if self.query.text.trim().is_empty() => words::t(words::NOTHING_IN_THIS_REGION).into(),
                 _ => words::t(words::NO_MODEL_OR_TEXTURE_MATCHES).into(),
             };

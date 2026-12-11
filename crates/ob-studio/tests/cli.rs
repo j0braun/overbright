@@ -1464,6 +1464,103 @@ fn the_dyno_reads_a_car_and_holds_edits_to_the_games_range_until_the_mod_opts_in
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+fn bench_env() -> Env {
+    use ob_asset_format::records as rec;
+    let car = |name: &str, k: f64| {
+        let mut r = vec![0u8; rec::CAR_SIZE];
+        r[..name.len()].copy_from_slice(name.as_bytes());
+        let mut set = |key: &str, v: f64| rec::write(rec::field(rec::CAR, key).unwrap(), &mut r, v);
+        set("mass", 1.3);
+        set("aero.drag", 0.0004);
+        set("engine.idle_rpm", 900.0);
+        set("engine.redline_rpm", 7000.0);
+        set("engine.max_rpm", 7600.0);
+        for i in 0..9 {
+            set(&format!("engine.torque.{i}"), (0.18 + 0.02 * i as f64) * k);
+        }
+        set("gearbox.gears", 5.0);
+        for g in 1..=5 {
+            set(&format!("gearbox.ratio.{g}"), 4.0 - 0.6 * g as f64);
+        }
+        set("gearbox.final_drive_rear", 3.5);
+        set("gearbox.final_drive_front", 3.5);
+        set("gearbox.rear_split", 1.0);
+        for w in ["fl", "fr", "rr", "rl"] {
+            set(&format!("wheel.{w}.radius"), 0.32);
+        }
+        r
+    };
+    let records = vec![car("ALPHA", 1.0), car("BRAVO", 1.4)];
+    Env { records: Box::new(move |_, kind| Ok(if kind == rec::CAR { records.clone() } else { Vec::new() })), ..env() }
+}
+
+#[test]
+fn the_bench_works_a_launch_and_compares_cars_and_holds_the_mod_to_the_games_range() {
+    let (s, dir) = fixture("cli-bench", false);
+    let e = bench_env();
+    let set = |v: &'static str| ["dyno", "set", "--mod", "<mod>", "--car", "ALPHA", "--field", "engine.torque.4", "--value", v];
+    let cases: &[(&str, &[&str], i32)] = &[
+        ("bench-launch", &["bench", "launch", "--mod", "<mod>", "--car", "ALPHA"], cli::OK),
+        ("bench-launch-no-car", &["bench", "launch", "--mod", "<mod>", "--car", "NOPE"], cli::USAGE),
+        ("bench-compare-same", &["bench", "compare", "--mod", "<mod>", "--car", "ALPHA"], cli::OK),
+        ("dyno-set-for-bench", &set("0.33"), cli::OK),
+        ("bench-compare-changed", &["bench", "compare", "--mod", "<mod>", "--car", "ALPHA"], cli::OK),
+        ("bench-compare-other-car", &["bench", "compare", "--mod", "<mod>", "--car", "ALPHA", "--with", "BRAVO"], cli::OK),
+        ("bench-compare-no-other", &["bench", "compare", "--mod", "<mod>", "--car", "ALPHA", "--with", "NOPE"], cli::USAGE),
+    ];
+    for (case, words, code) in cases {
+        assert_eq!(golden(case, words, &s, &dir, &e), *code, "{case}");
+    }
+    let (_, out, _) = run(&["bench", "launch", "--mod", "<mod>", "--car", "ALPHA", "--version", "original", "--json"], &dir, &e);
+    let (_, mine, _) = run(&["bench", "launch", "--mod", "<mod>", "--car", "ALPHA", "--json"], &dir, &e);
+    assert_ne!(out, mine, "the mod's stronger engine launches differently from the original");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_bench_compares_two_runs_and_finds_the_broken_mod() {
+    let (s, dir) = fixture("cli-bench-runs", false);
+    let e = env();
+    let runs = dir.join(store::EDITOR_DIR).join("runs");
+    std::fs::create_dir_all(&runs).unwrap();
+    for (name, mps, swerve) in [("slow", 20.0, 0.0), ("fast", 25.0, 3.0)] {
+        let text: String = ob_studio::runs::fixtures::sprint(mps, swerve, 9).iter().map(|l| l.write() + "\n").collect();
+        std::fs::write(runs.join(format!("{name}.obrun")), text).unwrap();
+    }
+    // Eight packs, the sixth holding residual data a mod pack may not.
+    let mods = s.path().join("mods");
+    let mut order = String::from("# Overbright mods v1\n");
+    for i in (1..=8).rev() {
+        let d = mods.join(format!("m{i}"));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            d.join("pack.toml"),
+            format!("format = 2\nkind = \"mod\"\nid = \"m{i}\"\nname = \"m{i}\"\nversion = \"1.0.0\"\noverbright = \">=0.1\"\norigin = \"own-work\"\nshare = \"local-only\"\ncontents = [\"world\"]\naffects_play = true\n"),
+        )
+        .unwrap();
+        if i == 6 {
+            std::fs::create_dir_all(d.join("residual")).unwrap();
+        }
+        order += &format!("m{i}\n");
+    }
+    std::fs::write(mods.join("order.txt"), &order).unwrap();
+    let before = std::fs::read(mods.join("order.txt")).unwrap();
+    let mods_s = mods.to_string_lossy().to_string();
+    let cases: &[(&str, Vec<&str>, i32)] = &[
+        ("bench-runs", vec!["bench", "runs", "--mod", "<mod>", "--run-a", "slow", "--run-b", "fast"], cli::OK),
+        ("bench-runs-same", vec!["bench", "runs", "--mod", "<mod>", "--run-a", "slow", "--run-b", "slow"], cli::OK),
+        ("bench-runs-no-run", vec!["bench", "runs", "--mod", "<mod>", "--run-a", "slow", "--run-b", "nope"], cli::USAGE),
+        ("bench-find", vec!["bench", "find", "--mod", "<mod>", "--mods", &mods_s], cli::OK),
+        ("bench-find-bad-problem", vec!["bench", "find", "--mod", "<mod>", "--mods", &mods_s, "--problem", "x"], cli::USAGE),
+    ];
+    for (case, words, code) in cases {
+        assert_eq!(golden(case, words, &s, &dir, &e), *code, "{case}");
+    }
+    let (_, out, _) = run(&["bench", "find", "--mod", "<mod>", "--mods", &mods_s, "--json"], &dir, &e);
+    assert!(out.contains("\"mods\": [\n        \"m6\"") || out.contains("m6"), "{out}");
+    assert_eq!(std::fs::read(mods.join("order.txt")).unwrap(), before, "the player's order is as it was");
+}
+
 #[test]
 fn the_car_records_are_data_rows_whose_edits_are_overlay_steps() {
     let (s, dir) = fixture("cli-cars", false);
@@ -1606,4 +1703,50 @@ fn the_hud_layout_commands_edit_show_and_ship_with_the_mod() {
     }
     assert!(!dir.join(ob_studio::hud::FILE).exists());
     assert_eq!(golden("hud-start-no-game", &["hud", "start", "--mod", "<mod>"], &s, &dir, &no_game()), cli::NO_GAME);
+}
+
+/// `saves compare` takes any two profiles or copies, `saves fields` lists the read-only fields with their reasons,
+/// and a read-only field named to `saves set` is refused with its reason.
+#[test]
+fn saves_compare_takes_any_two_profiles_or_copies_and_locked_fields_say_why() {
+    use ob_formats::formats::native_save::{self as ns, NativeSave};
+    let s = Scratch::new("cli-saves");
+    let (profiles, work) = (s.0.join("profiles"), s.0.join("work"));
+    for (n, cash) in [("RACER", 12_000u32), ("DRIFTER", 450_000)] {
+        let mut save = NativeSave { payload: vec![0; ns::PAYLOAD_LEN] };
+        save.set_name(n);
+        save.set_u32(ns::CASH, cash);
+        let f = profiles.join(n).join(n);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, save.to_bytes()).unwrap();
+    }
+    let (p, w) = (profiles.to_string_lossy().to_string(), work.to_string_lossy().to_string());
+    let e = env();
+    let dir = s.0.clone();
+    let (code, ..) = run(&["saves", "copy", "--name", "RACER", "--profiles", &p, "--folder", &w], &dir, &e);
+    assert_eq!(code, cli::OK);
+    // A profile against a profile, a copy against a profile, a bare name (the copy first).
+    let (code, out, _) = run(&["saves", "compare", "--name", "profile:RACER", "--with", "profile:DRIFTER", "--profiles", &p, "--folder", &w], &dir, &e);
+    assert_eq!(code, cli::OK);
+    assert!(out.contains("profile RACER -> profile DRIFTER") && out.contains("cash: $ 12,000 -> $ 450,000"), "{out}");
+    let (_, out, _) = run(&["saves", "compare", "--name", "RACER", "--with", "DRIFTER", "--profiles", &p, "--folder", &w, "--json"], &dir, &e);
+    let doc: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(doc["same"], false);
+    assert_eq!(doc["diffs"][0]["field"], "cash");
+    let (_, out, _) = run(&["saves", "compare", "--name", "copy:RACER", "--with", "profile:RACER", "--profiles", &p, "--folder", &w], &dir, &e);
+    assert!(out.contains("no difference") && out.contains("copy RACER -> profile RACER"), "{out}");
+    // A name that is neither is refused.
+    let (code, _, err) = run(&["saves", "compare", "--name", "RACER", "--with", "copy:NOBODY", "--profiles", &p, "--folder", &w], &dir, &e);
+    assert_eq!(code, cli::FAILED);
+    assert!(err.contains("no working copy `NOBODY`"), "{err}");
+    // The old ways still work.
+    let (code, out, _) = run(&["saves", "compare", "--name", "RACER", "--profiles", &p, "--folder", &w], &dir, &e);
+    assert_eq!(code, cli::OK);
+    assert!(out.contains("copy -> profile"), "{out}");
+    // Read-only fields: listed with their reasons, and refused by `saves set` with the reason.
+    let (_, out, _) = run(&["saves", "fields"], &dir, &e);
+    assert!(out.contains("Read only, with the reason") && out.contains("(the game's own record)") && out.contains("(not traced yet)"), "{out}");
+    let (code, _, err) = run(&["saves", "set", "--name", "RACER", "--field", "visits.reached", "--value", "1", "--folder", &w], &dir, &e);
+    assert_eq!(code, cli::USAGE);
+    assert!(err.contains("read only (the game's own record)"), "{err}");
 }

@@ -132,7 +132,7 @@ that config with `REPS=10` before it counts.
 | images | Original, `--bench` explore/race/racing/drive/rain dumped every 100 frames (600) at 1280×960 and 3840×2160 | `pixdiff` AE 0 (every pixel byte-equal) |
 | window | the window path's frames: `NFSU2_BENCH_HZ=144` (world at the 60 fps cadence, frames between interpolated by `draw_between`), racing and explore, 720 frames, every 37th | AE 0 |
 | enhanced | Modern and Ultra, racing and explore at 1080p | AE 0 unless the unit is approved for a diff: `ENH_MAX_PIXELS`, `ENH_MAX_DIFF`, the report lists pixels and max channel diff per frame |
-| shots | 15 standard shots (`SHOTS=` to change; main, career, options, worldmap, ending are left out: they animate on the wall clock and differ run to run with one binary) | AE 0, no panic/validation; a differing shot is re-run twice with BASE and counted only if BASE repeats itself |
+| shots | 15 standard shots (`SHOTS=` to change; main, career, options, worldmap, ending are left out: they animate on the wall clock and differ run to run with one binary) | AE 0, no panic/validation; a differing shot is re-run twice with BASE and counted only if BASE repeats itself; one where BASE does not repeat is reported (`  shot NAME: NOT DETERMINISTIC (base vs base): …` with where the pixels differ, the line's counts first so the gate's 240-character cut never hides them) and keeps its evidence (below); a failed BASE rerun fails |
 | audio | `NFSU2_AUDIO_WAV` of the explore and race shots (offline mixer) | byte-identical WAV |
 | sim | `NFSU2_STATE_HASH` over `--flow firstrace`, `firstdrag`, `postrace`, `--playthrough`, and the parity scenario circuit_s1 (`--flow parity`, plan `scripts/perf/plans/circuit_s1.plan` from the parity harness's native run; its clone.tsv rows too) | hash files identical (`hashdiff.py` names the first step/component otherwise). A base binary from before the harness has no hashes: the gate then compares the flows' last log lines and the parity rows |
 
@@ -250,6 +250,10 @@ the reference desktop.
   DCC); benches keep the driver default. Evidence:
   internal notes.
 * **First-frame race (fixed in the main-thread pass):** see `docs/notes/performance/main-thread.md` §1.
+* **Evidence of a nondeterministic shot:** a shot whose BASE reruns differ from
+  its first BASE image keeps `<date-time>-shot-<name>/` in the same folder: pixdiff's
+  lines for both reruns (bounding box and first pixels), the load average, the three
+  BASE images and their logs.
 * **Evidence of a differing dump set:** the images, window and enhanced
   gates keep, for every set that fails pixdiff, a folder outside the gate's
   own (which is deleted afterwards): `$IMAGE_EVIDENCE_DIR` (default

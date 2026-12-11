@@ -335,7 +335,7 @@ fn run_cli(args: &[String]) -> Result<(), String> {
     let unfinished = usable && run::start_unfinished();
     // A finished swap of an update (the old folder removed after the new version started; docs/launcher.md "Updates").
     ob_launcher::launcher::update_check::housekeeping(unfinished);
-    // Studio or the map editor ended badly since the last start (a note left by a run that did not end
+    // Studio ended badly since the last start (a note left by a run that did not end
     // cleanly): the window shows the same report window the game's bad end gets, and the game does not
     // start under it.
     let studio_bad = if screen.is_none() && !unfinished { model::Env::studio_bad_exits(&model::RealEnv) } else { Vec::new() };

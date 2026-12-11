@@ -1082,6 +1082,27 @@
       ]
     },
     {
+      "name": "props.stream",
+      "kind": "edit",
+      "summary": "Load and draw an added prop with a stream section (left out: the nearest placement's, as before)",
+      "args": [
+        {
+          "key": "key",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "Object"
+        },
+        {
+          "key": "section",
+          "type": "u32",
+          "required": "no",
+          "merge": false,
+          "label": "Stream section number"
+        }
+      ]
+    },
+    {
       "name": "props.swap",
       "kind": "edit",
       "summary": "Put another of the region's textures on one texture of a prop (to equal from takes the swap back)",
@@ -2167,6 +2188,467 @@
       ]
     },
     {
+      "name": "saves.list",
+      "kind": "read",
+      "summary": "The game's profiles (read only) and Studio's working copies of them, each with its stage and money",
+      "args": [
+        {
+          "key": "profiles",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The game's profile folder (default: the player's own)"
+        },
+        {
+          "key": "folder",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Studio's folder of working copies (default: Studio's own)"
+        }
+      ]
+    },
+    {
+      "name": "saves.show",
+      "kind": "read",
+      "summary": "A profile read into its career, cars with parts and vinyls, unlocks, statistics and settings, and the check on open; of a working copy (--copy) or of a profile as the game keeps it (--profile)",
+      "args": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The profile's name"
+        },
+        {
+          "key": "copy",
+          "type": "bool",
+          "required": "no",
+          "merge": false,
+          "label": "Read the working copy (default: the copy when there is one)"
+        },
+        {
+          "key": "profile",
+          "type": "bool",
+          "required": "no",
+          "merge": false,
+          "label": "Read the game's profile itself"
+        },
+        {
+          "key": "profiles",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The game's profile folder (default: the player's own)"
+        },
+        {
+          "key": "folder",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Studio's folder of working copies (default: Studio's own)"
+        }
+      ]
+    },
+    {
+      "name": "saves.copy",
+      "kind": "run",
+      "summary": "Make a working copy of a profile in Studio's folder; the profile is only read, and a copy already there is kept as a backup first",
+      "args": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The profile's name"
+        },
+        {
+          "key": "profiles",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The game's profile folder (default: the player's own)"
+        },
+        {
+          "key": "folder",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Studio's folder of working copies (default: Studio's own)"
+        }
+      ]
+    },
+    {
+      "name": "saves.set",
+      "kind": "run",
+      "summary": "Change fields of a working copy (never the game's profile): --field names one (`saves fields` lists them) and --value is its value; the change is shown first and written only with --yes, after the copy's earlier state was kept as a backup. Fields marked experimental are written where the file keeps them but are not traced",
+      "args": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The profile's name (its working copy)"
+        },
+        {
+          "key": "field",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The field, for example cash, stage, record.3.completed, part.career.1.0x0C, slot.1.own.0x09.HOOD 3, slot.1.car"
+        },
+        {
+          "key": "value",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The value (a part field: the part's name or hash; slot.N.car: the car type's name or hash)"
+        },
+        {
+          "key": "yes",
+          "type": "bool",
+          "required": "no",
+          "merge": false,
+          "label": "Write it; without it the change is only shown"
+        },
+        {
+          "key": "game",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The game folder, for a part field (default: the one Overbright uses)"
+        },
+        {
+          "key": "folder",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Studio's folder of working copies (default: Studio's own)"
+        }
+      ]
+    },
+    {
+      "name": "saves.parts",
+      "kind": "read",
+      "summary": "The parts a car of a working copy takes, from the game's part tables: without --slot the slots it can change with the part fitted in each; with --slot that slot's parts, each with its hash, level, the owned bit it sets (career cars) and whether it is fitted or owned",
+      "args": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The profile's name (its working copy)"
+        },
+        {
+          "key": "car",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The car: career 1 to 5, mycar 1 to 20, ranked 1 to 6"
+        },
+        {
+          "key": "slot",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "A part slot, 0 to 0xA9"
+        },
+        {
+          "key": "game",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The game folder (default: the one Overbright uses)"
+        },
+        {
+          "key": "folder",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Studio's folder of working copies (default: Studio's own)"
+        }
+      ]
+    },
+    {
+      "name": "saves.cars",
+      "kind": "read",
+      "summary": "The cars a career slot can be changed to (`saves set --field slot.N.car --value <type or hash>`): the game's stock cars the car lot can offer, with each type's name and hash",
+      "args": [
+        {
+          "key": "game",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The game folder (default: the one Overbright uses)"
+        }
+      ]
+    },
+    {
+      "name": "saves.undo",
+      "kind": "run",
+      "summary": "Put a working copy back to the state before its last apply (the state it has now is kept as a backup too)",
+      "args": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The profile's name (its working copy)"
+        },
+        {
+          "key": "folder",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Studio's folder of working copies (default: Studio's own)"
+        }
+      ]
+    },
+    {
+      "name": "saves.compare",
+      "kind": "read",
+      "summary": "What differs between a working copy and the profile it came from (--with profile, what a session of play changed), or the copy's earlier state (--with backup, what the last apply changed), or between any two profiles or copies (--with <profile:NAME | copy:NAME | NAME>, NAME the first), field by field, with the bytes that differ in all",
+      "args": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The profile's name (its working copy); with a second profile or copy in --with, any profile:NAME, copy:NAME or NAME"
+        },
+        {
+          "key": "with",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "profile (default), backup, or a second profile or copy: profile:NAME, copy:NAME or NAME"
+        },
+        {
+          "key": "profiles",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The game's profile folder (default: the player's own)"
+        },
+        {
+          "key": "folder",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Studio's folder of working copies (default: Studio's own)"
+        }
+      ]
+    },
+    {
+      "name": "saves.duplicate",
+      "kind": "run",
+      "summary": "Make a second working copy under another name (the folder, the file and the payload's name change together)",
+      "args": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The working copy"
+        },
+        {
+          "key": "to",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The new name"
+        },
+        {
+          "key": "folder",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Studio's folder of working copies (default: Studio's own)"
+        }
+      ]
+    },
+    {
+      "name": "saves.rename",
+      "kind": "run",
+      "summary": "Give a working copy another name; its backups go with it",
+      "args": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The working copy"
+        },
+        {
+          "key": "to",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The new name"
+        },
+        {
+          "key": "folder",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Studio's folder of working copies (default: Studio's own)"
+        }
+      ]
+    },
+    {
+      "name": "saves.remove",
+      "kind": "destructive",
+      "summary": "Remove a working copy and its backups (never a profile of the game); asks first (--yes)",
+      "args": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The working copy"
+        },
+        {
+          "key": "yes",
+          "type": "bool",
+          "required": "no",
+          "merge": false,
+          "label": "Remove it"
+        },
+        {
+          "key": "folder",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Studio's folder of working copies (default: Studio's own)"
+        }
+      ]
+    },
+    {
+      "name": "saves.restore",
+      "kind": "run",
+      "summary": "Put one of a working copy's backups back as the copy (--backup N, counted from 1; `saves show` lists how many); what the copy had is kept as a backup first",
+      "args": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The working copy"
+        },
+        {
+          "key": "backup",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The backup's number"
+        },
+        {
+          "key": "folder",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Studio's folder of working copies (default: Studio's own)"
+        }
+      ]
+    },
+    {
+      "name": "saves.export",
+      "kind": "run",
+      "summary": "Write a working copy as <to>/<NAME>/<NAME>, a folder of profiles for a test run; refused inside the game's own profile folder",
+      "args": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The working copy"
+        },
+        {
+          "key": "to",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The folder to write into"
+        },
+        {
+          "key": "profiles",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The game's profile folder (default: the player's own)"
+        },
+        {
+          "key": "folder",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Studio's folder of working copies (default: Studio's own)"
+        }
+      ]
+    },
+    {
+      "name": "saves.sets",
+      "kind": "run",
+      "summary": "Profile sets, copies kept together to test a mod against the same profiles again: --action list (default), make (all working copies, or --members), export (--to a folder, never the game's profile folder), restore (the set's profiles become the working copies) or remove (--yes)",
+      "args": [
+        {
+          "key": "action",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "list, make, export, restore or remove"
+        },
+        {
+          "key": "set",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The set's name"
+        },
+        {
+          "key": "members",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "make: the copies to keep, comma separated (default: all)"
+        },
+        {
+          "key": "to",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "export: the folder to write into"
+        },
+        {
+          "key": "yes",
+          "type": "bool",
+          "required": "no",
+          "merge": false,
+          "label": "remove: remove it"
+        },
+        {
+          "key": "profiles",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The game's profile folder (default: the player's own)"
+        },
+        {
+          "key": "folder",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Studio's folder of working copies (default: Studio's own)"
+        }
+      ]
+    },
+    {
+      "name": "saves.fields",
+      "kind": "read",
+      "summary": "The fields `saves set` writes, and which are verified and which experimental",
+      "args": []
+    },
+    {
       "name": "agents.show",
       "kind": "read",
       "summary": "What agents did on the mod: the latest connection with each tool call, its result and the history step it made, the suggestions waiting, and what the user lets agents do now",
@@ -2822,6 +3304,104 @@
       ]
     },
     {
+      "name": "bench.launch",
+      "kind": "read",
+      "summary": "One car's standing start as the game works it out (the garage's figures): 0-60 and 0-100 mph, the quarter mile and its speed, the gear changes; the car as the mod has it (held to the game's own range unless the mod opted in) or as the original",
+      "args": [
+        {
+          "key": "car",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The car type's name, as `data show --kind car` gives it (350Z)"
+        },
+        {
+          "key": "version",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "mod (the default) or original"
+        }
+      ]
+    },
+    {
+      "name": "bench.compare",
+      "kind": "read",
+      "summary": "Two cars' numbers side by side with what changed in play, B read against A: the car as the original has it (A) and as the mod has it (B), or with `--with` the car as the mod has it (A) and another car (B)",
+      "args": [
+        {
+          "key": "car",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The car type's name (A)"
+        },
+        {
+          "key": "with",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Another car's name (B); without it B is the same car as the mod has it"
+        }
+      ]
+    },
+    {
+      "name": "bench.runs",
+      "kind": "read",
+      "summary": "Two recorded runs of the mod side by side, B read against A: time, best lap, top and average speed, distance, crashes, how far B's line runs from A's, the sector and lap times, where the runs part; `--prove` replays both at 30, 60, 120 and 200 frames a second and says whether the comparison is identical at each",
+      "args": [
+        {
+          "key": "run-a",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The first run's name, as `runs list` gives it"
+        },
+        {
+          "key": "run-b",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The second run's name (B)"
+        },
+        {
+          "key": "prove",
+          "type": "bool",
+          "required": "no",
+          "merge": false,
+          "label": "Also replay both runs at every frame rate (needs the game)"
+        }
+      ]
+    },
+    {
+      "name": "bench.find",
+      "kind": "read",
+      "summary": "Find the broken mod: the player's mod packs are switched on and off in halves on a temporary stack and tested, until the one mod that causes the problem (or the smallest group that needs each other) is named; the player's own mods and order are never changed",
+      "args": [
+        {
+          "key": "problem",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "check (a mod is refused by the stack's checks; the default), crash (the test game stops while it plays --run) or differs (the run played again is not the run)"
+        },
+        {
+          "key": "run",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The run to play for crash and differs"
+        },
+        {
+          "key": "mods",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The mods folder to search (default: the player's)"
+        }
+      ]
+    },
+    {
       "name": "dyno.show",
       "kind": "read",
       "summary": "One car's engine and gearbox as the dyno shows them: the torque and power curves over rpm, the shift points and speeds per gear, the original's values beside the mod's, and the range each value may take",
@@ -3188,6 +3768,118 @@
           "required": "no",
           "merge": false,
           "label": "Words of the line's bank, entry or keys (all must be in it)"
+        }
+      ]
+    },
+    {
+      "name": "engine.list",
+      "kind": "read",
+      "summary": "List the engine recordings, the game's and the mod's, with their rpm range and the cars that play them, as the Browser's Engine sounds chip does",
+      "args": [
+        {
+          "key": "text",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Words of the recording's name or of a car that plays it (all must be in it)"
+        }
+      ]
+    },
+    {
+      "name": "engine.sweep",
+      "kind": "run",
+      "summary": "The sound bench: an rpm sweep of a recording through the game's own granular player, written as a WAV file with its loudness over time (marked as from the game files when it is the game's recording)",
+      "args": [
+        {
+          "key": "text",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The recording's name (GIN_Mazda_RX7), any case"
+        },
+        {
+          "key": "from",
+          "type": "f32",
+          "required": "no",
+          "merge": false,
+          "label": "The rpm the sweep starts at (default the recording's lowest)"
+        },
+        {
+          "key": "upto",
+          "type": "f32",
+          "required": "no",
+          "merge": false,
+          "label": "The rpm the sweep reaches (default the recording's highest)"
+        },
+        {
+          "key": "seconds",
+          "type": "f32",
+          "required": "no",
+          "merge": false,
+          "label": "How long the sweep lasts (default 6; up and down again)"
+        },
+        {
+          "key": "to",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The folder to write (default the mod's .editor/reference; never inside the game's folder)"
+        }
+      ]
+    },
+    {
+      "name": "engine.add",
+      "kind": "run",
+      "summary": "Add a GIN engine recording to the mod (audio/engine/recordings): a new name, or one of the game's names to replace that recording",
+      "args": [
+        {
+          "key": "file",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The GIN file (Gnsu20, as the community's engine sound tools write it)"
+        },
+        {
+          "key": "name",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The recording's name (default the file's name without .gin): letters, digits and _"
+        }
+      ]
+    },
+    {
+      "name": "engine.assign",
+      "kind": "run",
+      "summary": "Give a car type an engine recording in the mod (audio/engine/assign.toml): the accel layer at the engine levels given; without a recording the car plays the game's choice again",
+      "args": [
+        {
+          "key": "car",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The car type's name, as `data show --kind car` gives it (350Z)"
+        },
+        {
+          "key": "recording",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The recording's name, the game's or the mod's (none: the game's choice)"
+        },
+        {
+          "key": "decel",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The decel layer's recording (cars whose engine has one)"
+        },
+        {
+          "key": "levels",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "The engine levels, 0 stock to 3 (default all: 0,1,2,3)"
         }
       ]
     },

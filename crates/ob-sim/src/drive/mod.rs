@@ -615,6 +615,137 @@ mod tests {
         assert_eq!(car.launch_timer, 0.25);
     }
 
+    /// On the start line the car is in neutral under the hold's full
+    /// brake, and the mover's pedal check (0x5ABC00) is skipped in neutral
+    /// (0x5ABC17): a drag's gas falls from the key's release at 1.5/s all
+    /// the way down instead of dropping to 0 at half travel, and a press
+    /// climbs again from where the fall had got to. In a circuit the key's
+    /// gas passes as it is.
+    #[test]
+    fn start_line_gas_is_not_cut_in_neutral() {
+        let mut r = vec![0u8; 0x1000];
+        r[0x300..0x304].copy_from_slice(&800.0f32.to_le_bytes());
+        let mut h = ob_assets::handling::parse_handling(&r);
+        h.race = RaceMode::Drag;
+        let n = ob_assets::handling::NEUTRAL;
+        let mut car = CarState::new(Vec3::ZERO, 0.0);
+        car.start_race(RaceMode::Drag);
+        car.held = true;
+        let on = Controls { throttle: 1.0, ..Default::default() };
+        let off = Controls::default();
+        let dt = 1.0 / 60.0;
+        // Held to full gas at the limiter.
+        for _ in 0..70 {
+            car.pedals(&h, on, n, 6900.0, dt);
+        }
+        assert_eq!(car.last_gas, 1.0);
+        // Let go: 0.025 a frame, through half travel, with the brake on.
+        let mut gas = 1.0;
+        for k in 1..=30 {
+            let p = car.pedals(&h, off, n, 6900.0, dt);
+            gas = (1.0 - 0.025 * k as f32).max(0.0);
+            assert!((p.throttle - gas).abs() < 1e-4, "frame {k}: {} vs {gas}", p.throttle);
+            assert_eq!(p.brake, 1.0);
+        }
+        assert!(gas < 0.5 && gas > 0.2);
+        // Press again above idle + 1000: it climbs from there at 1/s.
+        let p = car.pedals(&h, on, n, 6000.0, dt);
+        assert!((p.throttle - (gas + dt)).abs() < 1e-4, "{}", p.throttle);
+        // In gear the check applies again: under the hold's brake a gas
+        // under half travel is let off.
+        let p = car.pedals(&h, Controls { throttle: 0.3, ..Default::default() }, n + 1, 3000.0, dt);
+        assert_eq!(p.throttle, 0.0);
+        // A circuit's start: no ramp, a light pedal is kept under the brake.
+        h.race = RaceMode::FreeRoam;
+        let mut car = CarState::new(Vec3::ZERO, 0.0);
+        car.start_race(RaceMode::FreeRoam);
+        car.held = true;
+        let p = car.pedals(&h, Controls { throttle: 0.3, ..Default::default() }, n, 3000.0, dt);
+        assert_eq!((p.throttle, p.brake), (0.3, 1.0));
+    }
+
+    /// The start line's revs replayed from the original (a career drag's
+    /// countdown, the keyboard's throttle key pressed, held, let go and
+    /// tapped, fixed 1/60 and 1/30 frames under Wine; docs/evidence/start-rev): each
+    /// frame's gas (input +0x20C) from the raw pedal (+0x2D4), the shown
+    /// rpm before the update (car +0x440) and the update's ticks. Within
+    /// 1e-4 on every frame of the countdown at both rates.
+    #[test]
+    #[cfg_attr(not(ob_private), ignore = "needs OB_PRIVATE (private captures and saves)")]
+    fn start_line_gas_matches_native_drag_countdown() {
+        for (file, frames) in [("drag-countdown-60.tsv", 150), ("drag-countdown-30.tsv", 75)] {
+            let rows: Vec<Vec<f32>> = crate::testkit::private_str(&format!("docs/evidence/start-rev/{file}"))
+                .lines()
+                .filter(|l| !l.starts_with('#') && !l.starts_with("frame"))
+                .map(|l| l.split('\t').map(|x| x.parse().unwrap()).collect())
+                .collect();
+            assert!(rows.len() > frames, "{file}: {} rows", rows.len());
+            replay_start_line(&rows);
+        }
+    }
+
+    /// The frames after the green with the throttle held, from the original
+    /// (a circuit and a drag; docs/evidence/start-rev/green-held.tsv): while
+    /// the gearbox is still in neutral (about 11 frames as the clutch lets
+    /// go) a resting analog brake of 1/255 stays on the input block beside
+    /// the full gas; from the first update that starts in first gear the
+    /// pedal check clears it.
+    #[test]
+    #[cfg_attr(not(ob_private), ignore = "needs OB_PRIVATE (private captures and saves)")]
+    fn resting_brake_after_the_green_matches_native() {
+        let rows: Vec<Vec<f32>> = crate::testkit::private_str("docs/evidence/start-rev/green-held.tsv")
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.starts_with("race"))
+            .map(|l| l.split('\t').map(|x| x.parse().unwrap()).collect())
+            .collect();
+        let (mut kept, mut cleared) = (0, 0);
+        // Columns: race, frame, ticks, gear, raw, gas, brake, clutch.
+        for w in rows.windows(2) {
+            let (prev, row) = (&w[0], &w[1]);
+            // Same race, and the update ran without the hold (its brake 1).
+            if prev[0] != row[0] || row[6] >= 0.5 {
+                continue;
+            }
+            let mut h = ob_assets::handling::parse_handling(&vec![0u8; 0x1000]);
+            h.race = if row[0] == 1.0 { RaceMode::Drag } else { RaceMode::FreeRoam };
+            let mut car = CarState::new(Vec3::ZERO, 0.0);
+            car.start_race(h.race);
+            car.last_gas = prev[5];
+            let controls = Controls { throttle: row[4], brake: 1.0 / 255.0, ..Default::default() };
+            let p = car.pedals(&h, controls, prev[3] as usize, 6000.0, row[2] / 1800.0);
+            assert!((p.throttle - row[5]).abs() < 1e-6, "frame {}: gas {} vs native {}", row[1], p.throttle, row[5]);
+            assert!((p.brake - row[6]).abs() < 1e-6, "frame {}: brake {} vs native {}", row[1], p.brake, row[6]);
+            if row[6] > 0.0 { kept += 1 } else { cleared += 1 }
+        }
+        assert!(kept >= 20 && cleared >= 15, "kept {kept}, cleared {cleared}");
+    }
+
+    fn replay_start_line(rows: &[Vec<f32>]) {
+        let mut r = vec![0u8; 0x1000];
+        r[0x300..0x304].copy_from_slice(&800.0f32.to_le_bytes());
+        let mut h = ob_assets::handling::parse_handling(&r);
+        h.race = RaceMode::Drag;
+        let mut car = CarState::new(Vec3::ZERO, 0.0);
+        car.start_race(RaceMode::Drag);
+        car.held = true;
+        // Columns: frame, ticks, raw pedal, gas, shown rpm.
+        car.last_gas = rows[0][3];
+        let mut checked = 0;
+        for w in rows.windows(2) {
+            let (prev, row) = (&w[0], &w[1]);
+            let p = car.pedals(
+                &h,
+                Controls { throttle: row[2], ..Default::default() },
+                ob_assets::handling::NEUTRAL,
+                prev[4],
+                row[1] / 1800.0,
+            );
+            assert!((p.throttle - row[3]).abs() < 1e-4, "frame {}: {} vs native {}", row[0], p.throttle, row[3]);
+            checked += 1;
+        }
+        assert!(checked + 1 == rows.len());
+    }
+
     #[test]
     fn scripted_spin_replaces_stale_momentum_and_roundtrips() {
         let mut h = ob_assets::handling::parse_handling(&vec![0u8; 0x1000]);

@@ -76,9 +76,42 @@ pub(super) struct Engine {
     pub(super) cur: [f32; 3],
     pub(super) cur_send: f32,
     pub(super) last: f32,
+    /// The voice's cutoff (0x72403E with HM +0xBC, voice parameter kind 6) and its one-pole low-pass state
+    /// ([`Engine::low_pass`]).
+    pub(super) cutoff: i32,
+    pub(super) lp: Option<f32>,
+}
+
+/// The library's mix rate (0x8B44C6), the rate the voice filter's coefficients are made for.
+const LIBRARY_RATE: f32 = 44100.0;
+
+/// [`Engine::low_pass`] on its own state.
+pub(super) fn voice_low_pass(cutoff: i32, lp: &mut Option<f32>, src: &mut [f32], rate: u32) {
+    let c = cutoff.max(0) as f32;
+    if c / (LIBRARY_RATE * 0.5) >= 1.0 {
+        *lp = None;
+        return;
+    }
+    let a = (2.0 * c).trunc() / LIBRARY_RATE;
+    let b = (1.0 - a).max(0.0).powf(LIBRARY_RATE / rate.max(1) as f32);
+    let a = 1.0 - b;
+    let mut y = lp.unwrap_or(0.0);
+    for s in src {
+        y = y * b + a * *s;
+        *s = y;
+    }
+    *lp = Some(y);
 }
 
 impl Engine {
+    /// The voice filter (0x729EA3 → 0x72D3EC): f = cutoff / (rate · 0.5); from f ≥ 1 the filter is taken out
+    /// (0x72D489: the module freed, its state with it), below it a one-pole low-pass module (0x72AA98, state 0)
+    /// with a = trunc(2 · cutoff) / rate and y = (1 − a) · y₁ + a · x (0x72AABE, 0x72D8B0). The coefficient is
+    /// the library's at its 44.1 kHz; at another mix rate the same pole per second ((1 − a)^(44100 / rate)).
+    pub(super) fn low_pass(&mut self, src: &mut [f32], rate: u32) {
+        voice_low_pass(self.cutoff, &mut self.lp, src, rate);
+    }
+
     fn at(&mut self, k: usize) -> f32 {
         // Filled in place (no allocation in the callback).
         while self.buf.len() <= k {

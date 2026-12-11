@@ -6,4 +6,4 @@ mod write;
 
 pub use context::*;
 mod fresh;
-pub use fresh::{fresh_payload, fresh_profile, fresh_save};
+pub use fresh::{NewCar, fresh_payload, fresh_profile, fresh_save, new_car};

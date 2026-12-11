@@ -12,6 +12,7 @@ pub(super) const TARGETS: &[Target] = &[
     Target::name("mouse_settings", mouse_settings),
     Target::name("mouse_perf", mouse_perf),
     Target::name("mouse_controls", mouse_controls),
+    Target::name("mouse_pause_controls", mouse_pause_controls),
     Target::name("mouse_lists", mouse_lists),
     Target::name("mouse_carlot", mouse_carlot),
 ];
@@ -285,6 +286,46 @@ pub(super) fn mouse_controls(game: &mut Game, _cx: &ShotCtx) -> Result<Mode> {
     anyhow::ensure!(
         matches!(&game.mode, Mode::Menu(Menu::Controls(c)) if c.capturing),
         "a click on it starts the capture"
+    );
+    Ok(std::mem::replace(&mut game.mode, Mode::Explore))
+}
+
+/// Controls in Pause Menu (Controller extra): over the pause's options
+/// (as a race's, no race loaded), a click on the selected Controls icon
+/// opens the Controls page for the pause, and a move then a click on Shift
+/// Up's key there waits for the key.
+pub(super) fn mouse_pause_controls(game: &mut Game, _cx: &ShotCtx) -> Result<Mode> {
+    game.settings.enh.pad.pause_controls = true;
+    game.mode = game.icon_menu(MenuKind::PauseOptions(true));
+    if let Mode::Menu(Menu::Icons(m, _)) = &mut game.mode {
+        m.select_now(m.options.len() - 1);
+    }
+    anyhow::ensure!(
+        matches!(&game.mode, Mode::Menu(Menu::Icons(m, MenuKind::PauseOptions(true))) if m.options.len() == 5),
+        "the pause's options list Controls"
+    );
+    game.mouse_record();
+    let icon = game.mouse_at("UI_PauseOptionsMain", ob_menus::frontend::mouse::STRIP_SELECTED)?;
+    game.mouse_frame(icon, true, 0.0)?;
+    // The click accepts Controls: the package's FORWARD plays, and at its
+    // end the action is taken (as for a key's accept).
+    anyhow::ensure!(
+        matches!(&game.mode, Mode::Menu(Menu::Icons(m, _)) if m.forward.is_some_and(|f| f.1 == Some(Action::PauseSetting(4)))),
+        "a click on Controls accepts it ({})",
+        flow_mode(&game.mode)
+    );
+    game.act(Action::PauseSetting(4), MenuKind::PauseOptions(true))?;
+    anyhow::ensure!(
+        matches!(&game.mode, Mode::Menu(Menu::Controls(c)) if c.pause == Some(true)),
+        "Controls opens the page for the pause"
+    );
+    game.mouse_record();
+    let cell = game.mouse_at("UI_Options_PC_Controller", ob_menus::frontend::mouse::CONTROL_CELL + 4 * 2)?;
+    game.mouse_frame(cell, false, 0.0)?;
+    game.mouse_frame(cell, true, 0.0)?;
+    anyhow::ensure!(
+        matches!(&game.mode, Mode::Menu(Menu::Controls(c)) if c.capturing && c.selected == 4),
+        "a click on Shift Up's key waits for the key"
     );
     Ok(std::mem::replace(&mut game.mode, Mode::Explore))
 }

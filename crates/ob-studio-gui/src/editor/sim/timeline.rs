@@ -270,7 +270,7 @@ fn keys(ctx: &egui::Context, sim: &mut Sim) {
     }
     let (space, left, right, shift) = ctx.input(|i| {
         (
-            i.key_pressed(egui::Key::Space),
+            crate::studio::bindings::pressed(i, "editor.play"),
             i.key_pressed(egui::Key::ArrowLeft),
             i.key_pressed(egui::Key::ArrowRight),
             i.modifiers.shift,

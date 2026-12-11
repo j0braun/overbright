@@ -17,6 +17,7 @@ impl Game {
     /// held camera (after the sounds they would be one tick late).
     pub(crate) fn fe_tick_before_sounds(&mut self) {
         self.icon_forward_tick();
+        self.parts_forward_tick();
         self.garage_tick();
         let tuning_world = self.tuning_menu_over_world();
         self.dyno_camera_update(tuning_world);
@@ -43,6 +44,34 @@ impl Game {
         if self.icon_forward_left().is_some_and(|left| left <= 0.0) {
             self.icon_forward_finish();
         }
+    }
+
+    /// A parts browser's Back waiting on its Event Handler's FORWARD
+    /// (`PartsBrowser::leave_after_forward`): left at FORWARD's end, when
+    /// its 0xE1FDE1D1 reaches the screen.
+    fn parts_forward_tick(&mut self) {
+        if self.parts_forward_left().is_some_and(|left| left <= 0.0)
+            && let Err(e) = self.parts_forward_finish()
+        {
+            log::warn!("parts browser: Back after FORWARD: {e:#}");
+        }
+    }
+
+    /// How long until a parts browser's pending FORWARD ends (ms; None:
+    /// none pending).
+    pub(crate) fn parts_forward_left(&self) -> Option<f32> {
+        let Mode::Menu(Menu::Parts(b)) = &self.mode else { return None };
+        let start = b.leaving()?;
+        let wait = self.game_data.assets.package(b.package).and_then(ob_menus::frontend::screens::forward_ms).unwrap_or(0.0);
+        Some(start + wait - self.now())
+    }
+
+    /// A parts browser's Back after its FORWARD: UI_CustomNeonMain back to
+    /// the specialties strip on Neon (0x55BE00 on 0xE1FDE1D1).
+    pub(crate) fn parts_forward_finish(&mut self) -> Result<()> {
+        let at = screens::SPECIALTIES.iter().position(|c| c.0 == 0x9E).unwrap_or(0);
+        self.mode = self.specialties_browser(at, None);
+        Ok(())
     }
 
     /// How long until a pending FORWARD's end (ms; None: none pending).

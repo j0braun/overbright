@@ -293,3 +293,58 @@ fn the_summary_and_the_off_hint_reach_the_default_log() {
     assert!(text.contains("car sounds: a Car Sound Tuner install is in the game folder; the 2004 car sounds are used"), "{text}");
     assert!(text.contains("car sounds: Car Sound Tuner data from scripts/CarSoundData ("), "{text}");
 }
+
+/// A pack's record that plays one recording over another car's bank (`UseDualGinsu= 0`, the bank of another sound
+/// id, fixed gains 0.6 / 0.4: an engine sound pack's Civic at the Street level). Off the throttle the executable
+/// takes the fixed gains (0x4701A0), and the recording's cutoff HM +0xBC falls to the record's `Unk2` (500): the
+/// original low-passes the recording there (0x72403E), so off the throttle the pack's engine is muffled instead of
+/// a bright second engine over the bank. Captured in the original with the same record and recording
+/// (docs/evidence/tuner-lift): on the throttle HM +0x7C / +0x80 about 5 500 / 31 000 (gains 0.29 / 0.71) and
+/// +0xBC 23 920 (the camera cutoff), released 11 366 / 17 407 / +0x84 0 and +0xBC 500.
+#[test]
+fn a_single_recording_record_off_the_throttle_plays_as_the_original() {
+    let f = Folder::new();
+    f.tuner().put(
+        "scripts/CarSoundData/EngineData/23.ini",
+        "[EngineData]\r\nMainRAMBankName=CAR_02_ENG_MB_EE.abk\r\nAuxRAMBankName=CAR_02_ENG_MB_SPU.abk\r\nCarID= 2\r\n\
+GinsuAccel=GIN_B16A2_Street.gin\r\nUseDualGinsu= 0\r\nGinsuDecelID= 36\r\nAccelFromIdleID= 1\r\nMaxRPM= 9035.000000\r\n\
+MinRPM= 1645.000000\r\nAEMSVol= 18500\r\nGinsuAccelVol= 42500\r\nAccelDeltaRPMThreshold= 150.000000\r\n\
+AEMSMixLRPM= 0.200000\r\nGinsuMixLRPM= 0.800000\r\nAEMSMixSRPM= 0.300000\r\nGinsuMixSRPM= 0.700000\r\n\
+UnkFloat1= 0.600000\r\nUnkFloat2= 0.400000\r\nUnk2= 500\r\n",
+    );
+    set(Some(load(&f.0, &[]).expect("the tuner's data")));
+    use crate::audio::engine_chain::{EngineInput, HybridMotor};
+    let mut h = HybridMotor::new(23);
+    assert!(!h.rec80().hybrid);
+    assert_eq!(h.abk_path(), "SOUND/ENGINE/CAR_02_ENG_MB_EE.abk");
+    let input = |throttle: f32, rpm: f32| EngineInput {
+        throttle,
+        rpm,
+        idle_rpm: 1000.0,
+        max_rpm: 8000.0,
+        gear: 3,
+        mph: 60.0,
+        up_rpm: 7800.0,
+        ..Default::default()
+    };
+    let dt = 1.0 / 60.0;
+    h.set_engine_cutoff(23920);
+    // On the throttle, the rpm climbing slowly (the 3rd gear).
+    let mut rpm = 4000.0;
+    for _ in 0..180 {
+        rpm += 15.0;
+        h.update(&input(1.0, rpm), dt);
+    }
+    assert!(h.gain_a < 0.35 && h.gain_b > 0.65, "on the throttle: the recording leads ({} / {})", h.gain_a, h.gain_b);
+    assert_eq!(h.gin_cutoff(), 23920, "on the throttle: 24000 limited by Engine +0x138");
+    // Released: the rpm falls.
+    for _ in 0..120 {
+        rpm -= 20.0;
+        h.update(&input(0.0, rpm), dt);
+    }
+    assert_eq!(h.out[..3], [11366, 17407, 0], "released: the original's HM +0x7C / +0x80 / +0x84");
+    assert!((h.gain_a - 0.6).abs() < 1e-6 && (h.gain_b - 0.4).abs() < 1e-6);
+    assert_eq!(h.voices(18236, 1645.0).1[1], 0, "no second recording");
+    assert_eq!(h.gin_cutoff(), 500, "released: the recording is low-passed at the record's Unk2");
+    set(None);
+}

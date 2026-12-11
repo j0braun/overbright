@@ -396,22 +396,16 @@ pub fn calibration_band(
 const DETAIL_CHARS: usize = 100;
 const DETAIL_SCALE: f32 = 0.5;
 
-/// The detail line under the list (a clone addition): `text` wrapped
-/// into at most two lines on the list's last two row slots (12, 13, never
-/// shown as rows: [`VISIBLE`] is 8), left on the title master's column
-/// below the eighth row, smaller than the rows and unhighlighted.
-fn detail_lines(package: &super::feng::Package, state: &mut ScreenState, text: &str, visible: usize, max_lines: usize) {
-    let Some((tl, ts)) = master_box(package, TITLE_MASTER) else {
-        return;
-    };
+/// `text` wrapped as [`detail_lines`] lays it out, and whether words were
+/// left out because it needs more than `max_lines` lines.
+pub(crate) fn wrap_detail(text: &str, max_lines: usize) -> (Vec<String>, bool) {
+    let width = if max_lines == 4 { DETAIL_CHARS - 6 } else { DETAIL_CHARS };
     let mut lines = vec![String::new()];
     for word in text.split_whitespace() {
         let last = lines.last_mut().unwrap();
-        if !last.is_empty()
-            && last.len() + 1 + word.len() > if max_lines == 4 { DETAIL_CHARS - 6 } else { DETAIL_CHARS }
-        {
+        if !last.is_empty() && last.len() + 1 + word.len() > width {
             if lines.len() == max_lines {
-                break;
+                return (lines, true);
             }
             lines.push(String::new());
         }
@@ -421,6 +415,18 @@ fn detail_lines(package: &super::feng::Package, state: &mut ScreenState, text: &
         }
         last.push_str(word);
     }
+    (lines, false)
+}
+
+/// The detail line under the list (a clone addition): `text` wrapped
+/// into at most two lines on the list's last two row slots (12, 13, never
+/// shown as rows: [`VISIBLE`] is 8), left on the title master's column
+/// below the eighth row, smaller than the rows and unhighlighted.
+fn detail_lines(package: &super::feng::Package, state: &mut ScreenState, text: &str, visible: usize, max_lines: usize) {
+    let Some((tl, ts)) = master_box(package, TITLE_MASTER) else {
+        return;
+    };
+    let lines = wrap_detail(text, max_lines).0;
     for (k, line) in lines.iter().enumerate() {
         // The list's spare rows: 12 and 13; the settings page's four lines take 10
         // to 13 (the package has no fourteenth row).

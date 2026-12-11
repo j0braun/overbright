@@ -23,6 +23,16 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 . "$HERE/../lib/common.sh"
 ck_local_env
+# NFSU2_ROOT unset (the caller did not export it, and this tree has no scripts/local.env: it is git-ignored, so a fresh
+# worktree has none): take the machine's file from this tree, else from the main worktree of the same repository.
+if [ -z "${NFSU2_ROOT:-}" ]; then
+  for f in "$REPO/scripts/local.env" "$(dirname "$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")/scripts/local.env"; do
+    if [ -f "$f" ]; then
+      . "$f" || ck_die "error while sourcing $f"
+      if [ -n "${NFSU2_ROOT:-}" ]; then CK_LOCAL_ENV=$f; export CK_LOCAL_ENV; echo "gate: NFSU2_ROOT was not set; took it from $f"; break; fi
+    fi
+  done
+fi
 G=${1:?usage: gate.sh OUTDIR BASE [extreme]}; B=${2:?usage: gate.sh OUTDIR BASE [extreme]}
 ck_need_root
 ck_need_tools rsync git tar md5sum python3 cargo
@@ -159,7 +169,7 @@ if [ -n "${ASSET_LAYER:-}" ] && [ "$ASSET_LAYER" != 0 ]; then
   echo "gate: asset layer on: the new binary reads through base set $NFSU2_BASE"
 fi
 TMPDIR="$GT" OB_PRIVATE="$PRIV" PERF_WORK=$PW GATES=$GATES_RUN scripts/perf/perf.sh parity "$G/parity" "$G/a/game" "$G/b/game" > "$G/parity.log" 2>&1; PRC=$?
-grep -E '^(FAIL: |images|window|enhanced|shots|audio|sim|rate|RATE|PARITY)' "$G/parity.log" | cut -c1-240
+grep -E '^(FAIL: |images|window|enhanced|shots|  shot |audio|sim|rate|RATE|PARITY)' "$G/parity.log" | cut -c1-240
 if [ -n "${NFSU2_BASE:-}" ]; then
   # Every new-side run read through the layer (the exit line), none fell back because the set was refused.
   NL=$(find "$G/parity/new" -maxdepth 1 -name '*.log' | wc -l); LL=$(grep -l '^asset layer: .* from base set' "$G/parity/new"/*.log 2> /dev/null | wc -l)

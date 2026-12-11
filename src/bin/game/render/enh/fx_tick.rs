@@ -157,6 +157,8 @@ impl Game {
                 rain: d.weather.amount,
                 set: sky.set,
                 morph: sky.morph,
+                // (Set by the renderer's tick: `sky_ng::CloudState`.)
+                clouds: Default::default(),
             }),
             opts: ts.enh_options(),
         };

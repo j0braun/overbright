@@ -113,6 +113,14 @@ pub const PAUSE_OPTIONS_MENU: [IconOption; 4] = [
     opt(fe_ids::PAUSE_SETTING_3_AND_SETTING_3_ICON, fe_ids::TXT_PLAYER, Action::PauseSetting(3)),
 ];
 
+/// Clone extra (Controls in Pause Menu, docs/playing/controller-support.md):
+/// the fifth option UI_PauseOptionsMain gets after Player, UI_OptionsMain's
+/// own Controls (icon and label as 0x4B6380 builds them, class 0x7918D8 →
+/// 0x49A6A0: category 4). The original's 0x4C3000 builds the four above
+/// only, and its 0x4A7EF3 opens UI_PauseOptions on any category; the clone
+/// opens UI_Options_PC_Controller on 4.
+pub const PAUSE_CONTROLS_OPTION: IconOption = opt(fe_ids::SETTING_4_ICON, fe_ids::TXT_CONTROLS, Action::PauseSetting(4));
+
 /// UI_ChooseCustomizeCategory (built by 0x520D70; class 0x556650): in
 /// game mode 0x100 with a car first "Car Lot"; "Change Body Parts",
 /// "Change Performance Parts", "Change Paint / Vinyls" (unless 0x83898C

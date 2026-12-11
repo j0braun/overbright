@@ -145,6 +145,7 @@ pub(crate) fn qol_rows(s: &Settings) -> Vec<Row> {
         row(RowId::OverlayScale, OVERLAY_SCALE, Kind::Cycle, Some(Value::Owned(format!("{}%", s.overlay.scale)))),
         row(RowId::OverlayLog, OVERLAY_LOG, Kind::Cycle, on_off(s.overlay.csv)),
         row(RowId::ReloadPacks, RELOAD_PACKS, Kind::Cycle, on_off(e.reload_packs)),
+        row(RowId::OwnMusic, OWN_MUSIC, Kind::Cycle, on_off(e.own_music)),
         // See docs/playing/controller-support.md.
         row(RowId::PadLayout, PAD_LAYOUT, Kind::Cycle, Some(pad_layout_value(e.pad.layout))),
         row(
@@ -182,9 +183,17 @@ pub(crate) fn qol_rows(s: &Settings) -> Vec<Row> {
                 .to_string(),
             ),
         ),
+        row(
+            RowId::PadKbSteer,
+            PAD_KB_STEER,
+            Kind::Cycle,
+            Some(Value::Text(ob_settings::pad::extras::KB_STEER_NAMES[usize::from(e.pad.kb_steer).min(2)])),
+        ),
         row(RowId::PadPauseOnDisconnect, PAD_PAUSE_ON_DISCONNECT, Kind::Cycle, on_off(e.pad.pause_on_disconnect)),
         row(RowId::PadSafeBind, PAD_SAFE_BIND, Kind::Cycle, on_off(e.pad.safe_bind)),
         row(RowId::PadSticksQuit, PAD_STICKS_QUIT, Kind::Cycle, on_off(e.pad.sticks_quit)),
+        row(RowId::PadPauseControls, PAD_PAUSE_CONTROLS, Kind::Cycle, on_off(e.pad.pause_controls)),
+        row(RowId::PadStickShift, PAD_STICK_SHIFT, Kind::Cycle, on_off(e.pad.stick_shift)),
     ]
 }
 
@@ -341,7 +350,7 @@ pub fn detail(category: Category, id: RowId, s: &Settings) -> Option<String> {
             "Holds full-screen bright flashes to a quarter of their strength. Off: as the original."
         }
         RowId::PadLayout => {
-            "Auto (default): Modern for pads known as standard gamepads (Xbox, PlayStation, Switch Pro, Steam Deck…), Original for older DirectInput-style pads, wheels and pads with your own Original bindings in this profile. Modern: any pad as a standard one: right trigger throttle, left trigger brake (analog), left stick steers, A nitrous, X handbrake, B look back, Y camera, bumpers shift, Start pause, Back world map, d-pad up Enter Race / Shop and down Read SMS; in menus A select, B back, bumpers page, the d-pad edits the profile name; help-bar names of your pad. Original: the pad as Windows and the original game present it (on many pads the triggers do nothing). A device setting: Restore Native and the presets leave it."
+            "Auto: Modern for standard gamepads (Xbox, PlayStation…), Original for older pads, wheels and pads with your own bindings. Modern: right trigger throttle, left trigger brake, stick steers, A nitrous, X handbrake; in menus A select, B back. Original: as the original game (triggers often do nothing)."
         }
         RowId::PadDeadzone => "Stick travel around the centre that reads as centred, the rest rescaled. Native: 0%.",
         RowId::PadTriggerDeadzone => "Trigger travel that reads as released, the rest rescaled. Native: 0%.",
@@ -354,6 +363,9 @@ pub fn detail(category: Category, id: RowId, s: &Settings) -> Option<String> {
         RowId::PadRumble => {
             "Pad rumble for bumps and hits, rough ground, nitrous and gear changes, after the original's wheel force feedback. Off: as the original (no rumble on a pad)."
         }
+        RowId::PadKbSteer => {
+            "Ramps the steering keys and the d-pad in instead of full lock at once; lets you hold a gentler line without tapping. Smooth: full lock in 0.12 s; Smoother: 0.25 s. Sticks and wheels are not affected. Original: exactly as the original game."
+        }
         RowId::PadPauseOnDisconnect => {
             "Pauses the race or free roam when the pad that drives is unplugged. Off: as the original."
         }
@@ -362,6 +374,12 @@ pub fn detail(category: Category, id: RowId, s: &Settings) -> Option<String> {
         }
         RowId::PadSticksQuit => {
             "On the main menu, pressing both sticks together (L3 + R3) asks Are you sure you want to quit?, as the Q key does. Off: as the original (no pad shortcut)."
+        }
+        RowId::PadPauseControls => {
+            "A race's pause options list Controls after Player: change keys and pad buttons without leaving the race; they work as soon as you resume. Off: as the original (Controls only from the main menu)."
+        }
+        RowId::PadStickShift => {
+            "Push the right stick up to shift up and pull it down to shift down (manual transmission), as well as the bound buttons. The stick's vertical axis then no longer brakes or accelerates, whatever the layout. Off: as the original (the right stick does not shift)."
         }
         RowId::PerfOverlay => {
             "The performance overlay shown at start: Minimal (FPS and frame times), Standard (lows, frame-time graph, CPU, GPU, memory) or Full (cores, threads, I/O, pacing, GPU passes). F3 cycles the layouts at any time, Shift+F3 hides it. Off: hidden until F3."
@@ -376,6 +394,9 @@ pub fn detail(category: Category, id: RowId, s: &Settings) -> Option<String> {
         }
         RowId::ReloadPacks => {
             "Watches the HD UI pack and the world and car texture packs: a changed, added or removed image shows within a second, without a restart; Ctrl+R reloads them all. The HD UI and World Texture Pack rows then apply at once. Off: packs are read at startup."
+        }
+        RowId::OwnMusic => {
+            "Plays your own songs (MP3, Ogg Vorbis, FLAC or WAV files) from the music folder in Overbright's data folder where the game would play an EA Trax song, in the order of its playlist.txt or by name. Off: EA Trax, as the original."
         }
         RowId::GenerateTexturePack => {
             use ob_assets::upscale_pack::JobStatus;

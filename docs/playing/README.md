@@ -10,6 +10,7 @@ Pages for players: starting the game, the settings, and what differs from the or
 | [Updating Overbright](updates.md) | The update check (asked once, off until you allow it), installing a new version, and going back to the old one. |
 | [Troubleshooting and bug reports](../troubleshooting.md) | What to try when the game does not start or stops; the support file. |
 | [Where Overbright keeps its files](platform-dirs.md) | Saves, settings, the cache, the log file, and how the game folder is found. |
+| [Starting from RecompLauncher](recomplauncher.md) | What the `recomplauncher.json` in each release passes on: the game folder, the data folder, saves and logs. |
 | [Overbright on Windows](platform-windows.md) | The graphics API, shader compiler and frame pacing on Windows. |
 | [Region](region.md) | The North American and European editions and what differs between them. |
 
@@ -28,6 +29,7 @@ Pages for players: starting the game, the settings, and what differs from the or
 | [Replay cameras](replay-cameras.md) | The automatic replay camera compared with the original. |
 | [Photo mode](photo-mode.md) | A free camera around your car and large pictures. |
 | [Mark This Spot](mark-spot.md) | A key that writes where you are (position, camera, settings) to a file for a bug report. |
+| [Your own music](own-music.md) | Your own songs in place of EA Trax: the music folder, the formats, the playlist. |
 | [Performance overlay](perf-overlay.md) | Frame rate, frame times and GPU readings on screen. |
 
 ## Optional graphics settings

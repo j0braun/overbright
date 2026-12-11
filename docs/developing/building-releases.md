@@ -31,10 +31,10 @@ The shipped game has no developer harness. `--no-build` reuses `<out>/build` fro
 
 | `overbright-<version>-linux-x86_64.tar.gz` | `overbright-<version>-windows-x86_64.zip` |
 |---|---|
-| `overbright` (the launcher), `game`, `overbright-editor` (the map editor, a preview), `overbright-studio` (Studio, a preview), `overbright-studio-cli` (its command-line tool) | `overbright.exe` (the launcher), `game.exe`, `overbright-editor.exe`, `overbright-studio.exe`, `overbright-studio-cli.exe` |
+| `overbright` (the launcher), `game`, `overbright-studio` (Studio with the map editor, a preview), `overbright-studio-cli` (its command-line tool) | `overbright.exe` (the launcher), `game.exe`, `overbright-studio.exe`, `overbright-studio-cli.exe` |
 | `README.txt`, `LICENSE`, `THIRD-PARTY-NOTICES.md` | `README.txt`, `LICENSE.txt`, `THIRD-PARTY-NOTICES.md` (CRLF) |
 | `THIRD-PARTY-LICENSES.txt` (crates + Rust std, Linux build) | `THIRD-PARTY-LICENSES.txt` (crates + Rust std + mingw-w64 runtime + libgcc) |
-| `overbright.desktop`, `overbright.png` (256 px icon) | (optional, `DXC_DIR`: `dxcompiler.dll`, `dxil.dll`, `LICENSE-DXC.txt`) |
+| `overbright.desktop`, `overbright.png` (256 px icon), `recomplauncher.json` | `recomplauncher.json` (the same file; [RecompLauncher](../playing/recomplauncher.md)); (optional, `DXC_DIR`: `dxcompiler.dll`, `dxil.dll`, `LICENSE-DXC.txt`) |
 
 Each archive has one top folder named like the archive. `<version>` is `git describe --tags --always` of the
 commit, without the `v` of a tag such as `v0.2.1`: tag the commit first (`git tag v0.2.1 <commit>`) to get a
@@ -60,7 +60,8 @@ readable version (`0.2.1`).
   launcher; `ob-studio-gui`: the map editor); each crate's name, version, licence expression and
   whether it is linked or only used at build time (proc-macros), then every distinct licence text from the
   crates' own sources (LICENSE*, COPYING*, NOTICE*, ...; identical texts once, with their users). A crate
-  without a file gets its licence's standard text (MIT: with the manifest's authors). The script fails when
+  without a file gets its licence's standard text (MIT: with the manifest's authors; MPL-2.0 and others no crate
+  of the tree ships: the copy in `scripts/release/licenses/<SPDX id>.txt`). The script fails when
   an expression cannot be met with GPL-3.0-or-later-compatible licences, a crate is not from crates.io, or a
   text is missing. Appended from the build image: the Rust standard library's notices
   (`COPYRIGHT-library.html` as text, with the licence texts it names) and, for Windows, the statically linked
@@ -87,10 +88,10 @@ into the binaries: `--no-build` keeps the one of the earlier build, so a changed
 | `check_pe.py --gui` (every exe; `overbright-studio-cli.exe` without `--gui`: a console program) | system DLLs only, GUI subsystem, icon + version + manifest resources, no home paths |
 | `game --selftest` / `--dev-harness` | the developer harness is not in the shipping game (usage error, rc 2) |
 | `no harness strings` | the harness's flags and variables are absent (both games) |
-| `game --version`, `game --check-game $NFSU2_ROOT`, `overbright-editor --version`, `overbright-studio --version`, `overbright-studio-cli --version` | the unpacked Linux game, editor and Studio run with an empty HOME |
+| `game --version`, `game --check-game $NFSU2_ROOT`, `overbright-studio --version`, `overbright-studio-cli --version` | the unpacked Linux game and Studio run with an empty HOME |
 | `overbright --render about` | the launcher draws with an empty HOME, no GPU (`VK_ICD_FILENAMES=/nonexistent`) and no display |
 | `nothing written to HOME` | those runs leave the player's home alone |
-| Wine: `game.exe --version`, `overbright-editor.exe --version`, `overbright-studio.exe --version`, `overbright-studio-cli.exe --version`, `overbright.exe --render about` | the Windows programs start (private prefix in `<out>/wine/`, private Xvfb: `PKG_DISPLAY` or a free one; `WAYLAND_DISPLAY` unset) |
+| Wine: `game.exe --version`, `overbright-studio.exe --version`, `overbright-studio-cli.exe --version`, `overbright.exe --render about` | the Windows programs start (private prefix in `<out>/wine/`, private Xvfb: `PKG_DISPLAY` or a free one; `WAYLAND_DISPLAY` unset) |
 
 `--plant home-binary|file` proves the checks bite: it plants a home path at the end of `game.exe` or a tool
 binary into the Linux folder after assembling, and the run must end in `PACKAGE: FAIL`.

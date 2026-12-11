@@ -54,12 +54,12 @@ filter (all / changed / costly), **Reset Group to Native** for each group and
 **Restore Native** for everything. Values are stored in the options file as
 `enh.*` lines, written only when they differ from the original's.
 
-Count, for developers: the page has **88 rows** in 8 groups: 87 stored options and 1 action
-button (Generate Texture Pack). Of those options, 79 appear as an entry in the
+Count, for developers: the page has **89 rows** in 8 groups: 88 stored options and 1 action
+button (Generate Texture Pack). Of those options, 80 appear as an entry in the
 F3 overlay's Deviations rows and the crash reports' "deviations on" line; the other 8 are the four
 overlay diagnostics, Lighting Strength and the three HDR calibration values,
 which have no entry of their own. The code's tests set every option away from
-the original's value and assert **81** entries: the rows' own plus two extra entries from the
+the original's value and assert **82** entries: the rows' own plus two extra entries from the
 Detail Distance row (it covers three stored values). The Display page's Aspect
 Ratio and Vsync Off Mode add two more entries outside the hub. The
 legacy Reversed-Z row is hidden unless something switched it on.
@@ -166,7 +166,7 @@ Where and when it rains stays the original's.
 | Save Backups | 0 | Keeps the last N copies of a profile before each save |
 | Crash Reports | Off | A crash writes a local report; nothing leaves the machine |
 
-### 3.7 Controller (9)
+### 3.7 Controller (12)
 | Option | Default | What it changes |
 |---|---|---|
 | Controller Layout | Auto (see section 2) | Original, Modern or Auto |
@@ -175,17 +175,21 @@ Where and when it rains stays the original's.
 | Stick Saturation | 100% | Where the stick reaches full deflection |
 | Steering Linearity | 1.00 | Steering response curve |
 | Rumble | Off | Low, Medium or High: the pad shakes on crashes, bumps and hard speed changes (the original has no rumble for XInput pads) |
+| Keyboard Steering | Original | Smooth or Smoother: the steering keys and the d-pad ramp the steering in and out instead of full lock at once (the original: a held key is full lock at once; sticks and wheels are not affected) |
 | Pause on Disconnect | Off | Pauses a race or free roam when the driving pad is unplugged |
 | Safe Axis Binding | Off | Capturing an axis on the Controls page keeps the roles of the other axes (the original clears them) |
 | Quit with Both Sticks | Off | Pressing both sticks (L3 + R3) together on the main menu asks the quit question, as the Q key does (the original has no pad shortcut) |
+| Controls in Pause Menu | Off | A race's pause options list Controls after Player and open the Controls page over the paused race (the original offers Controls from the main menu only) |
+| Right Stick Shifting | Off | Pushing the right stick up shifts up, pulling it down shifts down, besides the bound inputs; the stick's vertical axis then no longer drives the pedals (the original binds axes only to steering and the pedals) |
 
-### 3.8 Packs (4)
+### 3.8 Packs (5)
 | Option | Default | What it changes |
 |---|---|---|
 | HD UI + Maps | Off | Uses an installed HD interface and detailed-map pack (needs a restart) |
 | Reload Packs When Changed | Off | Reloads pack files live when they change |
 | World Texture Pack | Off | Sharper world and car textures: an imported pack or one generated from your files |
 | Generate Texture Pack | Action | Builds the texture pack from your game files |
+| Your Own Music | Off | Your own songs (MP3, Ogg Vorbis, FLAC, WAV) from the `music` folder in Overbright's data folder play where the game would play an EA Trax song ([own-music.md](own-music.md)); off, EA Trax plays as in the original |
 
 Settings that apply later: Smooth Car Shapes and Fix Original Model Errors on
 the next car load; Traffic Density on the next free-roam load; the texture

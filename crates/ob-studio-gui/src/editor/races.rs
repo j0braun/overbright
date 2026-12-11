@@ -634,35 +634,37 @@ impl Races {
             return;
         }
         use egui::Key;
-        let pressed = |k: Key| ctx.input(|i| i.key_pressed(k) && i.modifiers.is_none());
+        let pressed = |id: &str| ctx.input(|i| crate::studio::bindings::pressed(i, id));
         if self.dragging.is_some() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape)) {
             self.cancel_drag(s);
             return;
         }
-        if pressed(Key::Delete) {
+        if pressed("editor.delete") {
             self.delete_selected(s);
         }
         let n = s.race.and_then(|k| s.session.map.races.get(k)).map_or(0, |r| r.checkpoints.len());
-        if n > 0 && (pressed(Key::OpenBracket) || pressed(Key::CloseBracket)) {
+        if n > 0 && (pressed("editor.prev_checkpoint") || pressed("editor.next_checkpoint")) {
             let cur = match s.point {
                 Some(RacePoint { part: RacePart::Checkpoint, index }) => index,
                 _ => 0,
             };
-            let next = if pressed(Key::OpenBracket) { (cur + n - 1) % n } else { (cur + 1) % n };
+            let next = if pressed("editor.prev_checkpoint") { (cur + n - 1) % n } else { (cur + 1) % n };
             s.point = Some(RacePoint { part: RacePart::Checkpoint, index: next });
         }
     }
 
-    /// The hint under the viewport for the current tool.
-    pub fn hint(&self) -> &'static str {
+    /// The hint under the viewport for the current tool (the keys as set).
+    pub fn hint(&self) -> String {
+        use crate::studio::bindings::label;
+        let (del, prev, next) = (label("editor.delete"), label("editor.prev_checkpoint"), label("editor.next_checkpoint"));
         match self.tool {
-            Tool::Select => "Click a point to select · drag: move · Del: remove · [ ] previous / next",
-            Tool::Checkpoint => {
-                "Click road: place checkpoint · Shift+click on the route: insert · drag: move · Del: remove · [ ] previous / next"
-            }
-            Tool::Grid => "Click road: add a grid slot, or move the selected one · Del: remove",
-            Tool::Start => "Click road: start line, facing the first checkpoint",
-            Tool::Finish => "Click road: finish line (sprint); a circuit finishes at its start",
+            Tool::Select => format!("Click a point to select · drag: move · {del}: remove · {prev} {next} previous / next"),
+            Tool::Checkpoint => format!(
+                "Click road: place checkpoint · Shift+click on the route: insert · drag: move · {del}: remove · {prev} {next} previous / next"
+            ),
+            Tool::Grid => format!("Click road: add a grid slot, or move the selected one · {del}: remove"),
+            Tool::Start => "Click road: start line, facing the first checkpoint".to_string(),
+            Tool::Finish => "Click road: finish line (sprint); a circuit finishes at its start".to_string(),
         }
     }
 

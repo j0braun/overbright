@@ -306,6 +306,14 @@ fn racer_route_step(
         let travel = ob_sim::ai::route::travel(state.speed(), state.velocity, state.forward());
         route.update(routes, state.position, state.speed(), travel, h.performance_class, suv, accel);
         std::mem::swap(&mut route.rng, field_rng);
+        // A road-node search in that update (0x42CDC0) resets the lane
+        // record outside drag (0x413860, race kind 1 from 0x408330).
+        if route.take_searched()
+            && !race_type.drag()
+            && let Some(a) = r.actions.as_mut()
+        {
+            a.actions.reset_lane_record();
+        }
         // The catch-up option (0x89E7F8): every race type's defaults
         // (0x4FEF80 … 0x4FF160, through 0x526990) clear it and only the
         // Quick Race set-ups (0x526730 / 0x526840, 0x53F160 …, 0x601E34)

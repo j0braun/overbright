@@ -853,6 +853,7 @@ use ob_settings::pad::extras;
 pub mod ff;
 pub mod ff_out;
 pub mod host;
+pub mod ramp;
 pub mod worker;
 pub mod xinput;
 

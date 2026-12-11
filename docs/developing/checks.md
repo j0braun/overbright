@@ -32,7 +32,7 @@ scripts/checks/memsoak.sh <game> <outdir>       # the memory soak: shops, car ch
 scripts/checks/fuzz.sh                           # the fuzz smoke: every parser target on mutated inputs (docs/developing/fuzzing.md; FUZZ_SECS, FUZZ_ITERS, FUZZ_ONLY)
 scripts/checks/release_check.sh [outdir]          # the shipping binary (no dev-harness): no harness strings, harness flags give the usage error
 scripts/checks/resolutions.sh <outdir> [game]    # the resolution matrix, every size x aspect option x 15 screens (docs/notes/graphics/resolutions.md; RES_SET=family|all, RES_MOUSE=1, RES_REPORT_ONLY=1)
-scripts/checks/editor_shots.sh <outdir> [editor]  # the map editor's shot matrix, headless (EDITOR_SET=all|family, EDITOR_SIZES; "Editor shots")
+scripts/checks/studio_shots.sh <outdir> [studio]  # Studio's Home, World and Races shot matrix, headless (STUDIO_SET=all|family, STUDIO_SIZES; "Studio shots")
 scripts/checks/wine_smoke.sh <outdir> [game]     # the Windows dev-harness game.exe under Wine (report-only in full; "Wine smoke")
 scripts/checks/traffic_harness.sh <outdir> [bin]  # the traffic harness, this game only: free roam standing and with the scripted player, statistics (report-only, in no set; docs/traffic-harness.md)
 scripts/checks/wine_smoke.sh --selfcheck <outdir> [game]   # every Wine smoke check on a broken input: each must fail
@@ -395,7 +395,14 @@ A step that did not run never counts as passed:
   sets that were run and the sets on either side; a set with no frames on a
   side (MISSING), a failed side run (rc ≠ 0 or a panic line on either side)
   or a pixdiff failure (a frame missing on one side, over the limits) fails;
-  zero sets compared fails. shots: either side's rc / panic, a missing PNG
+  zero sets compared fails. A set whose runs were clean but whose frames
+  differ by a flake's size (every differing frame at most `IMG_EVID_PIXELS`,
+  default 10000, pixels) is run once more on both sides, each a fresh process
+  with its side's cache: reruns that agree make it `FLAKY` (the line says
+  which first run differed from its own rerun; not counted; the evidence
+  folder keeps all four sides' frames and logs, a bug to chase), reruns that
+  differ too, or a rerun that fails, keep it a failure. `IMG_RERUN=0` turns
+  the rerun off. shots: either side's rc / panic, a missing PNG
   or a real difference fails; an empty `SHOTS` fails. audio: rc, missing
   WAV, difference. sim: rc on either side, no hash table from NEW,
   difference. Unknown gate names stop the run.
@@ -554,11 +561,12 @@ The cheap lint steps (provenance, evidence, crate layers, layering, re-exports, 
 | `tests` | its own crate (the affected set) |
 | `bin`: build of the game binary, harness check, selftest, prepare, fast shots, the four flows | the game library `nfsu2` and everything it depends on |
 | `parity.images`, `.window`, `.enhanced`, `.shots`, `.audio`, `.sim`, `.rate` (`perf.sh parity` and its two release builds) | the same |
-| `editor_shots` (`EDITOR_SHOTS=1`) | `ob-studio-gui` and its dependencies |
+| `studio_shots` (`STUDIO_SHOTS=1`) | `ob-studio-gui` and its dependencies |
 
 The table is `scripts/checks/scope-parts.txt` (`@package` = the package and its dependency closure). Because the affected set
 is transitive, any change to a game crate reaches `nfsu2` and so every game part; a Studio-only change (`ob-studio`,
-`ob-studio-gui`, `ob-look`) reaches none of them.
+`ob-studio-gui`, `ob-look`) reaches none of them. The one program such a build still makes is the game itself (as a plain build,
+without the developer harness): the Studio tests that record runs start it from the build's folder.
 
 **Everything runs** (scope `all`) when: `CHECKS_SCOPE=all`; the diff is empty; the checkout is on `master`, `main` or a
 `release*` branch; the base is a folder; or any changed file is not a `.rs` file in a crate's `src/`, `tests/` or
@@ -626,7 +634,7 @@ pixdiff compares. Every case must give the expected verdict (the count is on the
 
 | gate | must pass | must fail |
 |---|---|---|
-| perf.sh parity | identical stubs; a renamed target with `SHOT_BASE_MAP` | dump set missing on new; zero dump sets; a set on new only; differing frame (images, window); new or base side run rc 1; shot panic / missing PNG / different / rc; `SHOTS=` empty; a renamed target without the map, or different; WAV differs; state hash differs / missing / flow rc / flow panic; unknown gate |
+| perf.sh parity | identical stubs; a renamed target with `SHOT_BASE_MAP`; a dump set that differs once only (FLAKY, evidence kept) | dump set missing on new; zero dump sets; a set on new only; differing frame (images, window), also after a rerun; a once-only flake with `IMG_RERUN=0`; new or base side run rc 1; shot panic / missing PNG / different / rc; `SHOTS=` empty; a renamed target without the map, or different; WAV differs; state hash differs / missing / flow rc / flow panic; unknown gate |
 | shot_renames.py | the gate's pick: a base target, an exact and a prefix rename, a target the base lacks left out | |
 | perf.sh rate | rate-independent hashes; rate-dependent hashes or images give exit 3 under a policy that reports them | hashes or images depend on the rate (counted, exit 1); a jittered run ends short; a run fails; the self-test injection is missed |
 | checks.sh | `shots` (DET=1), `fast` with two shots | `shots` without targets; shot panic / rc / nondeterministic / no PNG; empty or missing fast list; flow panic / rc; no NFSU2_ROOT |
@@ -636,7 +644,7 @@ pixdiff compares. Every case must give the expected verdict (the count is on the
 | halo.sh | in a tree without the private set and no `OB_PRIVATE`: exit 3 with the SKIP line naming the set | with the save in `$OB_PRIVATE` a failing bench (the check ran) |
 | lavapipe.sh | llvmpipe adapter | hardware adapter; no adapter line; panic; (no ICD → rc 3) |
 | matrix.sh | clean | panic line |
-| wine_smoke.sh `--env-check` | the script as it is | copies of it whose windowed wrapper keeps `NFSU2_HEADLESS_ONLY`, keeps the caller's `DISPLAY` or `WAYLAND_DISPLAY`, or whose headless runs do not set the guard |
+| wine_smoke.sh `--env-check` | the script as it is | copies of it whose windowed wrapper keeps `NFSU2_HEADLESS_ONLY`, keeps the caller's `DISPLAY` or `WAYLAND_DISPLAY` or names no `NFSU2_AUDIO_HOST=none`, whose headless runs do not set the guard, or whose Wine runs keep a Wine sound driver |
 
 ## Rate gate v2 (on by default, `RATE=strict`)
 
@@ -826,29 +834,30 @@ one key at once, the bound and the key's inputs.
 The other builds in a gate are of the new tree (the checks' build, the new binary, the asset layer's import tool with
 `ASSET_LAYER=1`), which differ from gate to gate, so they are not cached here.
 
-## Editor shots (`editor_shots.sh`)
+## Studio shots (`studio_shots.sh`)
 
-The map editor (`overbright-editor`, docs/modding/map-editor.md) draws its whole window off-screen with `--shot`; this
-step runs it on three screens at the sizes of the resolution matrix (`resolutions.py`'s `MATRIX`; `EDITOR_SET=family`:
-its `FAMILY_SET`) plus `2560x1440@1.5` and `3840x2160@2` (display scales; `EDITOR_SCALES`):
-`start` (no map mod open), `props_3d` (a map mod made by the script, with no edits, open on the city with the
-props' side in front and the 3D view, the prop browser below) and `races_map` (the races' side in front in the top
-view with the road network, the validation list). Every run starts with no display variable at all (`DISPLAY`, `WAYLAND_DISPLAY` unset), so an editor that
+Studio (`overbright-studio`, docs/modding/studio.md) draws its whole window off-screen with `--shot`; its World and
+Races workspaces are the map editor (docs/modding/map-editor.md). This step runs it on three screens at the sizes of
+the resolution matrix (`resolutions.py`'s `MATRIX`; `STUDIO_SET=family`: its `FAMILY_SET`) plus `2560x1440@1.5` and
+`3840x2160@2` (display scales; `STUDIO_SCALES`): `start` (Home, no map mod open), `props_3d` (a map mod made by the
+script, with no edits, open on the city in World, the 3D view, the prop browser below) and `races_map` (the same mod
+in Races). Every run starts with no display variable at all (`DISPLAY`, `WAYLAND_DISPLAY` unset), so a Studio that
 tried to open a window would fail; each cell has its own data, cache and maps folders under the output dir.
 A cell passes when the run exits 0, its log has no panic / validation-error line, the PNG has exactly the asked
-pixel size, the image is not one flat colour (grey standard deviation ≥ `EDITOR_MIN_STD`, 0.02) and, on the two
-world screens, the middle 30 % of the window (the view) is not flat either and the log says `editor layout:
-toolbar fits` (the editor checks its own toolbar after the last frame: no item cut off at the window's edge or on
-top of another; otherwise it logs `editor layout: toolbar clipped: …` with the items, and the cell fails). A
-`--shot` runs on a fixed clock (no frame time in the status bar, the view's animations at a fixed time), so the
-first world cell is drawn a second time and must give the same picture pixel for pixel (`EDITOR_REPEAT=0` skips
-this; a `repeat` line in results.txt). Sizes whose window in points (size ÷
-scale) is below the editor's smallest window, 960×600, are listed as `n/a` and not run (640×480 and 800×600 of
-the matrix). `checks.sh full` runs the family set (a failing cell fails the set); `EDITOR_SHOTS=1` adds it to
-fast, `EDITOR_SHOTS=off` leaves it out. The whole matrix (75 cells) took about 2.5 minutes here at `JOBS=2`.
-Last line `EDITOR_SHOTS: N cells, P pass, F fail; K sizes under the smallest window (S s)`. selfcheck.sh runs it
-on the stand-in editor (`selfcheck_stub.py` under the editor's name): a good run passes; a failing exit, a panic
-line, no PNG, a wrong size, a flat image, a flat view, a clipped toolbar, a picture that differs between two runs,
+pixel size, the image is not one flat colour (grey standard deviation ≥ `STUDIO_MIN_STD`, 0.02), the log says
+`studio layout: fits` (Studio checks its own window after the last frame; otherwise it logs `studio layout: clipped:
+…` and the cell fails) and, on the two world screens, the middle 30 % of the window (the view) is not flat either and
+the log says `editor layout: toolbar fits` (the map editor's toolbar after the last frame: no item cut off at the
+window's edge or on top of another; otherwise it logs `editor layout: toolbar clipped: …` with the items, and the
+cell fails). A `--shot` runs on a fixed clock (no frame time in the status bar, the view's animations at a fixed
+time), so the first world cell is drawn a second time and must give the same picture pixel for pixel
+(`STUDIO_REPEAT=0` skips this; a `repeat` line in results.txt). Sizes whose window in points (size ÷
+scale) is below Studio's smallest window, 960×600, are listed as `n/a` and not run (640×480 and 800×600 of
+the matrix). `checks.sh full` runs the family set (a failing cell fails the set); `STUDIO_SHOTS=1` adds it to
+fast, `STUDIO_SHOTS=off` leaves it out. The whole matrix (75 cells) took about 2.5 minutes here at `JOBS=2`.
+Last line `STUDIO_SHOTS: N cells, P pass, F fail; K sizes under the smallest window (S s)`. selfcheck.sh runs it
+on the stand-in Studio (`selfcheck_stub.py` under Studio's name): a good run passes; a failing exit, a panic
+line, no PNG, a wrong size, a flat image, a flat view, a clipped toolbar, a clipped Studio layout, a picture that differs between two runs,
 an unknown screen, a missing binary and a copy of the script that keeps `DISPLAY` must each fail.
 
 ## Wine smoke (`wine_smoke.sh`, 2026-11-12)
@@ -867,6 +876,11 @@ and our Xvfb (by PID) are stopped.
   headless run) writes the status `exit()` was given before it carries on; rc 137 with the program's own note
   counts as that status and is listed in a `wine_exit_kills:` line, rc 137 without one (killed before it exited)
   stays a failure. Without `cc` the runs go as before (`exit notes: off`). `--env-check` proves both cases.
+- No sound output: `checks.sh` exports `NFSU2_AUDIO_HOST=none` for everything it starts (the game finds no sound
+  host, so it opens no device; its captures use the offline mixer and `NFSU2_AUDIO_WAV` files) and
+  `NFSU2_AUDIO_SINK_LOG=<outdir>/audio-sinks.log`: the game's device path adds a line to that file for every output
+  it opens. The step "no sound output" at the end fails the set when the file has a line ("sound output opened").
+  `selfcheck.sh` proves both sides (`checks-shots-sink-host-none`, `checks-shots-sink-opened`).
 - `NFSU2_HEADLESS_ONLY`: `checks.sh` exports it for everything it starts, and Wine hands the Unix environment to
   the Windows program, so the windowed steps (`w_window`, `l_play`) drop it (one wrapper, only with our own
   display set); every other Wine run sets it itself (stand-alone runs too), and the Linux reference shots do.
@@ -907,20 +921,17 @@ and our Xvfb (by PID) are stopped.
   developer-harness launcher `overbright.exe` beside `game.exe` and its `--update-test` steps: find, download, checksum, unpack beside the running
   old folder, old kept until the new has started once, removed after, the way back, a wrong checksum refused;
   `WINE_ONLY=update` runs only this step).
-- The map editor (`overbright-editor.exe` beside the build's programs, `WINE_EDITOR=` to name one; a build made
-  here must have it, with `WINE_EXE` and none found it is skipped; `LINUX_EDITOR` draws the references):
-  `e_start` (`--shot` with no map mod open, 1280×720), `e_props` (a map mod made here open on the city, the
-  props' side in front, the 3D view: the world loaded and drawn under Wine, 1280×720) and `e_races` (the races'
-  side in front on the 2D map, 1600×960 at display scale 1.5): each exits 0, writes a PNG of the asked size, and `e_start` and `e_races` match
-  the Linux editor's shot with the same arguments within the tolerance (both sides name their maps folder
-  relatively, so the opening screen prints the same text). The 3D view is not the same run to run even on Linux
-  (the world's streaming: a few hundred to a few thousand pixels between two Linux runs), so `e_props` only reports
-  its comparison and instead needs the view in the middle of the window not to be one flat colour. `--selfcheck` adds the editor cut to 64 KiB (`e_start`) and
-  a good editor's `e_start` compared with `e_races`'s image.
-- Studio (`overbright-studio.exe` beside the editor, `WINE_STUDIO=` to name one; skipped when there is none;
-  `LINUX_STUDIO` draws the reference): `s_start` (`--shot` on Home with the same maps folder, 1280×720) exits 0,
-  writes a PNG of that size and matches the Linux Studio's shot within the tolerance. `--selfcheck` adds Studio cut
-  to 64 KiB.
+- Studio (`overbright-studio.exe` beside the build's programs, `WINE_STUDIO=` to name one; a build made here must
+  have it, with `WINE_EXE` and none found it is skipped; `LINUX_STUDIO` draws the references; its World and Races
+  workspaces are the map editor): `s_start` (`--shot` on Home with no map mod open, 1280×720), `s_props` (a map mod
+  made here open on the city in World, the 3D view: the world loaded and drawn under Wine, 1280×720) and `s_races`
+  (the same mod in Races on the 2D map, 1600×960 at display scale 1.5): each exits 0, writes a PNG of the asked
+  size, and `s_start` and `s_races` match the Linux Studio's shot with the same arguments within the tolerance
+  (both sides name their maps folder relatively, so Home prints the same text). The 3D view is not the same run to
+  run even on Linux (the world's streaming: a few hundred to a few thousand pixels between two Linux runs), so
+  `s_props` only reports its comparison and instead needs the view in the middle of the window not to be one flat
+  colour. `--selfcheck` adds Studio cut to 64 KiB (`s_start`) and a good Studio's `s_start` compared with `s_races`'s
+  image.
 - `w_window`: the game in its window on the Xvfb (no flags, Vulkan through Mesa's software present), reading the
   monitor and its modes and reaching the title screen (Enter skips the boot movies).
 - `w_link`: Studio's link under Wine. `game.exe --simulate-world --studio-link <folder>` runs headless on a map mod made
@@ -951,7 +962,10 @@ and our Xvfb (by PID) are stopped.
   stand-in `wine` (it writes the environment the program gets and refuses the window under the guard, as the game
   does) on a display name no X server has, and one headless run starts without the guard inherited: the windowed
   steps must reach the stand-in's title screen, every run must see only our display and runtime folder, the
-  headless run must carry the guard. `WINE_SMOKE_ENVCHECK: PASS|FAIL`.
+  headless run must carry the guard. No `NFSU2_AUDIO_HOST` is inherited there (checks.sh's own value would hide a
+  wrapper that drops it): the windowed runs must name `NFSU2_AUDIO_HOST=none` themselves, and every run must carry
+  Wine's sound drivers (ALSA, PulseAudio, OSS, CoreAudio) switched off in `WINEDLLOVERRIDES`.
+  `WINE_SMOKE_ENVCHECK: PASS|FAIL`.
 - Exit 0 pass, 1 fail, 3 skip; last line `WINE_SMOKE: PASS|FAIL (…)|SKIP (…) (N s)`.
 
 What it does **not** prove: real Windows drivers (NVIDIA/AMD/Intel Vulkan ICDs, real D3D12 drivers) — under

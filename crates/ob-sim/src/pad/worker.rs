@@ -200,6 +200,10 @@ pub struct Gilrs {
     initial: Vec<Note>,
     /// gilrs rumble effects per pad (strong, weak).
     effects: Vec<(gilrs::GamepadId, gilrs::ff::Effect, gilrs::ff::Effect)>,
+    /// Direct evdev rumble for pads gilrs does not call force-feedback
+    /// capable but whose node takes FF_RUMBLE.
+    #[cfg(target_os = "linux")]
+    direct: Vec<(gilrs::GamepadId, super::ff_out::evdev::Rumble)>,
 }
 
 impl Gilrs {
@@ -212,7 +216,7 @@ impl Gilrs {
             .map_err(|e| eprintln!("gamepads: {e}"))
             .ok()?;
         let initial = g.gamepads().map(|(id, p)| Note::Connected(info(id, &p))).collect();
-        Some(Gilrs { g, initial, effects: Vec::new() })
+        Some(Gilrs { g, initial, effects: Vec::new(), #[cfg(target_os = "linux")] direct: Vec::new() })
     }
 
     fn handle(&mut self, ev: gilrs::Event, notes: &mut Vec<Note>) {
@@ -220,6 +224,8 @@ impl Gilrs {
             gilrs::EventType::Connected => notes.push(Note::Connected(info(ev.id, &self.g.gamepad(ev.id)))),
             gilrs::EventType::Disconnected => {
                 self.effects.retain(|e| e.0 != ev.id);
+                #[cfg(target_os = "linux")]
+                self.direct.retain(|e| e.0 != ev.id);
                 notes.push(Note::Disconnected(usize::from(ev.id)));
             }
             _ => {}
@@ -288,6 +294,22 @@ impl Backend for Gilrs {
     /// gilrs pads without force feedback are skipped.
     fn rumble(&mut self, id: usize, strong: f32, weak: f32) {
         let Some((gid, p)) = self.g.gamepads().find(|(g, _)| usize::from(*g) == id) else { return };
+        #[cfg(target_os = "linux")]
+        if !p.is_ff_supported() {
+            use gilrs::LinuxGamepadExt;
+            if let Some(d) = self.direct.iter_mut().find(|d| d.0 == gid) {
+                d.1.set(strong, weak);
+            } else if strong > 0.0 || weak > 0.0 {
+                let mut r = super::ff_out::evdev::Rumble::open(p.devpath());
+                if let Some(r) = r.as_mut() {
+                    r.set(strong, weak);
+                }
+                if let Some(r) = r {
+                    self.direct.push((gid, r));
+                }
+            }
+            return;
+        }
         if !self.effects.iter().any(|e| e.0 == gid) {
             if (strong == 0.0 && weak == 0.0) || !p.is_ff_supported() {
                 return;

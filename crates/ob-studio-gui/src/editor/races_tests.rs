@@ -497,7 +497,7 @@ fn a_cancelled_placement_run_says_partial() {
 fn update_cost_on_an_unchanged_mod() {
     let mut s = walled();
     s.session.map.props = (0..2000)
-        .map(|i| ob_map::tools::map::format::PropEdit::Add {
+        .map(|i| ob_map::tools::map::format::PropEdit::Add { section: None,
             id: format!("p{i}"),
             region: "L4RA".into(),
             solid: "XO_Cone".into(),

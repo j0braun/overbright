@@ -46,6 +46,7 @@ pub enum Data {
     Cover(Cover),
     Movie(Movie),
     Speech(Speech),
+    Engine(Engine),
 }
 
 /// A menu's preview: its quads on the 640 × 480 canvas, back to front.
@@ -160,13 +161,54 @@ pub struct Speech {
     pub bytes: u32,
 }
 
+/// An engine recording: what the bench plays and the rpm table the viewer draws.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Engine {
+    pub name: String,
+    pub min_rpm: f32,
+    pub max_rpm: f32,
+    /// The rpm table: the sample position at each rpm step (the GIN's `rpm_positions`).
+    pub positions: Vec<u32>,
+    pub frames: u32,
+}
+
+/// The engine recordings of the game folder with the cars that play them ([`crate::engine_sounds::list`]).
+pub fn engines(root: &std::path::Path) -> Vec<Item> {
+    crate::engine_sounds::list(Some(root), None).into_iter().map(engine_item).collect()
+}
+
+/// One recording as a viewer item.
+pub fn engine_item(r: crate::engine_sounds::Recording) -> Item {
+    let h = &r.header;
+    let used = crate::engine_sounds::cars_words(&r.used_by);
+    let mut facts = vec![
+        ("Rpm range", format!("{:.0}–{:.0} rpm", h.min_rpm, h.max_rpm)),
+        ("Sample rate", format!("{} Hz", h.rate_hz)),
+        ("Length", format!("{:.1} s", r.seconds())),
+        ("Cycles", (h.cycle_starts.len().saturating_sub(1)).to_string()),
+        ("Played by", if used.is_empty() { "no car (the game's choice)".into() } else { used.clone() }),
+    ];
+    if !r.assigned.is_empty() {
+        facts.push(("Given by the mod to", crate::engine_sounds::cars_words(&r.assigned)));
+    }
+    Item {
+        kind: Kind::Engines,
+        name: r.name.clone(),
+        line: format!("{:.0}–{:.0} rpm · {:.1} s", h.min_rpm, h.max_rpm, r.seconds()),
+        facts,
+        data: Data::Engine(Engine { name: r.name, min_rpm: h.min_rpm, max_rpm: h.max_rpm, positions: h.rpm_positions.clone(), frames: h.frames }),
+    }
+}
+
 /// The items whose name or line holds every word of `text` (case ignored), in order.
 pub fn find(all: &[Item], text: &str) -> Vec<usize> {
     let w: Vec<String> = text.split_whitespace().map(str::to_ascii_lowercase).collect();
     all.iter()
         .enumerate()
         .filter(|(_, it)| {
-            let hay = format!("{} {}", it.name, it.line).to_ascii_lowercase();
+            // An engine recording is also found by the cars that play it (its facts).
+            let cars = if it.kind == Kind::Engines { it.facts.iter().map(|f| f.1.as_str()).collect::<Vec<_>>().join(" ") } else { String::new() };
+            let hay = format!("{} {} {cars}", it.name, it.line).to_ascii_lowercase();
             w.iter().all(|x| hay.contains(x.as_str()))
         })
         .map(|(i, _)| i)
@@ -175,7 +217,7 @@ pub fn find(all: &[Item], text: &str) -> Vec<usize> {
 
 /// Whether `kind` is one of these viewers.
 pub fn is_view(kind: Kind) -> bool {
-    matches!(kind, Kind::Menus | Kind::Fonts | Kind::Animations | Kind::Magazines | Kind::Movies | Kind::Speech)
+    matches!(kind, Kind::Menus | Kind::Fonts | Kind::Animations | Kind::Magazines | Kind::Movies | Kind::Speech | Kind::Engines)
 }
 
 // ---- menus -----------------------------------------------------------------------------------------------------
@@ -590,6 +632,22 @@ pub fn sample(kind: Kind) -> Vec<Item> {
                 line: format!("{} bytes · keys 0{r} 04", 2048 + r * 512),
                 facts: vec![("Bank", "UG2_Speech".into()), ("Entry", "0x1234".into())],
                 data: Data::Speech(Speech { bank: "UG2_Speech".into(), entry: 0x1234, selector: 2, record: r, keys: vec![r as u8, 4], bytes: 2048 + r as u32 * 512 }),
+            })
+            .collect(),
+        Kind::Engines => [("GIN_Mazda_RX7", 1597.0, 7239.0, "RX7, RX8"), ("GIN_Hummer", 900.0, 5600.0, "HUMMER")]
+            .into_iter()
+            .map(|(name, lo, hi, cars)| Item {
+                kind,
+                name: name.into(),
+                line: format!("{lo:.0}–{hi:.0} rpm · 3.0 s"),
+                facts: vec![("Rpm range", format!("{lo:.0}–{hi:.0} rpm")), ("Played by", cars.into())],
+                data: Data::Engine(Engine {
+                    name: name.into(),
+                    min_rpm: lo,
+                    max_rpm: hi,
+                    positions: (0..=50).map(|i| i * 1900).collect(),
+                    frames: 96_000,
+                }),
             })
             .collect(),
         _ => Vec::new(),

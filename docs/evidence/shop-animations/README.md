@@ -7,7 +7,8 @@ Cited by [docs/notes/front-end/shop-animations.md](../../notes/front-end/shop-an
   lossless screen grab while one key was sent. Per path, the frames whose mean luma of the top strip region
   (0,0–1280,330) changed by more than 1 from the frame before (frame number, mean luma, mean difference).
   Paths: Car Shop Back, Body Shop list Back, Performance entry, Performance categories accept, Performance
-  package Back, Performance categories Back, vinyl layers Back, Graphics Shop Back.
+  package Back, Performance categories Back, vinyl layers Back, Graphics Shop Back; the rim sizes' Back and the neon list's Back (the
+  column region (40,300)–(140,860), and for the neon the top strip (0,50)–(1280,170) too).
 * `frames.txt`: native against Overbright (`game --shot` with `NFSU2_SHOT_KEYS` and
   `NFSU2_SHOT_AFTER_KEYS_MS` = k × 1000/60) for three paths, mean luma of a region per frame and its ratio to
   the first frame. The native column starts on the frame before its first fade frame (the key's frame is not

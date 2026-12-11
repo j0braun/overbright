@@ -58,6 +58,11 @@ pub struct ControlsScreen {
     pub header: bool,
     /// Restore Defaults' OK is pending (the dialog's outcome).
     pub restore: bool,
+    /// Clone extra (Controls in Pause Menu): opened from a pause's options
+    /// over a paused race (`Some(true)`) or a paused outrun (`Some(false)`),
+    /// so Back returns there and the game stays drawn behind; `None` the
+    /// original's page from the main menu's Options.
+    pub pause: Option<bool>,
 }
 
 /// The Controls page a device gets (0xAF0BBD92 → by 0x5B8730's kind:
@@ -187,6 +192,7 @@ impl ControlsScreen {
             device: 0,
             header: false,
             restore: false,
+            pause: None,
         }
     }
 

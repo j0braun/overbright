@@ -36,6 +36,41 @@ pub const NOTHING_TO_REVERT: &str = "Its look is not changed by this map mod";
 pub const MORE_TEXTURES: &str = "More: type to narrow the list";
 pub const TYPED_VALUE_WAITING: &str = "Enter or Apply uses it; Esc puts it back";
 
+/// The World dock's Streaming tab (docs/modding/studio.md, "Streaming check").
+pub const STREAM_FROM_CAMERA: &str = "From the camera";
+pub const STREAM_NO_ROAD: &str = "No road section here: the camera is off the region's roads";
+pub const STREAM_NOTHING: &str = "Nothing added or moved yet, so nothing can pop in.";
+pub const STREAM_ALL_GOOD: &str = "Every added or moved prop loads and draws where it is seen.";
+pub const STREAM_DRAWS: &str = "Draws";
+pub const STREAM_LOADS: &str = "Loads";
+pub const STREAM_SELECTED: &str = "Selected prop";
+pub const STREAM_COLLISION_OK: &str = "Its collision loads wherever the road is near it";
+pub const STREAM_COLLISION_GAP: &str = "A road near it does not load it: a car there passes through";
+pub const STREAM_NOTE: &str = "Measured from the region's section lists. The size check compares with the original's streaming pool (60,000 KB, each section rounded up to 128 bytes); loading screens and other borrowers can take part of the pool for a while.";
+/// "From the camera: road section 121 · loads 38 sections (12.4 of 58.6 MB) · draws 21".
+pub fn stream_spot(road: u32, loads: usize, mb: f64, pool_mb: f64, draws: usize) -> String {
+    format!("{}: road section {road} · loads {loads} sections ({mb:.1} of {pool_mb:.1} MB) · draws {draws}", t(STREAM_FROM_CAMERA))
+}
+/// "Draws: 101, 102 … (+3)" and "Loads: …".
+pub fn stream_list(what: &'static str, sections: &[u32]) -> String {
+    const SHOWN: usize = 40;
+    let v: Vec<String> = sections.iter().take(SHOWN).map(u32::to_string).collect();
+    if sections.len() > SHOWN {
+        format!("{}: {} … (+{})", t(what), v.join(", "), sections.len() - SHOWN)
+    } else {
+        format!("{}: {}", t(what), v.join(", "))
+    }
+}
+/// "Selected prop XO_CONE: section 1407, drawn from 4 road sections; …".
+pub fn stream_item(name: &str, section: u32, from: usize, collision: &'static str) -> String {
+    format!("{} {name}: section {section}, drawn from {from} road section{}. {}", t(STREAM_SELECTED), if from == 1 { "" } else { "s" }, t(collision))
+}
+/// The fix's button.
+pub fn stream_fix(section: u32) -> String {
+    format!("Stream with section {section}")
+}
+pub const STREAM_FIX_HELP: &str = "Give this added prop the stream section that the most road sections around it draw: one step you can undo";
+
 pub const STUDIO: &str = "Overbright Studio";
 /// Shading modes of the 3D view and pop-out windows (docs/modding/studio.md, "Windows and shading").
 pub const VIEW_3D: &str = "3D view";
@@ -73,6 +108,38 @@ pub const OFF_IN_GAME: &str = "Off · Turn on in the launcher";
 pub const SAVED: &str = "Saved automatically";
 pub const SAVING_BEHIND: &str = "Saving is behind";
 pub const SAVING: &str = "Saving…";
+pub const PREVIOUS_WORKSPACE: &str = "Previous workspace";
+pub const NEXT_WORKSPACE: &str = "Next workspace";
+pub const PREVIOUS_AREA: &str = "Previous area";
+pub const NEXT_AREA: &str = "Next area";
+pub const TEXT_EDITING: &str = "Text editing";
+pub const NO_KEY: &str = "No key";
+pub const NO_BUTTON: &str = "No button";
+pub const KEYS_AND_PADS: &str = "KEYS AND PADS";
+pub const KEYS_AND_PADS_LINE: &str = "Every command's key and pad button. Change one, clear it, or put it back. The keys that move, select and leave, and the map editor's mouse and file keys, stay as they are.";
+pub const KEYS_CHANGE: &str = "Change…";
+pub const KEYS_KEY: &str = "Key";
+pub const KEYS_PAD: &str = "Pad";
+pub const KEYS_CLEAR: &str = "Clear";
+pub const KEYS_RESET_ALL: &str = "Reset all";
+pub const PRESS_A_KEY: &str = "Press the new key (Esc cancels)";
+pub const PRESS_A_BUTTON: &str = "Press the new button (B cancels)";
+pub const KEYS_CLEAR_MARK: &str = "×";
+pub const KEYS_WAITING: &str = "…";
+pub const KEYS_CHANGED_NOTE: &str = "Kept in Studio's settings, for every mod";
+pub const KEY_NEEDS_CTRL: &str = "That key types text: add Ctrl or Alt, or use a function key";
+pub const BUTTON_IS_FIXED: &str = "That button keeps its role";
+pub const KEYS_CLASH_OPEN: &str = "Keys and pads, open";
+/// The clash banner: what the new key or button meets.
+pub fn clash_line(chord: &str, with: &str) -> String {
+    format!("{chord} is already {with}.")
+}
+pub fn keys_range(from: usize, to: usize, of: usize) -> String {
+    format!("{from}–{to} of {of}")
+}
+pub fn take_from(with: &str) -> String {
+    format!("Take it from {with}")
+}
 pub const SETTINGS_PAGE: &str =
     "Studio's settings: the world view, the size of the window, contrast and motion. Keys and pads come next.";
 pub const WORLD_VIEW: &str = "WORLD VIEW";
@@ -125,6 +192,21 @@ pub const SEARCH_ANIMATIONS: &str = "Search animations by the model they move";
 pub const SEARCH_MAGAZINES: &str = "Search magazine covers by name";
 pub const SEARCH_MOVIES: &str = "Search movies by name";
 pub const SEARCH_SPEECH: &str = "Search speech lines by bank, entry or keys";
+/// The Browser's Engine sounds (docs/modding/studio.md "Engine sounds"): the recordings, the bench, the assignment.
+pub const ENGINE_SOUNDS: &str = "Engine sounds";
+pub const SEARCH_ENGINES: &str = "Search engine recordings by name or by a car that plays one";
+pub const HINT_ENGINES: &str = "Engine recordings: Enter plays an rpm sweep, Ctrl+E writes it as a WAV";
+pub const NO_ENGINES: &str = "The game has no engine recordings here";
+pub const PREVIEW_ENGINE: &str = "Engine recording";
+pub const PLAY_SWEEP: &str = "Play sweep";
+pub const USE_FOR_BENCH_CAR: &str = "Use for the Bench car";
+pub const BENCH_CAR_FIRST: &str = "Choose a car on the Bench first: the recording is given to that car";
+pub const RPM_TABLE: &str = "Rpm table";
+pub const LABEL_RPM_RANGE: &str = "Rpm range";
+pub const LABEL_SAMPLE_RATE: &str = "Sample rate";
+pub const LABEL_CYCLES: &str = "Cycles";
+pub const LABEL_PLAYED_BY: &str = "Played by";
+pub const LABEL_GIVEN_BY_MOD: &str = "Given by the mod to";
 pub const HINT_MENUS: &str = "The front end's screens: the preview is the screen as it starts";
 pub const HINT_FONTS: &str = "The front end's bitmap fonts: the glyph sheet and a sample line";
 pub const HINT_ANIMATIONS: &str = "The region's world animations: Enter plays one in World";
@@ -547,10 +629,10 @@ pub const NOTHING_TO_TEST_YET: &str = "Nothing to test yet: choose Test race in 
 pub const OPEN_A_MOD_TO_TEST: &str = "Open a mod to test it";
 /// The status bar's target: "F5: Test race 'Docks sprint'", "F5: Drive here (120, -40)", then the car and clock.
 pub fn f5_race(name: &str) -> String {
-    format!("F5: {TEST_RACE} '{name}'")
+    format!("{}: {TEST_RACE} '{name}'", super::bindings::label("test"))
 }
 pub fn f5_here(x: f32, y: f32) -> String {
-    format!("F5: {DRIVE_HERE} ({x:.0}, {y:.0})")
+    format!("{}: {DRIVE_HERE} ({x:.0}, {y:.0})", super::bindings::label("test"))
 }
 pub fn f5_car(car: &str) -> String {
     format!(" · {car}")
@@ -955,7 +1037,350 @@ pub fn dyno_range(lo: &str, hi: &str, unit: &str) -> String {
 /// "was 160".
 pub fn dyno_was(v: &str) -> String {
     format!("was {v}")
-} pub const ALL: &[&str] = &[
+}
+
+// --- Saves (the save editor page, docs/modding/studio.md, "Saves") ---------------------------------------------
+pub const SAVES: &str = "Saves";
+pub const SAVES_WHAT: &str = "Open a copy of a profile: its career, money, cars and unlocks, and edit the copy";
+pub const CTRL_F: &str = "Ctrl+F";
+pub const SAVES_NOTE: &str = "Studio edits a copy of a profile, never the profile the game uses. Make a copy to open it; every change waits in a draft until you apply it, and each apply keeps the copy's earlier state as a backup.";
+pub const SAVES_PROFILES: &str = "Profiles";
+pub const SAVES_COPIES: &str = "Working copies";
+pub const SAVES_NO_PROFILES: &str = "No profiles in the game's profile folder";
+pub const SAVES_NO_COPIES: &str = "No working copies yet";
+pub const SAVES_MAKE_COPY: &str = "Make a copy";
+pub const SAVES_CLOSE: &str = "Close the copy";
+pub const SAVES_COPY_OF: &str = "Working copy";
+pub const SAVES_COPY_NOTE: &str = "A copy kept in Studio's folder; the profile the game uses is not touched";
+pub const SAVES_CHECK_OK: &str = "Check on open: the game can load this copy and nothing looks odd";
+pub const SAVES_CANNOT_LOAD: &str = "The game cannot load this file";
+pub const SAVES_PROBLEM_CHECKSUM: &str = "A section checksum is wrong; the game loads it anyway and the next apply fixes it";
+pub const SAVES_PROBLEM_STAGE: &str = "The stage is past the career's end";
+pub const SAVES_PROBLEM_BANK: &str = "The bank holds more than the game shows";
+pub const SAVES_PROBLEM_COUNT: &str = "The races entered are more than the game reaches";
+pub const SAVES_PROBLEM_DIFFICULTY: &str = "The difficulty is not Easy, Normal or Hard";
+pub const SAVES_PROBLEM_VISITS: &str = "The visit table holds more entries than the game keeps";
+pub const SAVES_PROBLEM_REPUTATION: &str = "A stage's reputation is not a number";
+pub const SAVES_PROBLEM_CAR: &str = "A car slot says it has a car but holds no car type";
+pub const SAVES_PROBLEM_AHEAD: &str = "More stages are completed than the career has reached";
+pub const SAVES_PROBLEM_NAME: &str = "The profile has no name";
+pub const SAVES_CAREER: &str = "Career";
+pub const SAVES_UNLOCKS: &str = "Unlocks";
+pub const SAVES_STATS: &str = "Statistics";
+pub const SAVES_DRAFT: &str = "Draft";
+pub const SAVES_DISCARD: &str = "Discard";
+pub const SAVES_APPLY_BACKUP: &str = "Applied to the copy; its earlier state is kept as a backup";
+pub const SAVES_UNDO_APPLY: &str = "Undo the last apply";
+pub const SAVES_LAST_APPLY: &str = "Last apply";
+pub const SAVES_UNDONE: &str = "The copy is back to its earlier state";
+pub const SAVES_NOTHING_TO_UNDO: &str = "No earlier state to go back to";
+pub const SAVES_EXPERIMENTAL: &str = "Experimental";
+pub const SAVES_EXPERIMENTAL_NOTE: &str = "Experimental fields are written where the file keeps them, but what the game does with an unusual value is not traced. They change the copy only.";
+pub const SAVES_ESC_AGAIN: &str = "The draft is not applied: Esc again closes the copy and drops it";
+pub const SAVES_ENTER_TO_TYPE: &str = "Enter types a new value; on and off fields switch with Enter";
+pub const SAVES_BANK: &str = "Money";
+pub const SAVES_STAGE: &str = "Stage";
+pub const SAVES_ON_ITS_OWN_CAR: &str = "Has a car of its own";
+pub const SAVES_CAREER_UNDER_WAY: &str = "Career under way";
+pub const SAVES_RACES_ENTERED: &str = "Races entered";
+pub const SAVES_DRIVE_TIME: &str = "Free-roam driving time";
+pub const SAVES_REPUTATION: &str = "Reputation";
+pub const SAVES_OUTRUNS: &str = "Outruns";
+pub const SAVES_COMPLETED: &str = "Completed";
+pub const SAVES_NOT_COMPLETED: &str = "Not completed";
+pub const SAVES_LOCKED: &str = "Locked";
+pub const SAVES_SPENT: &str = "Money spent on the car";
+pub const SAVES_SET_PART: &str = "Set a part";
+pub const SAVES_SET_PART_HINT: &str = "Type slot=part, for example 0x09=COBRA or 0x3F=0x1A2B; the part must be one the car takes in that slot";
+pub const SAVES_NO_CARS: &str = "No cars in this profile yet";
+pub const SAVES_PAINT: &str = "Paint";
+pub const SAVES_NO_CAR_NAME: &str = "Car not known";
+pub const SAVES_DIFFICULTY: &str = "Difficulty";
+pub const SAVES_AUTOSAVE: &str = "Autosave";
+pub const SAVES_SAVE_PROMPTS: &str = "Save prompts";
+pub const SAVES_METRIC: &str = "Metric units";
+pub const SAVES_AUDIO_MODE: &str = "Audio mode";
+pub const SAVES_TRAX_RANDOM: &str = "EA Trax random";
+pub const SAVES_RECORDS: &str = "Records in the book";
+pub const SAVES_FIRSTS: &str = "Races won";
+pub const SAVES_RACES_COUNTED: &str = "Races counted";
+pub const SAVES_TOTAL_REPUTATION: &str = "Total reputation";
+pub const SAVES_VISITS: &str = "Places visited";
+pub const SAVES_CASH_PICKUPS: &str = "Cash pickups collected";
+pub const SAVES_LEGEND: &str = "World Map groups shown";
+pub const SAVES_INBOX: &str = "Messages";
+pub const SAVES_INTRO: &str = "Rachel's first races";
+pub const SAVES_NO_GAME: &str = "Car names need the game folder";
+pub const SAVES_NONE: &str = "None";
+pub const SAVES_EASY: &str = "Easy";
+pub const SAVES_NORMAL: &str = "Normal";
+pub const SAVES_HARD: &str = "Hard";
+pub const SAVES_PROLOGUE: &str = "Prologue";
+pub const SAVES_CAREER_COMPLETE: &str = "Career complete";
+pub const SAVES_NOT_DONE: &str = "Not done";
+pub const SAVES_SLOT: &str = "Career slot";
+pub const SAVES_MY_CAR: &str = "My Cars";
+pub const SAVES_RANKED: &str = "Ranked car";
+pub const SAVES_CHANGED: &str = "Changed in the draft";
+
+pub const SAVES_THE_PROFILE: &str = "The profile";
+pub const SAVES_LAST_BACKUP: &str = "The last backup";
+pub const SAVES_NO_DIFF: &str = "No difference";
+pub const SAVES_NO_ORIGIN: &str = "The profile this copy came from is not known or no longer there";
+pub const SAVES_NO_BACKUP: &str = "This copy has no earlier state yet";
+pub const SAVES_COPY_TO_PROFILE: &str = "Copy to profile";
+pub const SAVES_BACKUP_TO_COPY: &str = "Earlier state to copy";
+pub const SAVES_ONLY_UNNAMED: &str = "Only bytes the editor has no field for differ";
+pub const SAVES_CAR_CHANGED: &str = "Another car";
+pub const SAVES_DUPLICATE: &str = "Duplicate";
+pub const SAVES_NAME_HINT: &str = "Type the new name (letters, digits, space, _ and -)";
+pub const SAVES_EXPORT_HINT: &str = "Type the folder to write the profile into, not the game's profile folder";
+pub const SAVES_WRITTEN_TO: &str = "Written to";
+pub const SAVES_SETS: &str = "Profile sets";
+pub const SAVES_NO_SETS: &str = "No sets yet";
+pub const SAVES_KEEP_SET: &str = "Keep the copies as a set";
+pub const SAVES_SET_NAME_HINT: &str = "Type a name for the set";
+pub const SAVES_SET_NOTE: &str = "A set is the copies as they are now, kept together to test a mod against the same profiles again. Export writes them into a folder for a test run.";
+pub const SAVES_DONE: &str = "Done";
+pub const SAVES_PART_SLOT: &str = "Part slot";
+pub const SAVES_LAUNCHER_NOTE: &str = "Importing a profile, exporting a zip and the game's own backups are on the launcher's Saves page.";
+pub const SAVES_CAR: &str = "Car";
+pub const SAVES_CAR_PICK: &str = "Change the car";
+pub const SAVES_HOLDS_NOW: &str = "In the slot now";
+pub const SAVES_IN_DRAFT: &str = "In the draft";
+pub const SAVES_CAR_NOTE: &str = "The slot gets the stock car, as the car lot's trade-in gives it: every part stock, the owned parts, performance parts and money spent cleared. Apply it first, then edit its parts.";
+pub const SAVES_ANOTHER: &str = "Another profile or copy";
+pub const SAVES_COMPARE_OTHER: &str = "Compare with";
+pub const SAVES_THIS_COPY: &str = "This copy";
+pub const SAVES_COPY_WORD: &str = "Copy";
+pub const SAVES_PROFILE_WORD: &str = "Profile";
+pub const SAVES_NO_OTHERS: &str = "There is no other profile or copy to compare with";
+pub const SAVES_OTHER_UNREADABLE: &str = "That profile or copy does not read";
+pub const SAVES_READ_ONLY_NOTE: &str = "Studio shows these but does not write them. Each says why.";
+
+pub const SAVES_PART: &str = "Part";
+pub const SAVES_PREVIOUS: &str = "Previous";
+pub const SAVES_NEXT: &str = "Next";
+pub const SAVES_FIT: &str = "Fit";
+pub const SAVES_OWN: &str = "Owned on or off";
+pub const SAVES_FITTED: &str = "Fitted";
+pub const SAVES_OWNED: &str = "Owned";
+pub const SAVES_NOT_OWNED: &str = "Not owned";
+pub const SAVES_NO_PART_TABLES: &str = "Choosing parts needs the game folder";
+pub const SAVES_PARTS_SHOWN: &str = "Parts shown";
+pub const SAVES_CHANGED_PARTS: &str = "Changed from stock";
+pub const SAVES_ALL_PARTS: &str = "All parts";
+pub const SAVES_RAW_VALUES: &str = "Raw values";
+pub const SAVES_VINYLS: &str = "Vinyls";
+pub const SAVES_ALL_STOCK: &str = "All parts are the car's stock parts";
+pub const SAVES_PARTS_NOTE: &str = "Part slot picks a slot, Part a part of it: Fit puts it on the car, Owned on or off marks it bought (career cars). Only parts the game itself finds for the car are offered.";
+
+/// "Stage 3".
+pub fn saves_stage(n: u32) -> String {
+    format!("{} {n}", t(SAVES_STAGE))
+}
+/// "Stage record 3".
+pub fn saves_record(n: u8) -> String {
+    format!("{} {}", t(SAVES_STAGE), n + 1)
+}
+/// "Volume 2".
+pub fn saves_volume(n: u8) -> String {
+    format!("Volume {}", n + 1)
+}
+/// "3 changes, not written yet".
+pub fn saves_draft_count(n: usize) -> String {
+    if n == 1 { "1 change, not written yet".into() } else { format!("{n} changes, not written yet") }
+}
+/// "Career slot 2".
+pub fn saves_slot(n: u8) -> String {
+    format!("{} {}", t(SAVES_SLOT), n + 1)
+}
+/// "My Cars 3".
+pub fn saves_my_car(n: u8) -> String {
+    format!("{} {}", t(SAVES_MY_CAR), n + 1)
+}
+/// "Ranked car 2".
+pub fn saves_ranked(n: u8) -> String {
+    format!("{} {}", t(SAVES_RANKED), n + 1)
+}
+/// "3 owned part bits".
+pub fn saves_owned(n: u32) -> String {
+    format!("{n} owned")
+}
+/// "4 bytes differ".
+pub fn saves_bytes(n: usize) -> String {
+    format!("{n} bytes differ in all")
+}
+/// "1 profile".
+pub fn saves_members(n: usize) -> String {
+    if n == 1 { "1 profile".into() } else { format!("{n} profiles") }
+}
+/// "12 parts".
+/// "and 80 stock parts".
+pub fn saves_stock_parts(n: usize) -> String {
+    if n == 1 { "And 1 stock part".into() } else { format!("And {n} stock parts") }
+}
+
+/// "2 performance parts".
+pub fn saves_performance(n: u32) -> String {
+    if n == 1 { "1 performance part".into() } else { format!("{n} performance parts") }
+}
+
+/// "owns 3 parts together".
+pub fn saves_shared(n: usize) -> String {
+    format!("owns {n} parts together")
+}
+
+pub fn saves_parts(n: usize) -> String {
+    if n == 1 { "1 part".into() } else { format!("{n} parts") }
+}
+/// "stage 3 won 5 of 35, sponsor 1 of 4, URL 0 of 10".
+pub fn saves_wins(normal: u8, sponsor: u8, url: u8) -> String {
+    format!("{normal} of 35 won · sponsor {sponsor} of 4 · URL {url} of 10")
+}
+/// "3 of 8 stages completed".
+pub fn saves_stages_done(n: usize) -> String {
+    format!("{n} of 8")
+}
+/// "Copy 0002 kept".
+pub fn saves_backups(n: usize) -> String {
+    if n == 1 { "1 backup kept".into() } else { format!("{n} backups kept") }
+}
+
+pub const ALL: &[&str] = &[
+    SAVES_THE_PROFILE,
+    SAVES_LAST_BACKUP,
+    SAVES_NO_DIFF,
+    SAVES_NO_ORIGIN,
+    SAVES_NO_BACKUP,
+    SAVES_COPY_TO_PROFILE,
+    SAVES_BACKUP_TO_COPY,
+    SAVES_ONLY_UNNAMED,
+    SAVES_CAR_CHANGED,
+    SAVES_DUPLICATE,
+    SAVES_NAME_HINT,
+    SAVES_EXPORT_HINT,
+    SAVES_WRITTEN_TO,
+    SAVES_SETS,
+    SAVES_NO_SETS,
+    SAVES_KEEP_SET,
+    SAVES_SET_NAME_HINT,
+    SAVES_SET_NOTE,
+    SAVES_DONE,
+    SAVES_PART_SLOT,
+    SAVES_CAR,
+    SAVES_LAUNCHER_NOTE,
+    SAVES_CAR_PICK,
+    SAVES_HOLDS_NOW,
+    SAVES_IN_DRAFT,
+    SAVES_CAR_NOTE,
+    SAVES_ANOTHER,
+    SAVES_COMPARE_OTHER,
+    SAVES_THIS_COPY,
+    SAVES_COPY_WORD,
+    SAVES_PROFILE_WORD,
+    SAVES_NO_OTHERS,
+    SAVES_OTHER_UNREADABLE,
+    SAVES_READ_ONLY_NOTE,
+    SAVES_PART,
+    SAVES_PREVIOUS,
+    SAVES_NEXT,
+    SAVES_FIT,
+    SAVES_OWN,
+    SAVES_FITTED,
+    SAVES_OWNED,
+    SAVES_NOT_OWNED,
+    SAVES_NO_PART_TABLES,
+    SAVES_PARTS_NOTE,
+    SAVES_PARTS_SHOWN,
+    SAVES_CHANGED_PARTS,
+    SAVES_ALL_PARTS,
+    SAVES_RAW_VALUES,
+    SAVES_VINYLS,
+    SAVES_ALL_STOCK,
+    SAVES,
+    SAVES_WHAT,
+    CTRL_F,
+    SAVES_NOTE,
+    SAVES_PROFILES,
+    SAVES_COPIES,
+    SAVES_NO_PROFILES,
+    SAVES_NO_COPIES,
+    SAVES_MAKE_COPY,
+    SAVES_CLOSE,
+    SAVES_COPY_OF,
+    SAVES_COPY_NOTE,
+    SAVES_CHECK_OK,
+    SAVES_CANNOT_LOAD,
+    SAVES_PROBLEM_CHECKSUM,
+    SAVES_PROBLEM_STAGE,
+    SAVES_PROBLEM_BANK,
+    SAVES_PROBLEM_COUNT,
+    SAVES_PROBLEM_DIFFICULTY,
+    SAVES_PROBLEM_VISITS,
+    SAVES_PROBLEM_REPUTATION,
+    SAVES_PROBLEM_CAR,
+    SAVES_PROBLEM_AHEAD,
+    SAVES_PROBLEM_NAME,
+    SAVES_CAREER,
+    SAVES_UNLOCKS,
+    SAVES_STATS,
+    SAVES_DRAFT,
+    SAVES_DISCARD,
+    SAVES_APPLY_BACKUP,
+    SAVES_UNDO_APPLY,
+    SAVES_LAST_APPLY,
+    SAVES_UNDONE,
+    SAVES_NOTHING_TO_UNDO,
+    SAVES_EXPERIMENTAL,
+    SAVES_EXPERIMENTAL_NOTE,
+    SAVES_ESC_AGAIN,
+    SAVES_ENTER_TO_TYPE,
+    SAVES_BANK,
+    SAVES_STAGE,
+    SAVES_ON_ITS_OWN_CAR,
+    SAVES_CAREER_UNDER_WAY,
+    SAVES_RACES_ENTERED,
+    SAVES_DRIVE_TIME,
+    SAVES_REPUTATION,
+    SAVES_OUTRUNS,
+    SAVES_COMPLETED,
+    SAVES_NOT_COMPLETED,
+    SAVES_LOCKED,
+    SAVES_SPENT,
+    SAVES_SET_PART,
+    SAVES_SET_PART_HINT,
+    SAVES_NO_CARS,
+    SAVES_PAINT,
+    SAVES_NO_CAR_NAME,
+    SAVES_DIFFICULTY,
+    SAVES_AUTOSAVE,
+    SAVES_SAVE_PROMPTS,
+    SAVES_METRIC,
+    SAVES_AUDIO_MODE,
+    SAVES_TRAX_RANDOM,
+    SAVES_RECORDS,
+    SAVES_FIRSTS,
+    SAVES_RACES_COUNTED,
+    SAVES_TOTAL_REPUTATION,
+    SAVES_VISITS,
+    SAVES_CASH_PICKUPS,
+    SAVES_LEGEND,
+    SAVES_INBOX,
+    SAVES_INTRO,
+    SAVES_NO_GAME,
+    SAVES_NONE,
+    SAVES_EASY,
+    SAVES_NORMAL,
+    SAVES_HARD,
+    SAVES_PROLOGUE,
+    SAVES_CAREER_COMPLETE,
+    SAVES_NOT_DONE,
+    SAVES_SLOT,
+    SAVES_MY_CAR,
+    SAVES_RANKED,
+    SAVES_CHANGED,
+
     DYNO,
     DYNO_OPEN_HELP,
     TABLE_VIEW,
@@ -1039,6 +1464,28 @@ pub fn dyno_was(v: &str) -> String {
     SAVING_BEHIND,
     SAVING,
     SETTINGS_PAGE,
+    PREVIOUS_WORKSPACE,
+    NEXT_WORKSPACE,
+    PREVIOUS_AREA,
+    NEXT_AREA,
+    TEXT_EDITING,
+    NO_KEY,
+    NO_BUTTON,
+    KEYS_AND_PADS,
+    KEYS_AND_PADS_LINE,
+    KEYS_CHANGE,
+    KEYS_KEY,
+    KEYS_PAD,
+    KEYS_CLEAR,
+    KEYS_RESET_ALL,
+    PRESS_A_KEY,
+    PRESS_A_BUTTON,
+    KEYS_CLEAR_MARK,
+    KEYS_WAITING,
+    KEYS_CHANGED_NOTE,
+    KEY_NEEDS_CTRL,
+    BUTTON_IS_FIXED,
+    KEYS_CLASH_OPEN,
     UI_SIZE,
     UI_SIZE_LINE,
     UI_SIZE_AUTO,
@@ -1080,6 +1527,20 @@ pub fn dyno_was(v: &str) -> String {
     SEARCH_MAGAZINES,
     SEARCH_MOVIES,
     SEARCH_SPEECH,
+    ENGINE_SOUNDS,
+    SEARCH_ENGINES,
+    HINT_ENGINES,
+    NO_ENGINES,
+    PREVIEW_ENGINE,
+    PLAY_SWEEP,
+    USE_FOR_BENCH_CAR,
+    BENCH_CAR_FIRST,
+    RPM_TABLE,
+    LABEL_RPM_RANGE,
+    LABEL_SAMPLE_RATE,
+    LABEL_CYCLES,
+    LABEL_PLAYED_BY,
+    LABEL_GIVEN_BY_MOD,
     HINT_MENUS,
     HINT_FONTS,
     HINT_ANIMATIONS,
@@ -1485,6 +1946,17 @@ pub fn dyno_was(v: &str) -> String {
     CANCEL,
     CHECKING_PLACEMENT,
     CHECK_AGAIN,
+    STREAM_FROM_CAMERA,
+    STREAM_NO_ROAD,
+    STREAM_NOTHING,
+    STREAM_ALL_GOOD,
+    STREAM_DRAWS,
+    STREAM_LOADS,
+    STREAM_SELECTED,
+    STREAM_COLLISION_OK,
+    STREAM_COLLISION_GAP,
+    STREAM_NOTE,
+    STREAM_FIX_HELP,
     DELETE,
     KEEP,
     SHOW_IT_IN_THE_VIEW_ENTER,
@@ -1843,7 +2315,7 @@ mod tests {
         for e in std::fs::read_dir(dir).unwrap() {
             let p = e.unwrap().path();
             let name = p.file_name().unwrap().to_string_lossy().to_string();
-            if !name.ends_with(".rs") || name.ends_with("_tests.rs") || ["words.rs", "matrix.rs", "tests.rs", "keymap.rs"].contains(&name.as_str()) {
+            if !name.ends_with(".rs") || name.ends_with("_tests.rs") || ["words.rs", "matrix.rs", "tests.rs", "keymap.rs", "bindings.rs"].contains(&name.as_str()) {
                 continue;
             }
             seen += 1;
@@ -1876,4 +2348,222 @@ mod tests {
 /// `text/<language>/words.toml` (docs/modding/translations.md); every word the table lacks stays English.
 pub fn install_language(language: &str) {
     ob_look::words::set_table(ob_assets::words_table::load(language, &ob_assets::mod_packs::roots()));
+}
+
+/// The Bench workspace (docs/modding/studio.md, "Bench"): a car on a turntable, its launch test, the dyno and a
+/// second car beside it.
+pub const BENCH: &str = "Bench";
+pub const TEST_A_CAR_SPIN_IT_LAUNCH: &str = "Test a car: turn it, launch it, run its dyno, set it beside another";
+pub const BENCH_TURNTABLE: &str = "Turntable";
+pub const BENCH_LAUNCH: &str = "Launch test";
+pub const BENCH_DYNO: &str = "Dyno";
+pub const BENCH_COMPARE: &str = "Compare";
+pub const BENCH_RUN_COMPARE: &str = "Run compare";
+pub const BENCH_FIND_VIEW: &str = "Find the broken mod";
+pub const BENCH_VIEWS: [&str; 6] = [BENCH_TURNTABLE, BENCH_LAUNCH, BENCH_DYNO, BENCH_COMPARE, BENCH_RUN_COMPARE, BENCH_FIND_VIEW];
+pub const BENCH_VIEW: &str = "View";
+pub const BENCH_CAR: &str = "Car";
+pub const BENCH_TURN: &str = "Turn";
+pub const BENCH_TURNING: &str = "Turning";
+pub const BENCH_HELD_STILL: &str = "Held still";
+pub const BENCH_RUN: &str = "Run the launch test";
+pub const BENCH_RUN_AGAIN: &str = "Run it again";
+pub const BENCH_EDIT_VALUES: &str = "Edit the values";
+pub const BENCH_COMPARE_WITH: &str = "Compare with";
+pub const BENCH_ITS_ORIGINAL: &str = "Its original";
+pub const BENCH_ORIGINAL: &str = "Original";
+pub const BENCH_MOD: &str = "Mod";
+pub const BENCH_THE_MODS: &str = "the mod's";
+pub const BENCH_THE_ORIGINALS: &str = "the original's";
+pub const BENCH_NO_MOD: &str = "No mod open: the bench shows the game's own cars";
+pub const BENCH_NEEDS_GAME: &str = "The game folder is not known: choose it once in the launcher to test a car.";
+pub const BENCH_NO_CARS: &str = "The game has no car records to show.";
+pub const BENCH_FOLLOW_HINT: &str = "← → change View, Car and the rows below; Enter runs or opens; Esc goes back.";
+pub const BENCH_RUN_KEY_HELP: &str = "Run the launch test again";
+pub const BENCH_SPIN_KEY_HELP: &str = "Turn the car or hold it still";
+pub const BENCH_FIGURES_ARE_THE_GAME_S: &str = "The figures are the garage's: the game's own standing start, 1/60 s steps from a standstill.";
+pub const BENCH_HELD: &str = "Held at the game's own range (Beyond the original's limits is off):";
+pub const BENCH_LAUNCH_ORIGINAL: &str = "Original";
+pub const BENCH_LAUNCH_MOD: &str = "Mod";
+pub const BENCH_SHIFT: &str = "Shift";
+pub const BENCH_WHAT_CHANGED: &str = "What changed in play";
+pub const BENCH_NOTHING_CHANGED: &str = "Nothing a driver would feel: the two cars give the same figures.";
+pub const BENCH_OTHER_VALUES: &str = "Other values that differ";
+pub const BENCH_A: &str = "A";
+pub const BENCH_B: &str = "B";
+pub const BENCH_BETTER: &str = "better";
+pub const BENCH_WORSE: &str = "worse";
+pub const BENCH_UNDER_WAY: &str = "Running…";
+pub const BENCH_PRESS_RUN: &str = "Press Enter on Run the launch test";
+
+/// A Bench row's name by its id (`ob_studio::bench::Row::id`).
+pub fn bench_row(id: &str) -> &'static str {
+    match id {
+        "zero_60" => "0-60 mph",
+        "zero_100" => "0-100 mph",
+        "quarter" => "Quarter mile",
+        "quarter_mph" => "Quarter-mile speed",
+        "top_mph" => "Top speed",
+        "peak_hp" => "Peak power",
+        "peak_nm" => "Peak torque",
+        "mass_kg" => "Weight",
+        "redline" => "Redline",
+        "gears" => "Gears",
+        "first_shift_mph" => "First shift at",
+        "class" => "Performance class",
+        "run_time" => "Time",
+        "best_lap" => "Best lap",
+        "run_top_mph" => "Top speed",
+        "avg_mph" => "Average speed",
+        "distance_m" => "Distance",
+        "crashes" => "Crashes",
+        "apart_max" => "Line apart, most",
+        "apart_mean" => "Line apart, on average",
+        "sector" => "Sector",
+        _ => "",
+    }
+}
+
+/// A Bench row's unit.
+pub fn bench_unit(id: &str) -> &'static str {
+    match id {
+        "zero_60" | "zero_100" | "quarter" => "s",
+        "quarter_mph" | "top_mph" | "first_shift_mph" | "run_top_mph" | "avg_mph" => "mph",
+        "run_time" | "best_lap" | "sector" => "s",
+        "distance_m" | "apart_max" | "apart_mean" => "m",
+        "peak_hp" => "hp",
+        "peak_nm" => "N m",
+        "mass_kg" => "kg",
+        "redline" => "rpm",
+        _ => "",
+    }
+}
+
+/// The strip's sentence for a row that changed in play: B read against A.
+pub fn bench_play(id: &str, a: f64, b: f64, decimals: usize) -> String {
+    let d = b - a;
+    let more = d > 0.0;
+    let shown = |v: f64| format!("{v:.decimals$}");
+    let by = format!("{:.decimals$}", d.abs());
+    let unit = bench_unit(id);
+    let unit = if unit.is_empty() { String::new() } else { format!(" {unit}") };
+    let was = format!("{} → {}", shown(a), shown(b));
+    match id {
+        "zero_60" | "zero_100" | "quarter" => {
+            format!("{}: {by} s {} ({was} s)", bench_row(id), if more { "slower" } else { "quicker" })
+        }
+        "top_mph" | "quarter_mph" => format!("{}: {by} mph {} ({was} mph)", bench_row(id), if more { "faster" } else { "slower" }),
+        "peak_hp" | "peak_nm" => format!("{}: {by}{unit} {} ({was}{unit})", bench_row(id), if more { "more" } else { "less" }),
+        "mass_kg" => format!("{}: {by} kg {} ({was} kg)", bench_row(id), if more { "heavier" } else { "lighter" }),
+        "class" => format!("{}: class {} → {}", bench_row(id), a as i32, b as i32),
+        "run_time" | "best_lap" => {
+            format!("{}: {by} s {} ({was} s)", bench_row(id), if more { "slower" } else { "quicker" })
+        }
+        "run_top_mph" | "avg_mph" => {
+            format!("{}: {by} mph {} ({was} mph)", bench_row(id), if more { "faster" } else { "slower" })
+        }
+        "crashes" => format!("{}: {} → {}", bench_row(id), a as i32, b as i32),
+        "apart_max" | "apart_mean" => format!("{}: B's line runs {shown_b} m from A's", bench_row(id), shown_b = shown(b)),
+        _ => format!("{}: the first gear lasts {by}{unit} {} ({was}{unit})", bench_row(id), if more { "longer" } else { "shorter" }),
+    }
+}
+
+/// The page's sub-line: the car and whose figures.
+pub fn bench_sub(car: &str, with: Option<&str>) -> String {
+    match with {
+        Some(w) => format!("{car} and {w}"),
+        None => car.to_string(),
+    }
+}
+pub const BENCH_CHANGE: &str = "Change";
+pub const BENCH_ZOOM: &str = "Zoom";
+pub const BENCH_DIMENSIONS: &str = "Show dimensions";
+pub const BENCH_ON: &str = "on";
+pub const BENCH_OFF: &str = "off";
+pub const BENCH_MOUSE_HINT: &str = "Drag to turn and raise the car, scroll to zoom";
+
+// Run compare and Find the broken mod (the Bench's other two views).
+pub const BENCH_RUN_A: &str = "Run A";
+pub const BENCH_RUN_B: &str = "Run B";
+pub const BENCH_PROVE: &str = "Check at every frame rate";
+pub const BENCH_PROVE_STOP: &str = "Stop the check";
+pub const BENCH_NO_RUNS: &str = "No runs yet: record one in Runs, or put run files in the mod's runs folder.";
+pub const BENCH_ONE_RUN: &str = "One run is saved: record a second to compare it with.";
+pub const BENCH_RUNS_NEED_MOD: &str = "Runs belong to a mod: open one to compare its runs.";
+pub const BENCH_CANNOT_COMPARE: &str = "A run has no car to look at.";
+pub const BENCH_SPEED: &str = "Speed";
+pub const BENCH_LINE: &str = "Line driven";
+pub const BENCH_SECTORS: &str = "Sectors";
+pub const BENCH_SECTOR: &str = "Sector";
+pub const BENCH_RUNS_NOTHING: &str = "Nothing a driver would feel: the two runs give the same figures.";
+pub const BENCH_RATE_NOT_CHECKED: &str = "Frame rates: not checked yet. The check replays both runs at 30, 60, 120 and 200 frames a second.";
+pub const BENCH_RATE_NEEDS: &str = "The check needs the game, the mod's map and runs that carry their inputs.";
+pub const BENCH_PROBLEM: &str = "Problem";
+pub const BENCH_PROBLEM_CHECK: &str = "A check fails";
+pub const BENCH_PROBLEM_CRASH: &str = "The test game crashes";
+pub const BENCH_PROBLEM_DIFFERS: &str = "A run differs";
+pub const BENCH_PROBLEMS: [&str; 3] = [BENCH_PROBLEM_CHECK, BENCH_PROBLEM_CRASH, BENCH_PROBLEM_DIFFERS];
+pub const BENCH_PROBLEM_HELP: [&str; 3] = [
+    "A mod that is on is refused by the stack's checks: the engine range, the base set, dependencies, conflicts and residual data.",
+    "The test game, started headless on the stack, stops without finishing the run.",
+    "The run played again on the stack is not the run that was recorded.",
+];
+pub const BENCH_FIND_RUN: &str = "With run";
+pub const BENCH_FIND: &str = "Find the broken mod";
+pub const BENCH_FIND_STOP: &str = "Cancel the search";
+pub const BENCH_FIND_NO_MODS: &str = "No mod pack is switched on: there is nothing to search.";
+pub const BENCH_FIND_SAFE: &str = "The search works on a temporary stack of its own; your mods and their order are never changed.";
+pub const BENCH_FIND_NEEDS_RUN: &str = "This problem needs a run to play: record one in Runs first.";
+pub const BENCH_FIND_NEEDS_GAME: &str = "This problem needs the game and the open mod's map.";
+pub const BENCH_FIND_IDLE: &str = "Press Enter on Find the broken mod to start. Each trial switches half of the mods off and tests what is left.";
+pub const BENCH_FIND_YOUR_MODS: &str = "Your mods, weakest first";
+pub const BENCH_FIND_CANCELLED: &str = "The search was cancelled. Nothing was changed.";
+pub const BENCH_FIND_DONE_ONE: &str = "The broken mod";
+pub const BENCH_FIND_DONE_MANY: &str = "These mods cause it together";
+pub const BENCH_FIND_FINE: &str = "fine";
+pub const BENCH_FIND_SHOWS: &str = "shows the problem";
+pub const BENCH_FIND_NOT_MODS: &str = "The problem does not come from your mods";
+pub const BENCH_FIND_FAILED: &str = "The search stopped";
+
+/// "Trial 3 of about 8" while the search runs.
+pub fn bench_trial(n: usize, of: usize) -> String {
+    format!("Trial {n} of about {of}")
+}
+
+/// A trial's line: the mods that were on and what was found.
+pub fn bench_step(n: usize, on: &[String], bad: bool) -> String {
+    let list = if on.is_empty() { "no mod".to_string() } else { on.join(" ") };
+    format!("{n}. With {list} on: {}", if bad { BENCH_FIND_SHOWS } else { BENCH_FIND_FINE })
+}
+
+/// The check's state line under way: "Replaying at 60 fps (2 of 4)".
+pub fn bench_rate_going(fps: u32, k: usize, of: usize) -> String {
+    format!("Replaying both runs at {fps} fps ({k} of {of})")
+}
+
+/// The check's verdict.
+pub fn bench_rate_done(p: &ob_studio::bench_runs::Proof) -> String {
+    use ob_studio::bench_runs::Proof;
+    match p {
+        Proof::Identical { rates } => format!(
+            "Frame rates: the comparison is identical at {} fps",
+            rates.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")
+        ),
+        Proof::Differs { fps, what } => format!("Frame rates: at {fps} fps the comparison differs: {what}"),
+        Proof::Cannot(why) => format!("Frame rates: not checked: {why}"),
+    }
+}
+
+/// Where the two runs part.
+pub fn bench_parting(time: Option<f32>, tick: u64) -> String {
+    match time {
+        Some(t) => format!("The runs part at {t:.2} s (tick {tick})"),
+        None => format!("The runs part at tick {tick}"),
+    }
+}
+
+/// A sector's line in the strip.
+pub fn bench_sector_play(n: usize, a: f32, b: f32) -> String {
+    let d = b - a;
+    format!("Sector {n}: {:.2} s {} ({a:.2} → {b:.2} s)", d.abs(), if d > 0.0 { "slower" } else { "quicker" })
 }

@@ -458,6 +458,7 @@ fn saving_respects_the_first_run() {
         skip_movies: true,
         skip_title: false,
         car_sound_tuner: false,
+        own_music: false,
         texture_pack: String::new(),
         hud_mod: false,
         language: String::new(),
@@ -626,6 +627,7 @@ fn first_write_uses_the_probes_card() {
         skip_movies: false,
         skip_title: false,
         car_sound_tuner: false,
+        own_music: false,
         texture_pack: String::new(),
         hud_mod: false,
         language: String::new(),
@@ -1453,8 +1455,8 @@ fn mods_page_when_empty() {
     let t = all_text(&a);
     assert!(t.contains("Overbright copies each mod") && t.contains("None added"), "{t}");
     assert!(a.ui.get("pk0").is_none() && !a.ui.get("map_export").unwrap().enabled);
-    assert!(a.ui.get("map_editor").is_none(), "the map editor's own button is on the Dev page");
-    assert!(!a.ui.get("map_open").unwrap().enabled, "no mod to open");
+    assert!(a.ui.get("map_editor").is_none() && a.ui.get("map_open").is_none(), "no stand-alone map editor");
+    assert!(!a.ui.get("studio_mod").unwrap().enabled, "no mod to open");
     assert_eq!(super::screens::mods_summary(&a.model), "None: the game's own textures");
 }
 
@@ -2765,7 +2767,7 @@ fn dev_page_studio_state() {
     let mut a = state("dev-studio-idle");
     a.st.focus = Some("studio");
     a.rebuild(&fonts);
-    for (id, want) in [("studio_state", "holds a mod's lock"), ("studio_last", "one list")] {
+    for (id, want) in [("studio_state", "holds a mod's lock"), ("studio_last", "World workspace")] {
         key(&mut a, &fonts, Key::Down);
         assert_eq!(focus(&a), id);
         assert!(all_text(&a).contains(want), "{id}: {}", all_text(&a));
@@ -2793,7 +2795,7 @@ fn dev_page_studio_state() {
 }
 
 /// The Dev page: fourth in the page bar (LB / RB go round all four); the
-/// map editor's button (preview); the game with the editor tools once; the
+/// Studio's button; the game with the editor tools once; the
 /// support file and the logs.
 #[test]
 fn dev_page() {
@@ -2808,18 +2810,12 @@ fn dev_page() {
     assert_eq!(a.screen, Screen::Main, "round to the first page");
     key(&mut a, &fonts, Key::PagePrev);
     assert_eq!(a.screen, Screen::Dev);
-    assert!(a.ui.get("map_editor").unwrap().enabled, "the editor is beside the launcher");
-    assert!(all_text(&a).contains("Open map editor (preview)"), "{}", all_text(&a));
-    let mut gone = app(&env, &fonts, Screen::Dev, 1280, 720, 1.0);
-    gone.model.editor_here = false;
-    gone.rebuild(&fonts);
-    assert!(!gone.ui.get("map_editor").unwrap().enabled, "greyed without the editor's program");
-    assert!(all_text(&gone).contains("is not beside the launcher"), "the reason is shown");
+    assert!(a.ui.get("map_editor").is_none(), "the map editor lives in Studio only");
+    assert!(!all_text(&a).to_lowercase().contains("standalone map editor"), "{}", all_text(&a));
     assert!(!all_text(&a).contains("is not beside the launcher"));
     // Studio: its button, its greyed state without its program, its open
     // state, and the command-line tool's row with its help.
     assert!(a.ui.get("studio").unwrap().enabled, "Studio is beside the launcher");
-    assert!(all_text(&a).to_lowercase().contains("standalone map editor"), "{}", all_text(&a));
     let mut st = app(&env, &fonts, Screen::Dev, 1280, 720, 1.0);
     st.model.studio_here = false;
     st.rebuild(&fonts);
@@ -2831,7 +2827,7 @@ fn dev_page() {
     key(&mut st, &fonts, Key::Enter);
     assert!(st.studio_job.is_some() && !st.ui.get("studio").unwrap().enabled, "open: greyed until it closes");
     assert!(all_text(&st).contains("Open, no mod open yet"), "{}", all_text(&st));
-    for (id, want) in [("studio", "World"), ("studio_cli", "overbright-studio-cli"), ("map_editor", "without Studio")] {
+    for (id, want) in [("studio", "World"), ("studio_cli", "overbright-studio-cli")] {
         st.st.focus = Some(id);
         st.rebuild(&fonts);
         assert!(all_text(&st).contains(want), "{id}: {}", all_text(&st));
@@ -2898,89 +2894,6 @@ fn portable_switch_shows_its_state_at_once() {
     key(&mut b, &fonts, Key::Enter);
     assert!(footer(&b).ends_with("· Portable · off after restart"), "{}", footer(&b));
     assert_eq!(focus(&b), "restart");
-}
-
-/// The map editor: "Open in map editor" (Mods page) starts it on the
-/// chosen mod, the Dev page's button on its own Open / New; the page waits while it
-/// is open (one at a time), reads the map mods again when it closes, and
-/// says why when it could not start or ended badly.
-#[test]
-fn mods_page_starts_the_map_editor() {
-    use super::model::{EditorRun, FakeEditor};
-    let fonts = Fonts::new();
-    let env = FakeEnv;
-    let mut a = app(&env, &fonts, Screen::Mods, 1280, 720, 1.0);
-    let t = all_text(&a);
-    assert!(t.contains("2 races · 9 prop edits") && t.contains("14 prop edits · 5 textures"), "{t}");
-    a.model.mods.cur = Some("mp1");
-    a.rebuild(&fonts);
-    assert!(a.ui.get("map_open").unwrap().enabled);
-    a.model.mods.map_sel = Some("open-docks".into());
-    a.event(&Event::Activate("map_open"));
-    a.rebuild(&fonts);
-    assert_eq!(a.model.mods.editor, EditorRun::Open(Some("open-docks".into())));
-    for id in ["map_open", "pack_import", "map_export"] {
-        assert!(!a.ui.get(id).unwrap().enabled, "{id} waits while the editor is open");
-    }
-    assert!(all_text(&a).contains("The map editor is open on Open docks"), "{}", all_text(&a));
-    // A second start is not made (the Dev page's button is greyed too).
-    a.screen = Screen::Dev;
-    a.rebuild(&fonts);
-    assert!(!a.ui.get("map_editor").unwrap().enabled);
-    a.event(&Event::Activate("map_editor"));
-    a.screen = Screen::Mods;
-    a.rebuild(&fonts);
-    assert_eq!(a.model.mods.editor, EditorRun::Open(Some("open-docks".into())));
-    // It closes: the page is usable again.
-    let end = std::rc::Rc::new(std::cell::Cell::new(None));
-    a.editor_job = Some(Box::new(FakeEditor(end.clone())));
-    assert!(!a.poll_jobs(&fonts), "still open");
-    end.set(Some(Ok(())));
-    assert!(a.poll_jobs(&fonts));
-    assert!(a.editor_job.is_none() && a.model.mods.editor == EditorRun::Closed);
-    assert!(a.ui.get("map_open").unwrap().enabled);
-    // The editor on its own choice (Dev page), ending badly.
-    a.screen = Screen::Dev;
-    a.rebuild(&fonts);
-    a.event(&Event::Activate("map_editor"));
-    assert_eq!(a.model.mods.editor, EditorRun::Open(None));
-    let end = std::rc::Rc::new(std::cell::Cell::new(Some(Err("the map editor ended with exit status: 101".into()))));
-    a.editor_job = Some(Box::new(FakeEditor(end)));
-    assert!(a.poll_jobs(&fonts));
-    assert!(all_text(&a).contains("The map editor: the map editor ended with exit status: 101"), "{}", all_text(&a));
-    a.rebuild(&fonts);
-    assert!(a.ui.get("map_editor").unwrap().enabled, "it can be started again");
-}
-
-/// The real start: `overbright-editor --mod <folder>` beside the launcher
-/// (here a stand-in named by OB_EDITOR_EXE), with the game folder shown as
-/// NFSU2_ROOT; a missing editor is an error, not a hang.
-#[cfg(unix)]
-#[test]
-fn the_map_editor_starts_with_the_mod_and_the_game_folder() {
-    use super::model::{Env, RealEnv};
-    let dir = std::env::temp_dir().join(format!("ob-launcher-editor-{}", ob_core::unique_tag()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let exe = dir.join("overbright-editor");
-    crate::testkit::write_script(&exe, "#!/bin/sh\necho \"$* root=$NFSU2_ROOT\" > \"$(dirname \"$0\")/args\"\n");
-    // SAFETY: only the editor's start reads this variable.
-    unsafe { std::env::set_var("OB_EDITOR_EXE", &exe) };
-    assert_eq!(super::dirs::editor_exe(), exe);
-    let mut job = RealEnv.start_editor(Some("drift-park"), Some(std::path::Path::new("/games/nfsu2"))).unwrap();
-    let t0 = std::time::Instant::now();
-    let end = loop {
-        if let Some(e) = job.poll() {
-            break e;
-        }
-        assert!(t0.elapsed().as_secs() < 20);
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    };
-    assert_eq!(end, Ok(()));
-    assert_eq!(std::fs::read_to_string(dir.join("args")).unwrap(), "--mod drift-park root=/games/nfsu2\n");
-    unsafe { std::env::set_var("OB_EDITOR_EXE", dir.join("missing")) };
-    assert!(RealEnv.start_editor(None, None).err().unwrap().contains("could not be started"));
-    unsafe { std::env::remove_var("OB_EDITOR_EXE") };
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Portable mode switched off with "copy my files back" into a home
@@ -3603,6 +3516,24 @@ fn mods_car_sound_tuner_line_is_the_opt_in_setting() {
     assert!(s.enh.car_sound_tuner);
 }
 
+/// The Your own music line: shown with the setting on (or a music folder in Overbright's folder), its toggle is the
+/// setting `enh.own_music`, off by default.
+#[test]
+fn mods_own_music_line_is_the_opt_in_setting() {
+    let fonts = Fonts::new();
+    let env = FakeEnv;
+    let mut a = app(&env, &fonts, Screen::Mods, 1280, 720, 1.0);
+    assert!(!a.model.choices.own_music, "off by default");
+    let has = |a: &App| super::screens::mod_lines(&a.model).iter().any(|l| l.id == "own_music");
+    a.model.choices.own_music = true;
+    assert!(has(&a));
+    a.event(&Event::Toggle("own_music"));
+    assert!(!a.model.choices.own_music);
+    let mut s = ob_menus::frontend::options::Settings::default();
+    super::model::apply_choices(&mut s, &Choices { own_music: true, ..a.model.choices.clone() });
+    assert!(s.enh.own_music);
+}
+
 /// naming its kind; the filter chips narrow it by kind; the actions under it follow the chosen row's kind.
 #[test]
 fn mods_one_list_with_filters_and_chosen_actions() {
@@ -3625,7 +3556,7 @@ fn mods_one_list_with_filters_and_chosen_actions() {
     // The chosen row is a texture pack: the pack and map actions wait.
     a.st.focus = Some("pk0");
     key(&mut a, &fonts, Key::Down);
-    assert!(!a.ui.get("pack_inside").unwrap().enabled && !a.ui.get("map_open").unwrap().enabled);
+    assert!(!a.ui.get("pack_inside").unwrap().enabled && !a.ui.get("studio_mod").unwrap().enabled);
     // A mod pack chosen: its actions; a filter hides the other kinds.
     a.st.focus = Some("mk0");
     key(&mut a, &fonts, Key::Down);
@@ -3641,7 +3572,7 @@ fn mods_one_list_with_filters_and_chosen_actions() {
     assert!(a.ui.get("mk0").is_none() && a.ui.get("mp1").is_some());
     a.st.focus = Some("mp0");
     key(&mut a, &fonts, Key::Down);
-    assert!(a.ui.get("map_open").unwrap().enabled && !a.ui.get("pack_up").unwrap().enabled);
+    assert!(a.ui.get("studio_mod").unwrap().enabled && !a.ui.get("pack_up").unwrap().enabled);
     a.st.focus = Some("kf_all");
     key(&mut a, &fonts, Key::Enter);
     assert!(a.model.mods.filter.is_none() && a.ui.get("pk0").is_some());
@@ -3777,8 +3708,14 @@ fn mods_page_opens_a_mod_in_studio() {
     a.model.mods.cur = Some("mp1");
     a.rebuild(&fonts);
     assert!(a.ui.get("studio_mod").unwrap().enabled);
+    assert!(a.ui.get("map_open").is_none(), "no separate Open in map editor");
     assert!(all_text(&a).contains("Studio saves the mod as you work"), "the auto-save note: {}", all_text(&a));
     a.event(&Event::Activate("studio_mod"));
+    assert_eq!(
+        super::model::STUDIO_STARTS.with(|s| s.borrow().last().cloned()),
+        Some((Some("open-docks".to_string()), Some("world".to_string()))),
+        "a map mod opens in Studio's World workspace"
+    );
     a.rebuild(&fonts);
     assert_eq!(a.model.studio, EditorRun::Open(Some("open-docks".into())));
     assert!(a.studio_job.is_some());
@@ -3824,12 +3761,12 @@ fn studio_starts_with_the_mod_and_the_game_folder() {
     let dir = std::env::temp_dir().join(format!("ob-launcher-studio-{}", ob_core::unique_tag()));
     std::fs::create_dir_all(&dir).unwrap();
     let exe = dir.join("overbright-studio");
-    crate::testkit::write_script(&exe, "#!/bin/sh\necho \"$* root=$NFSU2_ROOT\" >> \"$(dirname \"$0\")/args\"\n");
+    crate::testkit::write_script(&exe, "#!/bin/sh\nd=${0%/*}\necho \"$* root=$NFSU2_ROOT\" >> \"$d/args\" || exit 3\n");
     // SAFETY: only Studio's start reads this variable.
     unsafe { std::env::set_var("OB_STUDIO_EXE", &exe) };
     let root = std::path::Path::new("/games/nfsu2");
-    for folder in [Some("drift-park"), None] {
-        let mut job = RealEnv.start_studio(folder, Some(root)).unwrap();
+    for (folder, ws) in [(Some("drift-park"), Some("world")), (None, None)] {
+        let mut job = RealEnv.start_studio(folder, ws, Some(root)).unwrap();
         let t0 = std::time::Instant::now();
         let end = loop {
             if let Some(e) = job.poll() {
@@ -3840,9 +3777,9 @@ fn studio_starts_with_the_mod_and_the_game_folder() {
         };
         assert_eq!(end, Ok(()));
     }
-    assert_eq!(std::fs::read_to_string(dir.join("args")).unwrap(), "--mod drift-park root=/games/nfsu2\n root=/games/nfsu2\n");
+    assert_eq!(std::fs::read_to_string(dir.join("args")).unwrap(), "--mod drift-park --workspace world root=/games/nfsu2\n root=/games/nfsu2\n");
     unsafe { std::env::set_var("OB_STUDIO_EXE", dir.join("missing")) };
-    assert!(RealEnv.start_studio(None, None).err().unwrap().contains("could not be started"));
+    assert!(RealEnv.start_studio(None, None, None).err().unwrap().contains("could not be started"));
     unsafe { std::env::remove_var("OB_STUDIO_EXE") };
     let _ = std::fs::remove_dir_all(&dir);
 }
