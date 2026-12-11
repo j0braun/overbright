@@ -73,7 +73,8 @@ pub enum Input {
 
 /// The mover's pedal check (0x5ABC00): when the gas beats the brake (and
 /// the handbrake is under the gas), a brake or handbrake under half travel
-/// is let off; otherwise a gas under half travel is. URL events skip it.
+/// is let off; otherwise a gas under half travel is. URL events and a car
+/// in neutral (car +0x434 = 1) skip it.
 pub fn pedal_overlap(gas: f32, brake: f32, handbrake: f32) -> (f32, f32, f32) {
     let (mut gas, mut brake, mut handbrake) = (gas, brake, handbrake);
     if gas > brake {
@@ -332,11 +333,14 @@ impl CarState {
     }
 
     /// The AI driver's pedals as the mover reads them (0x5ABC00): the
-    /// overlap check, skipped in URL events; reverse comes from the gear
+    /// overlap check, skipped in URL events and in neutral; reverse comes from the gear
     /// request, not a latch. Crash mode holds the gas at 0.4.
-    pub(super) fn ai_pedals(&mut self, h: &Handling, c: AiControls) -> Controls {
-        let (mut gas, brake, handbrake) =
-            if h.race.url() { (c.gas, c.brake, c.handbrake) } else { pedal_overlap(c.gas, c.brake, c.handbrake) };
+    pub(super) fn ai_pedals(&mut self, h: &Handling, c: AiControls, gear: usize) -> Controls {
+        let (mut gas, brake, handbrake) = if h.race.url() || gear == ob_assets::handling::NEUTRAL {
+            (c.gas, c.brake, c.handbrake)
+        } else {
+            pedal_overlap(c.gas, c.brake, c.handbrake)
+        };
         if self.crash {
             gas = gas.min(0.4);
         }
@@ -370,7 +374,8 @@ impl CarState {
     /// that reverse throttle beats the gas by 0.2 it is the gas, and the
     /// input asks for reverse (+0x1E4 = 0); otherwise for the automatic
     /// gears. Then the stronger of gas and brake (with the handbrake under
-    /// the gas) clears the other below half travel.
+    /// the gas) clears the other below half travel, except in neutral
+    /// (0x5ABC17), as on the start line.
     ///
     /// Race branches: in URL events the speed the latch reads is divided by
     /// 4·|yaw rate| + 1, the gas goes through a curve (0x7EA014) and then a
@@ -436,7 +441,11 @@ impl CarState {
         if self.crash {
             gas = gas.min(0.4);
         }
-        if race.url() {
+        // The mover's pedal check (0x5ABC00) is skipped in URL events and
+        // whenever the car is in neutral (car +0x434 = 1, 0x5ABC17): so on
+        // the start line, under the hold's full brake, any gas reaches the
+        // engine and the drag ramp keeps last frame's gas as it was.
+        if race.url() || gear == ob_assets::handling::NEUTRAL {
             self.last_gas = gas;
             return Controls {
                 throttle: gas,
