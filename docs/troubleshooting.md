@@ -107,7 +107,11 @@ When the music stays silent:
   (…)` or `music: from loose files in the game folder's pfdata folder (…)` with the size of `MusicSFx.mus` and its
   number of streams when the music can play, `music: none will play: …` with the reason when it cannot, and
   `music: first song started: …` once a song plays. A song or score piece that cannot start or decode has a
-  `music: … cannot play` or `not started` line.
+  `music: … cannot play` or `not started` line; "its bytes are not an EA audio stream" names the place in
+  `MusicSFx.mus` and the bytes found there (a damaged file, or a `.mpf` that belongs to another `.mus`).
+- A replaced `MusicSFx.mus` (a music mod, a repacked install) plays as in the original: its songs may lie in any
+  order and be EALayer3, EA-XA or PCM. Its `MusicSFx.mpf` must be the one made with it. The game's own `.mus` is
+  125,873,408 bytes.
 - The support file's music section lists every place looked at, each music file found with its size, and the
   verdict.
 

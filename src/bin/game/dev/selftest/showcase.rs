@@ -11,7 +11,7 @@ pub(crate) fn selftest_showcase_picture(game: &mut Game) -> Result<()> {
     game.menu_key(Key::Accept)?;
     game.menu_key(Key::Accept)?;
     anyhow::ensure!(
-        matches!(&game.mode, Mode::Menu(Menu::Dialog(_, choices)) if !matches!(&choices[0], Mode::Explore) && matches!(&choices[1], Mode::Explore)),
+        matches!(&game.mode, Mode::Menu(Menu::Dialog(_, choices)) if matches!(&choices[0], Mode::Menu(Menu::LotDeal(LotDeal::SaveShowcase(_)))) && matches!(&choices[1], Mode::Menu(Menu::LotDeal(LotDeal::Resume(false))))),
         "showcase Yes must capture/save; only No may directly leave"
     );
     // Real world framebuffer, through the same draw and save path as the window.

@@ -17,8 +17,10 @@ impl Game {
             key == Key::Back || e.focus.accept_focused(&self.game_data.assets, e.package(), e.opened, now) == Some(false);
         match e.kind {
             screens::ChallengeDialogKind::Offer { challenge, .. } if accept => {
+                // 0x498F00: 0x541130, then only 0x5F4250(1): the city under
+                // the dialog goes on, no load, so the song plays on (observed).
                 self.start_challenge(challenge);
-                self.explore(self.here())?;
+                self.back_to_city()?;
             }
             screens::ChallengeDialogKind::Retry if accept => self.answer_retry(true)?,
             screens::ChallengeDialogKind::Offer { .. } if cancel => self.back_to_city()?,
@@ -48,7 +50,7 @@ impl Game {
             let saved = Mode::Menu(Menu::LotDeal(LotDeal::SaveShowcase(v.clone())));
             self.mode = Mode::Menu(Menu::Dialog(
                 Dialog::new("GenericDialog_SMALL", &text, &[&yes, &no], self.now()),
-                vec![saved, Mode::Explore],
+                vec![saved, Mode::Menu(Menu::LotDeal(LotDeal::Resume(false)))],
             ));
         }
         Ok(())
