@@ -545,12 +545,28 @@ impl Studio {
             && let Some(h) = self.editor.as_mut()
         {
             h.app.render_view(gpu, egui_r, encoder);
+        } else if self.nav.workspace == Workspace::Bench {
+            // The Bench's cars: the game's own models, drawn for the pictures the page asked for this frame.
+            let root = self.game.get_or_insert_with(ob_assets::qol::setup::game_root).clone();
+            self.bench_stage.set_root(root);
+            let wants = std::mem::take(&mut self.bench.wants);
+            self.bench_stage.render(gpu, egui_r, encoder, &wants);
+            self.bench.pictures = [self.bench_stage.picture(0), self.bench_stage.picture(1)];
+            if self.bench_stage.busy {
+                self.ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            }
         } else if self.nav.workspace == Workspace::Browser
             && let Some(h) = self.editor.as_mut()
         {
             // The Browser's model pictures, drawn by the prop browser's renderer (a few a frame).
             h.app.build_thumbs(gpu);
         }
+    }
+
+    /// The Bench shows and a car's model is still loading or its picture not yet drawn (a `--shot` waits for it).
+    pub fn bench_pictures_pending(&self) -> bool {
+        self.nav.workspace == Workspace::Bench
+            && (self.bench_stage.busy || self.bench.shown.iter().take(self.bench.wanted_slots()).any(|s| !s))
     }
 
     /// The Browser shows and the prop pictures it asked for are not all drawn yet (a `--shot` waits for them).

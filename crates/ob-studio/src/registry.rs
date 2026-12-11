@@ -891,6 +891,24 @@ pub const COMMANDS: &[Command] = &[
         ],
     },
     Command {
+        name: "bench.launch",
+        kind: CommandKind::Read,
+        summary: "One car's standing start as the game works it out (the garage's figures): 0-60 and 0-100 mph, the quarter mile and its speed, the gear changes; the car as the mod has it (held to the game's own range unless the mod opted in) or as the original",
+        args: &[
+            f("car", TEXT, Req::Yes, "The car type's name, as `data show --kind car` gives it (350Z)"),
+            f("version", TEXT, Req::No, "mod (the default) or original"),
+        ],
+    },
+    Command {
+        name: "bench.compare",
+        kind: CommandKind::Read,
+        summary: "Two cars' numbers side by side with what changed in play, B read against A: the car as the original has it (A) and as the mod has it (B), or with `--with` the car as the mod has it (A) and another car (B)",
+        args: &[
+            f("car", TEXT, Req::Yes, "The car type's name (A)"),
+            f("with", TEXT, Req::No, "Another car's name (B); without it B is the same car as the mod has it"),
+        ],
+    },
+    Command {
         name: "dyno.show",
         kind: CommandKind::Read,
         summary: "One car's engine and gearbox as the dyno shows them: the torque and power curves over rpm, the shift points and speeds per gear, the original's values beside the mod's, and the range each value may take",

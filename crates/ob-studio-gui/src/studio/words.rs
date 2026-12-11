@@ -1931,3 +1931,114 @@ mod tests {
 pub fn install_language(language: &str) {
     ob_look::words::set_table(ob_assets::words_table::load(language, &ob_assets::mod_packs::roots()));
 }
+
+/// The Bench workspace (docs/modding/studio.md, "Bench"): a car on a turntable, its launch test, the dyno and a
+/// second car beside it.
+pub const BENCH: &str = "Bench";
+pub const TEST_A_CAR_SPIN_IT_LAUNCH: &str = "Test a car: turn it, launch it, run its dyno, set it beside another";
+pub const BENCH_TURNTABLE: &str = "Turntable";
+pub const BENCH_LAUNCH: &str = "Launch test";
+pub const BENCH_DYNO: &str = "Dyno";
+pub const BENCH_COMPARE: &str = "Compare";
+pub const BENCH_VIEWS: [&str; 4] = [BENCH_TURNTABLE, BENCH_LAUNCH, BENCH_DYNO, BENCH_COMPARE];
+pub const BENCH_VIEW: &str = "View";
+pub const BENCH_CAR: &str = "Car";
+pub const BENCH_TURN: &str = "Turn";
+pub const BENCH_TURNING: &str = "Turning";
+pub const BENCH_HELD_STILL: &str = "Held still";
+pub const BENCH_RUN: &str = "Run the launch test";
+pub const BENCH_RUN_AGAIN: &str = "Run it again";
+pub const BENCH_EDIT_VALUES: &str = "Edit the values";
+pub const BENCH_COMPARE_WITH: &str = "Compare with";
+pub const BENCH_ITS_ORIGINAL: &str = "Its original";
+pub const BENCH_ORIGINAL: &str = "Original";
+pub const BENCH_MOD: &str = "Mod";
+pub const BENCH_THE_MODS: &str = "the mod's";
+pub const BENCH_THE_ORIGINALS: &str = "the original's";
+pub const BENCH_NO_MOD: &str = "No mod open: the bench shows the game's own cars";
+pub const BENCH_NEEDS_GAME: &str = "The game folder is not known: choose it once in the launcher to test a car.";
+pub const BENCH_NO_CARS: &str = "The game has no car records to show.";
+pub const BENCH_FOLLOW_HINT: &str = "← → change View, Car and the rows below; Enter runs or opens; Esc goes back.";
+pub const BENCH_RUN_KEY_HELP: &str = "Run the launch test again";
+pub const BENCH_SPIN_KEY_HELP: &str = "Turn the car or hold it still";
+pub const BENCH_FIGURES_ARE_THE_GAME_S: &str = "The figures are the garage's: the game's own standing start, 1/60 s steps from a standstill.";
+pub const BENCH_HELD: &str = "Held at the game's own range (Beyond the original's limits is off):";
+pub const BENCH_LAUNCH_ORIGINAL: &str = "Original";
+pub const BENCH_LAUNCH_MOD: &str = "Mod";
+pub const BENCH_SHIFT: &str = "Shift";
+pub const BENCH_WHAT_CHANGED: &str = "What changed in play";
+pub const BENCH_NOTHING_CHANGED: &str = "Nothing a driver would feel: the two cars give the same figures.";
+pub const BENCH_OTHER_VALUES: &str = "Other values that differ";
+pub const BENCH_A: &str = "A";
+pub const BENCH_B: &str = "B";
+pub const BENCH_BETTER: &str = "better";
+pub const BENCH_WORSE: &str = "worse";
+pub const BENCH_UNDER_WAY: &str = "Running…";
+pub const BENCH_PRESS_RUN: &str = "Press Enter on Run the launch test";
+
+/// A Bench row's name by its id (`ob_studio::bench::Row::id`).
+pub fn bench_row(id: &str) -> &'static str {
+    match id {
+        "zero_60" => "0-60 mph",
+        "zero_100" => "0-100 mph",
+        "quarter" => "Quarter mile",
+        "quarter_mph" => "Quarter-mile speed",
+        "top_mph" => "Top speed",
+        "peak_hp" => "Peak power",
+        "peak_nm" => "Peak torque",
+        "mass_kg" => "Weight",
+        "redline" => "Redline",
+        "gears" => "Gears",
+        "first_shift_mph" => "First shift at",
+        "class" => "Performance class",
+        _ => "",
+    }
+}
+
+/// A Bench row's unit.
+pub fn bench_unit(id: &str) -> &'static str {
+    match id {
+        "zero_60" | "zero_100" | "quarter" => "s",
+        "quarter_mph" | "top_mph" | "first_shift_mph" => "mph",
+        "peak_hp" => "hp",
+        "peak_nm" => "N m",
+        "mass_kg" => "kg",
+        "redline" => "rpm",
+        _ => "",
+    }
+}
+
+/// The strip's sentence for a row that changed in play: B read against A.
+pub fn bench_play(id: &str, a: f64, b: f64, decimals: usize) -> String {
+    let d = b - a;
+    let more = d > 0.0;
+    let shown = |v: f64| format!("{v:.decimals$}");
+    let by = format!("{:.decimals$}", d.abs());
+    let unit = bench_unit(id);
+    let unit = if unit.is_empty() { String::new() } else { format!(" {unit}") };
+    let was = format!("{} → {}", shown(a), shown(b));
+    match id {
+        "zero_60" | "zero_100" | "quarter" => {
+            format!("{}: {by} s {} ({was} s)", bench_row(id), if more { "slower" } else { "quicker" })
+        }
+        "top_mph" | "quarter_mph" => format!("{}: {by} mph {} ({was} mph)", bench_row(id), if more { "faster" } else { "slower" }),
+        "peak_hp" | "peak_nm" => format!("{}: {by}{unit} {} ({was}{unit})", bench_row(id), if more { "more" } else { "less" }),
+        "mass_kg" => format!("{}: {by} kg {} ({was} kg)", bench_row(id), if more { "heavier" } else { "lighter" }),
+        "class" => format!("{}: class {} → {}", bench_row(id), a as i32, b as i32),
+        _ => format!("{}: the first gear lasts {by}{unit} {} ({was}{unit})", bench_row(id), if more { "longer" } else { "shorter" }),
+    }
+}
+
+/// The page's sub-line: the car and whose figures.
+pub fn bench_sub(car: &str, with: Option<&str>) -> String {
+    match with {
+        Some(w) => format!("{car} and {w}"),
+        None => car.to_string(),
+    }
+}
+pub const BENCH_CHANGE: &str = "Change";
+pub const BENCH_ZOOM: &str = "Zoom";
+pub const BENCH_DIMENSIONS: &str = "Show dimensions";
+pub const BENCH_ON: &str = "on";
+pub const BENCH_OFF: &str = "off";
+pub const BENCH_MOUSE_HINT: &str = "Drag to turn and raise the car, scroll to zoom";

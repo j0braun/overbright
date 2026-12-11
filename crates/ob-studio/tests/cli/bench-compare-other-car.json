@@ -1,0 +1,115 @@
+{
+  "a": "ALPHA",
+  "b": "BRAVO",
+  "changed_in_play": [
+    "zero_60",
+    "zero_100",
+    "quarter",
+    "class",
+    "peak_hp"
+  ],
+  "command": "bench.compare",
+  "exit": 0,
+  "format": 1,
+  "held": [],
+  "ok": true,
+  "other_changes": [],
+  "rows": [
+    {
+      "a": 4.556,
+      "b": 3.764,
+      "better": "lower",
+      "delta": -0.792,
+      "row": "zero_60",
+      "tone": "better"
+    },
+    {
+      "a": 13.359,
+      "b": 8.733,
+      "better": "lower",
+      "delta": -4.626,
+      "row": "zero_100",
+      "tone": "better"
+    },
+    {
+      "a": 13.017,
+      "b": 11.133,
+      "better": "lower",
+      "delta": -1.883,
+      "row": "quarter",
+      "tone": "better"
+    },
+    {
+      "a": 108.316,
+      "b": 128.299,
+      "better": "higher",
+      "delta": 19.983,
+      "row": "quarter_mph",
+      "tone": "better"
+    },
+    {
+      "a": 173.995,
+      "b": 173.995,
+      "better": "higher",
+      "delta": 0.0,
+      "row": "top_mph",
+      "tone": "same"
+    },
+    {
+      "a": 362.875,
+      "b": 508.025,
+      "better": "higher",
+      "delta": 145.15,
+      "row": "peak_hp",
+      "tone": "better"
+    },
+    {
+      "a": 340.0,
+      "b": 476.0,
+      "better": "higher",
+      "delta": 136.0,
+      "row": "peak_nm",
+      "tone": "better"
+    },
+    {
+      "a": 1300.0,
+      "b": 1300.0,
+      "better": "lower",
+      "delta": 0.0,
+      "row": "mass_kg",
+      "tone": "same"
+    },
+    {
+      "a": 7000.0,
+      "b": 7000.0,
+      "better": "neither",
+      "delta": 0.0,
+      "row": "redline",
+      "tone": "same"
+    },
+    {
+      "a": 5.0,
+      "b": 5.0,
+      "better": "neither",
+      "delta": 0.0,
+      "row": "gears",
+      "tone": "same"
+    },
+    {
+      "a": 43.464,
+      "b": 43.464,
+      "better": "neither",
+      "delta": 0.0,
+      "row": "first_shift_mph",
+      "tone": "same"
+    },
+    {
+      "a": 2.0,
+      "b": 1.0,
+      "better": "lower",
+      "delta": -1.0,
+      "row": "class",
+      "tone": "better"
+    }
+  ]
+}

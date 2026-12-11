@@ -1,0 +1,109 @@
+{
+  "a": "ALPHA",
+  "b": "ALPHA",
+  "changed_in_play": [],
+  "command": "bench.compare",
+  "exit": 0,
+  "format": 1,
+  "held": [],
+  "ok": true,
+  "other_changes": [],
+  "rows": [
+    {
+      "a": 4.624,
+      "b": 4.624,
+      "better": "lower",
+      "delta": 0.0,
+      "row": "zero_60",
+      "tone": "same"
+    },
+    {
+      "a": 13.501,
+      "b": 13.501,
+      "better": "lower",
+      "delta": 0.0,
+      "row": "zero_100",
+      "tone": "same"
+    },
+    {
+      "a": 13.1,
+      "b": 13.1,
+      "better": "lower",
+      "delta": 0.0,
+      "row": "quarter",
+      "tone": "same"
+    },
+    {
+      "a": 107.505,
+      "b": 107.505,
+      "better": "higher",
+      "delta": 0.0,
+      "row": "quarter_mph",
+      "tone": "same"
+    },
+    {
+      "a": 173.995,
+      "b": 173.995,
+      "better": "higher",
+      "delta": 0.0,
+      "row": "top_mph",
+      "tone": "same"
+    },
+    {
+      "a": 362.875,
+      "b": 362.875,
+      "better": "higher",
+      "delta": 0.0,
+      "row": "peak_hp",
+      "tone": "same"
+    },
+    {
+      "a": 340.0,
+      "b": 340.0,
+      "better": "higher",
+      "delta": 0.0,
+      "row": "peak_nm",
+      "tone": "same"
+    },
+    {
+      "a": 1300.0,
+      "b": 1300.0,
+      "better": "lower",
+      "delta": 0.0,
+      "row": "mass_kg",
+      "tone": "same"
+    },
+    {
+      "a": 7000.0,
+      "b": 7000.0,
+      "better": "neither",
+      "delta": 0.0,
+      "row": "redline",
+      "tone": "same"
+    },
+    {
+      "a": 5.0,
+      "b": 5.0,
+      "better": "neither",
+      "delta": 0.0,
+      "row": "gears",
+      "tone": "same"
+    },
+    {
+      "a": 43.464,
+      "b": 43.464,
+      "better": "neither",
+      "delta": 0.0,
+      "row": "first_shift_mph",
+      "tone": "same"
+    },
+    {
+      "a": 2.0,
+      "b": 2.0,
+      "better": "lower",
+      "delta": 0.0,
+      "row": "class",
+      "tone": "same"
+    }
+  ]
+}

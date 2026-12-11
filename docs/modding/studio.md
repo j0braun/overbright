@@ -9,14 +9,14 @@
 ```
 overbright-studio [--mod <name|folder>] [--maps <dir>]
 overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>]
-                  [--workspace home|world|races|looks|browser|runs|hud|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck]
+                  [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck]
                   [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--open-row]
                   [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--keys N [--keys-clash]] [--job WORDS]
                   [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--editor-tab telemetry|performance] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial N] [--race-tutorial N]
                   [--collision off|invisible|all]
                   [--shading game|textured|unlit|vertex|wire] [--popout runs|log|browser|view]
                   [--search WORDS] [--kind models|textures|sounds|strings|menus|fonts|animations|magazines|movies|speech]
-                  [--run FILE] [--compare FILE] [--car N] [--at FRAME] [--dyno CAR]
+                  [--run FILE] [--compare FILE] [--car N] [--at FRAME] [--dyno CAR] [--bench-view turntable|launch|dyno|compare] [--bench-car CAR] [--bench-with CAR]
 overbright-studio --version
 ```
 
@@ -41,7 +41,7 @@ to a frame. The game folder is
 | Part | What it is |
 |---|---|
 | Menu bar | File, Edit, View, Go (every place, Changes and Data included), Test, Mod, Help; back and forward (← →); the address bar; Find; the open mod's name with its lamp. Under 1100 points wide, Test and Mod sit in Go and File. |
-| Rail | Home at the top, then the workspaces that make things (MAKE) in the order they shipped, then Mod (SHARE) and Settings at the bottom. With names and Ctrl+number at 850 or more points high, icons only below (the name shows on hover). The entries share the rail's height when it is shorter than their full size (never under 74 points); `studio::access_tests` checks that no entry meets another at any standard size. A workspace never moves and its Ctrl+number is never given to another. Changes (Ctrl+D), Data (Ctrl+G), Agents (Ctrl+J), Automation (Ctrl+U), Conflicts (Ctrl+M) and Extensions (Ctrl+H) are pages, not rail entries (Changes and Data open over World, the others under Mod): the Go menu, Home's list of places and Find open them. |
+| Rail | Home at the top, then the workspaces that make things (MAKE) in the order they shipped, then Mod (SHARE) and Settings at the bottom. With names and Ctrl+number at 850 or more points high, icons only below (the name shows on hover). The entries share the rail's height when it is shorter than their full size (never under 70 points); `studio::access_tests` checks that no entry meets another at any standard size. A workspace never moves and its Ctrl+number is never given to another. Changes (Ctrl+D), Data (Ctrl+G), Agents (Ctrl+J), Automation (Ctrl+U), Conflicts (Ctrl+M) and Extensions (Ctrl+H) are pages, not rail entries (Changes and Data open over World, the others under Mod): the Go menu, Home's list of places and Find open them. |
 | Left panel | The workspace's own (World: the Mod tree). 270 points (230 under 1400 wide), dragged between 180 and 40 % of the width; folds to a 28-point strip under 1400 wide. |
 | Right dock | Inspector, History, Help, Browser (the Mod page's dock holds the Browser only, open from 1400 wide, a drawer under that). 320 points (300 under 1400 wide), 260 to 40 %; under 1180 wide a 28-point strip that opens a 340-point drawer over the view (Esc or B closes it). |
 | Bottom dock | Problems, Log, Jobs, then the workspace's tabs. 20 % of the height (120 to 240); folded to its tab strip under 700 points high (Runs: open at any height, 36 % of it, for its graphs). It spans the view's width only. |
@@ -117,7 +117,7 @@ The open mod's name; a card that says how it stands, with the next steps (Go to 
 its changes, whether it is in your game, how it is saved and whether this window may change it (another program
 that has the mod open keeps it; Studio then only looks). Beside them: your mods and something new to start. All of
 it is read from the mod's history, as the program that writes it has it. Under the rows, **What each place does**
-lists every place (World, Races, Browser, Runs, Data, Changes, Mod, Settings) with its Ctrl+number and one line each,
+lists every place (World, Races, Browser, Runs, HUD, Bench, Data, Changes, Mod, Settings) with its Ctrl+number and one line each,
 as many as the window has room for (one line each when the tall rows do not fit); a row goes there. A mod whose file
 does not read and has a safe repair gets a card of its own with **Repair** (see [The Mod page](#the-mod-page)). Over your mods,
 **Start here** has the two tutorials, *Your first mod* and *Make your first race*. Rows that do not fit the window
@@ -239,6 +239,19 @@ Changes on that texture's row. A history step or a version compare lists the tex
 Ctrl+7 (MAKE ▸ HUD, `ob://<mod id>/@hud`) draws the in-game HUD of a race mode on screens of every common shape with
 the open mod's HUD layout applied, and edits it: moving, resizing, hiding and anchoring each top-level element, every
 change one step of the mod's history ([Studio HUD](studio-hud.md)).
+
+## Bench
+
+Ctrl+8 (MAKE ▸ Bench, `ob://<mod id>/@bench`) tests one car as the game has it and as the open mod makes it. Four views, chosen with ← → on the first row: **Turntable**, **Launch test**, **Dyno** and **Compare**; the second row picks the car (← → step through the game's cars). Without a mod the Bench shows the game's own cars.
+
+- **Turntable.** The car's own model from your game files, textured and lit as the garage lights a car, turning on the stage: it is drawn by the game's car renderer from the player's copy, as the Browser and Looks read it, and nothing of it is kept or shipped. Drag on the picture to turn the car and raise the camera, scroll to zoom; the rows below the car do the same with ← → (Turn, Zoom; Enter turns or holds it, Enter on Zoom resets it). **Show dimensions** (also a row in Compare) draws the record's body box, wheels and centre of mass over the car, and the original's in grey behind them when the mod changes them. The line under the picture gives the car's length, width, height, wheelbase and track. The model is the stock one: a record does not name parts or paint, so none are applied. Without a graphics card for the picture (or while the model loads) the dimensions alone are drawn. Space turns or holds the car; the reduced-motion setting starts it held.
+- **Launch test.** The garage's own standing start, shown as speed over time for the original (grey) and the mod (lime), with a dot at each gear change, and the numbers under it: 0-60 and 0-100 mph, the quarter mile and its speed, and the top speed, with the difference. The figures are the game's: the standing-start loop of the garage's performance figures (1/60 s steps from a standstill at full throttle, the game's own gear changes), the same one the race belt reads, not a new model. **Run the launch test** (Enter, or R) plays the curves from the start; it plays three times faster than real time. Nothing in the figures depends on how often the window draws: the loop has fixed steps and the run is shown for the time since it was started, so 30, 60, 120 and 200 frames a second, irregular frames and stalls all show the same step at the same time and end on the same numbers. Where the original's loop hands a gear change a step with no push, the curve joins the steps that were pushed.
+- **Dyno.** The Dyno of the Data page's Cars table, the same view and the same edits (one undo step each, the shaded range, **Beyond the original's limits**, **Test drive**), hosted here. Enter on **Edit the values** goes into its list, where ↑ ↓ change the focused value (Shift: big steps), ← → choose a value (past the ends, the car before or after) and Enter types one; Esc goes back. A value stays inside the range the game's own cars use unless the mod turned on **Beyond the original's limits**.
+- **Compare.** Two cars side by side: A on the left, B on the right, the game's models drawn at the same scale and the same angle (the turn, raise and zoom are shared; a car and its mod look alike unless the mod changes the model's files), then **What changed in play** (the rows a driver feels: 0-60, 0-100, the quarter mile, the top speed, the performance class, where the first gear ends, the weight, the peak power; each with how far it moved and what it was, green when B is better, red when it is worse), the count of other values that differ by group (body, wheels, tyres, suspension, aero, driving), and the full table of numbers with the difference. B is read against A. The third row picks what A is compared with: *Its original* (A is the car as the game has it, B the same car with the mod's values) or another car (A is the car with the mod's values, B the other car as the mod has it). The rows of the table are rows of the focus, so the keys scroll to the last one.
+
+The mod's car values are held to the range the game's own cars use unless the mod turned on *Beyond the original's limits*; a value outside it is shown at the range's end and the Launch test lists which ones were held, so a launch is never shown for a car the Dyno would have refused. The numbers of a car with a turbo include the turbo curve, as the game's set-up adds it. Keys: ← → ↑ ↓, Enter, Esc; R runs the launch test, Space turns or holds the car (both are in Settings ▸ Keys and pads). The pad: D-pad, A and B. The command line has the numbers: `bench launch` and `bench compare`, with `dyno show`, `dyno set` and `dyno beyond` for the Dyno ([studio-cli.md](studio-cli.md)).
+
+**How the Bench is checked.** `ob_studio::bench` tests the figures against the garage's own loop (every car of the game, with the game's files), the range rule and the playback at 30, 60, 120 and 200 frames a second, with irregular frames and with stalls; `studio::bench::tests` draws every view at the window sizes, walks the rows with keys, plays the launch at the same schedules and edits through the hosted Dyno; `tests/cli.rs` holds the command line's output.
 
 ## Looks
 

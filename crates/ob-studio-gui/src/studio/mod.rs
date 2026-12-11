@@ -38,6 +38,8 @@ pub mod draw;
 pub mod focus;
 pub mod guide;
 pub mod home;
+pub mod bench;
+pub mod bench_stage;
 pub mod hud;
 pub mod inside;
 pub mod bindings;
