@@ -125,7 +125,7 @@ pub(crate) fn blur_and_dof(
     // No motion blur in photo mode (the world is paused; the photo
     // camera's own moves are no motion).
     let mode = if blur_dof::photo_dof().is_some() { MotionMode::Original } else { MotionMode::of(opts) };
-    let dof = blur_dof::dof_wanted(mover, opts);
+    let dof = blur_dof::dof_wanted(crate::shell::cadence::mover_of(mover), opts);
     if blur_dof_idle(mode, dof) {
         if let Some(b) = post.blur_dof.as_mut() {
             b.reset();

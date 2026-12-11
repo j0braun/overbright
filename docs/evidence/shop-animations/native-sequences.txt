@@ -95,3 +95,35 @@ f0097 luma  33.12 diff  24.18
 f0099 luma  27.47 diff   8.08
 f0100 luma  21.44 diff   8.54
 f0114 luma  51.45 diff  41.64
+## rim_sizes_back (column region 40.300 100x560: mean luma per frame)
+f00014 luma 85.51
+f00015 luma 85.51
+f00016 luma 85.51
+f00017 luma 85.51
+f00018 luma 83.93
+f00019 luma 71.35
+f00020 luma 60.68
+f00021 luma 49.91
+f00022 luma 39.58
+f00023 luma 28.84
+f00024 luma 28.79
+f00025 luma 28.78
+f00026 luma 28.83
+f00027 luma 28.81
+f00028 luma 28.83
+f00029 luma 28.81
+f00030 luma 28.72
+## neon_list_back (column region as above; top strip 0.50 1280x120)
+f00020 column 86.11 strip 51.42
+f00021 column 86.15 strip 51.42
+f00022 column 86.21 strip 52.93
+f00023 column 76.76 strip 45.79
+f00024 column 67.34 strip 38.30
+f00025 column 57.70 strip 30.74
+f00026 column 48.30 strip 23.36
+f00027 column 38.56 strip 15.56
+f00028 column 38.59 strip 15.56
+f00029 column 36.36 strip 15.56
+f00030 column 36.35 strip 54.79
+f00031 column 36.31 strip 54.79
+f00032 column 36.34 strip 54.79

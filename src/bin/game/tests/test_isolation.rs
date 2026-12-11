@@ -64,6 +64,10 @@ fn reset_globals() {
     ob_render::render::probes::set_read_back_busy(0);
     ob_settings::qol::set_output_size((0, 0));
     ob_menus::frontend::career::UNLOCK_ALL.store(false, std::sync::atomic::Ordering::Relaxed);
+    // The headless modes' waiting surface builds (the first-use tests set
+    // it): left on, a later test's loads (the outrun variety's) waited for
+    // a tick count instead of the load.
+    ob_assets::surface_maps::set_blocking(false);
     // A test's rain scene (`--shot explore_rain`'s clock): also put back
     // when the test failed before it did so itself.
     crate::dev::hooks::SHOT_RAIN_CLOCK.store(0, std::sync::atomic::Ordering::Relaxed);

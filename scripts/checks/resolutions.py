@@ -105,7 +105,7 @@ OPTIONS = {
 # The existing mouse shots (`--shot mouse_*`, src/bin/game/dev/shot): each asserts that a pointer put on
 # a widget acts on it; run at every size / aspect of the set.
 MOUSE_SHOTS = ["mouse_main", "mouse_options", "mouse_settings", "mouse_parts", "mouse_map", "mouse_carlot",
-               "mouse_lists", "mouse_controls"]
+               "mouse_lists", "mouse_controls", "mouse_pause_controls"]
 
 FONT_RE = re.compile(r"(^FONT_|_TT\d+)")
 

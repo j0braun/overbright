@@ -67,8 +67,13 @@ impl Default for WorldClock {
 impl WorldClock {
     pub fn finish_update(&mut self, dt: f32) {
         if dt == 0.0 { return; }
-        self.tick = self.tick.wrapping_add((f64::from(dt) * 4000.0 + 0.5).trunc() as i32 as u32);
+        self.tick = self.tick.wrapping_add(Self::ticks(dt));
         self.update = self.update.wrapping_add(1);
+    }
+
+    /// The ticks (1/4000 s) one world update of `dt` seconds adds to the clock.
+    pub fn ticks(dt: f32) -> u32 {
+        (f64::from(dt) * 4000.0 + 0.5).trunc() as i32 as u32
     }
 }
 

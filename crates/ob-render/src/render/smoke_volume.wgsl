@@ -38,6 +38,22 @@ struct Smoke {
     look2: vec4<f32>,
     // opacity scale, size scale, steam thinning, albedo floor
     look: vec4<f32>,
+    // the grid's box: min, the blend band; max, the billows' linger (their
+    // life against the native one)
+    grid_lo: vec4<f32>,
+    grid_hi: vec4<f32>,
+}
+
+// The haze's colour curve over its life × this (cinematic_common.wgsl).
+const HAZE_COLOUR: f32 = 1.28;
+
+// cinematic_common.wgsl `inside_weight`: the volume's share of a puff near
+// its grid's faces (the far-field billboards take the rest).
+fn inside_weight(p: vec3<f32>, lo: vec4<f32>, hi: vec3<f32>) -> f32 {
+    // (The floor's band is 1 m: the road smoke sits a few metres above it.)
+    let d = min(p.xy - lo.xy, hi.xy - p.xy);
+    let m = min(min(d.x, d.y), min(hi.z - p.z, (p.z - lo.z) * lo.w));
+    return smoothstep(0.0, 1.0, clamp(m / max(lo.w, 1e-3), 0.0, 1.0));
 }
 
 @group(0) @binding(0) var<uniform> sm: Smoke;
@@ -62,12 +78,16 @@ fn cs_smoke_particles(@builtin(global_invocation_id) id: vec3<u32>) {
         let d = descs[puff.ids.x];
         let haze = puff.p4.w > 0.5;
         let t = clamp(puff.p0.w / puff.p1.w, 0.0, 1.0);
-        let tn = t * select(1.9, 1.0, haze);
+        let tn = t * select(sm.grid_hi.w, 1.0, haze);
         let grow = 1.0 + puff.p4.z * sqrt(puff.p0.w);
         let size = cubic(d.size, min(tn, 1.0)).x * puff.p3.x * grow;
-        let col = clamp(cubic(colors[puff.ids.y], select(t, min(t * 1.6, 1.0), haze)), vec4(0.0), vec4(255.0)) / 255.0;
+        // The native colour curve over the native life (the original's onset
+        // and fade), the haze's over 1.25 native lives.
+        let col = clamp(cubic(colors[puff.ids.y], min(select(tn, t * HAZE_COLOUR, haze), 1.0)), vec4(0.0), vec4(255.0)) / 255.0;
         var a = col.a * puff.p4.y / pow(grow, 0.5) * d.params3.x * 2.5;
-        a *= smoothstep(0.0, select(0.08, 0.6, haze), puff.p0.w) * (1.0 - smoothstep(select(0.6, 0.4, haze), 1.0, t));
+        a *= smoothstep(0.0, select(0.08, 0.3, haze), puff.p0.w) * (1.0 - smoothstep(select(0.6, 0.4, haze), 1.0, t));
+        // Near the grid's faces the far-field billboards take over.
+        a *= inside_weight(puff.p0.xyz, sm.grid_lo, sm.grid_hi.xyz);
         let r = size * 0.5 * sm.look.y;
         // (NaN-safe: a comparison with NaN is false.)
         if (r > 0.02 && r < 40.0 && a > 0.002 && all(abs(puff.p0.xyz) < vec3(1e6))) {

@@ -33,12 +33,15 @@ fn texts(out: &egui::FullOutput) -> Vec<String> {
 }
 
 /// A stand-in game: it writes its arguments (one per line, after a line naming the run) beside itself and a result.
+/// It starts no other process (no `dirname`): a process that cannot be forked on a loaded machine used to leave the
+/// arguments unwritten while the result still was. The arguments go in one write, and a write that fails ends the
+/// game without a result, so a run that left nothing is never taken for one that finished.
 #[cfg(unix)]
 fn stand_in(dir: &Path) -> PathBuf {
     let exe = dir.join("game");
     crate::testkit::write_script(
         &exe,
-        "#!/bin/sh\necho '--run' >> \"$(dirname \"$0\")/args\"\nwhile [ $# -gt 0 ]; do [ \"$1\" = --map-result ] && r=$2; echo \"$1\" >> \"$(dirname \"$0\")/args\"; shift; done\necho 'finished=yes place=1 of=4 time=61.5 laps=1' > \"$r\"\n",
+        "#!/bin/sh\nd=${0%/*}\nfor a in \"$@\"; do [ \"$prev\" = --map-result ] && r=$a; prev=$a; done\nprintf '%s\\n' --run \"$@\" >> \"$d/args\" || exit 3\necho 'finished=yes place=1 of=4 time=61.5 laps=1' > \"$r\" || exit 4\n",
     );
     exe
 }

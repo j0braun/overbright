@@ -20,9 +20,12 @@ covers what was still different. Tables: [evidence/shop-animations](../../eviden
 | Back in a body shop list (UI_GenericParts_Browser) | 0x5664A0's 0x911AB364 case (0x5671DA, +0x1D9 set) → UI_PartsBrowser_LeaveCategory 0x55EF90(1): 0x5385D0 frees the column's clones at once, then plays "ASS" (0x79D7A4, fe_hash 0x9326) on the Event Handler (0x55F032): 0xA301B4A2 to every object, which the column's frame, bar, arrows and handle answer with their own ASS (alpha 150 → 0 over 100 ms); 0x34F8A1DE to the screen at 100 ms (+0xDF = 1). Wine: the dots gone on the first frame, the bar and frame down to nothing over five frames | column gone at once | the column's objects fade over ASS |
 | Back on the Body Shop strip in Customize | the browser's FORWARD sends only 0xE1FDE1D1, at 0 ms: no fade (Wine: the Car Shop fades in at once) | at once | unchanged |
 
-0x55EF90(0) (No on the browser's exit question, 0x5665AA) plays MENUFADE instead (already ported). The rim and
-neon browsers' own close (0x55FB80 / 0x55FE52) play ASS too; their packages' column objects were not checked:
-**open**.
+0x55EF90(0) (No on the browser's exit question, 0x5665AA) plays MENUFADE instead (already ported).
+
+| Path | Original | Overbright before | Now |
+|---|---|---|---|
+| Back on the rim sizes (UI_Rims_Browser) | 0x55FCF0: the Event Handler's ASS (UI_Rims_Browser's 0x9326 sends 0xA301B4A2 to every object, 0x34F8A1DE at 100 ms). Wine: the dots gone on the first frame, the column's frame, bar, arrow and the selected square down to nothing over five frames, the styles strip stays | column gone at once | the column's objects fade over ASS |
+| Back on the neon (UI_CustomNeonMain), the list open or not | 0x56A890 on 0x911AB364 (0x56AA25..0x56AA78): FORWARD on the Event Handler unless it plays, +0x15B = 1, the list's overlay (0x81F0B71A) popped; UI_NeonPartsOverlay's own Event Handler has FORWARD too. Wine: with the list open the strip, title, part name and the list's frame, bar and arrows fade over five frames, the list's dots stay, and the specialties strip on Neon comes seven frames after the first faded one; not the neon strip. **Inferred**: which handler takes the key while the list is up (the list's close 0x562B20 would show the neon strip) | the list closed to the neon strip at once; Back on the strip left at once | FORWARD on both packages, input off, the specialties strip at FORWARD's end |
 
 ## Frame comparison (60 fps)
 

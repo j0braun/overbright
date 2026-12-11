@@ -38,11 +38,16 @@ pub mod draw;
 pub mod focus;
 pub mod guide;
 pub mod home;
+pub mod bench;
+pub mod bench_stage;
 pub mod hud;
 pub mod inside;
+pub mod bindings;
 pub mod keymap;
+pub mod keys_page;
 pub mod jobs;
 pub mod lists;
+pub mod saves;
 pub mod layout;
 pub mod looks;
 pub mod memory;
@@ -67,11 +72,15 @@ pub use shell::Studio;
 
 #[cfg(test)]
 mod access_tests;
+#[cfg(test)]
+mod keys_page_tests;
 mod windows_tests;
 #[cfg(test)]
 mod agents_tests;
 #[cfg(test)]
 mod lists_tests;
+#[cfg(test)]
+mod saves_tests;
 #[cfg(test)]
 mod automation_tests;
 #[cfg(test)]
@@ -102,5 +111,7 @@ mod runs_tests;
 mod sticky_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod stream_tests;
 #[cfg(test)]
 mod world_tests;

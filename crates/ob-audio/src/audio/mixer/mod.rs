@@ -164,6 +164,31 @@ mod tests {
         assert!(t0.elapsed() < OPEN_WAIT, "{:?}", t0.elapsed());
     }
 
+    /// The checks' setting (`NFSU2_AUDIO_HOST=none`, scripts/checks/checks.sh) opens no output, so nothing is written
+    /// to the sink record `NFSU2_AUDIO_SINK_LOG` names. In a child process: the variables are process-wide.
+    #[test]
+    fn the_checks_audio_host_opens_no_sink() {
+        const CHILD: &str = "NFSU2_NO_SINK_TEST_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let dir = std::env::temp_dir().join(format!("ob-no-sink-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let log = dir.join("sinks.log");
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "audio::mixer::tests::the_checks_audio_host_opens_no_sink"])
+                .env(CHILD, "1")
+                .env("NFSU2_AUDIO_HOST", "none")
+                .env("NFSU2_AUDIO_SINK_LOG", &log)
+                .status()
+                .unwrap();
+            let opened = std::fs::read_to_string(&log).unwrap_or_default();
+            let _ = std::fs::remove_dir_all(&dir);
+            assert!(status.success());
+            assert_eq!(opened, "", "an output was opened");
+            return;
+        }
+        assert!(Mixer::new().is_none());
+    }
+
     #[test]
     fn a_silent_device_callback_is_a_stall() {
         // PipeWire's 11.6 ms buffers: 0.4 s without a callback.
@@ -399,6 +424,31 @@ mod cost {
     /// The callback's cost: 24 loops whose gains move every 735 frames
     /// (a 60 Hz game frame), the Simple_Tunnel graph, 10 s at 44100 in
     /// 512-frame callbacks. `cargo test --release mixer::cost -- --ignored --nocapture`.
+    #[test]
+    fn the_engine_voice_cutoff_is_the_librarys_one_pole() {
+        // 0x72D3EC: 24000 and up is no filter; 500 at 44.1 kHz is a = 1000 / 44100. A 5 kHz tone is cut to
+        // about a / |1 − (1 − a)e^{−jω}| ≈ 0.034, a 50 Hz one passes.
+        let tone = |hz: f32| -> Vec<f32> {
+            (0..44100).map(|k| (std::f32::consts::TAU * hz * k as f32 / 44100.0).sin()).collect()
+        };
+        let peak = |x: &[f32]| x[22050..].iter().fold(0f32, |m, s| m.max(s.abs()));
+        let mut lp = None;
+        let mut x = tone(5000.0);
+        sources::voice_low_pass(24000, &mut lp, &mut x, 44100);
+        assert!(lp.is_none() && (peak(&x) - 1.0).abs() < 1e-3);
+        sources::voice_low_pass(500, &mut lp, &mut x, 44100);
+        assert!((peak(&x) - 0.034).abs() < 0.004, "{}", peak(&x));
+        let mut lp = None;
+        let mut x = tone(50.0);
+        sources::voice_low_pass(500, &mut lp, &mut x, 44100);
+        assert!(peak(&x) > 0.95, "{}", peak(&x));
+        // The same pole per second at 48 kHz.
+        let mut lp = None;
+        let mut x: Vec<f32> = (0..48000).map(|k| (std::f32::consts::TAU * 5000.0 * k as f32 / 48000.0).sin()).collect();
+        sources::voice_low_pass(500, &mut lp, &mut x, 48000);
+        assert!((x[24000..].iter().fold(0f32, |m, s| m.max(s.abs())) - 0.034).abs() < 0.004);
+    }
+
     #[test]
     #[ignore = "benchmark: the mixer callback cost"]
     fn render_cost() {

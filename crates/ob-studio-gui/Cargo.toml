@@ -2,12 +2,12 @@
 name = "ob-studio-gui"
 version.workspace = true
 edition.workspace = true
-description = "Overbright Studio's window crate: the desktop map editor (overbright-editor) and Studio's window (overbright-studio, a preview)."
+description = "Overbright Studio's window crate: the map editor (World and Races) and Studio's window (overbright-studio, a preview)."
 license.workspace = true
 publish = false
 build = "build.rs"
 
-# The map editor (src/editor/, the `overbright-editor` program,
+# The map editor (src/editor/, the World and Races workspaces of Studio,
 # docs/modding/map-editor.md): a leaf on the game library. The game's own packages
 # never depend on it, so egui is not in the game's dependency tree.
 [dependencies]
@@ -68,10 +68,6 @@ serde_json.workspace = true
 default = ["mimalloc"]
 mimalloc = []
 dev-harness = ["ob-menus/dev-harness", "ob-studio/dev-harness"]
-
-[[bin]]
-name = "overbright-editor"
-path = "src/bin/overbright-editor.rs"
 
 [[bin]]
 name = "overbright-studio"

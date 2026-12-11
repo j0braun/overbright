@@ -1,15 +1,15 @@
 //! `overbright-studio`: Overbright Studio's window (src/studio/, docs/modding/studio.md), a preview: the shell
-//! with Home, and the map editor as its World and Races workspaces (the same editor `overbright-editor` shows in
-//! its own window). The game folder is `NFSU2_ROOT`, else the one the launcher kept.
+//! with Home, and the map editor as its World and Races workspaces. The game folder is `NFSU2_ROOT`, else the one the launcher kept.
 //!
 //! ```text
-//! overbright-studio [--mod <name|folder>] [--maps <dir>]  the window, with that mod open (its folder name in the
+//! overbright-studio [--mod <name|folder>] [--region <code>] [--maps <dir>]  the window, with that mod open (its folder name in the
 //!                                                        mods folder, or its folder's path)
 //! overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>]
-//!                   [--workspace home|world|races|looks|browser|runs|hud|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck]
+//!                   [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions|saves] [--input mouse|keyboard|xbox|playstation|deck]
 //!                   [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address]
 //!                   [--run NAME] [--compare NAME] [--car ID] [--at SECONDS] [--dyno CAR]
-//!                   [--select N] [--preview N] [--collision off|invisible|all] [--search WORDS] [--kind models|textures|sounds|strings (Browser) | placement|race|car|part|preset (Data)] [--row N] [--places] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--editor-tab telemetry|performance] [--shading game|textured|unlit|vertex|wire] [--popout runs|log|browser|view] [--open-row] [--new-mod NAME] [--add-language NAME | --add-string LABEL (with --kind strings)]
+//!                   [--bench-view turntable|launch|dyno|compare|runs|find] [--bench-car CAR] [--bench-with CAR] [--bench-go prove|find]
+//!                   [--select N] [--preview N] [--collision off|invisible|all] [--search WORDS] [--kind models|textures|sounds|strings|engines (Browser) | placement|race|car|part|preset (Data)] [--row N] [--places] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--editor-tab telemetry|performance] [--tool select|move|rotate|checkpoint|start|finish|grid] [--view 3d|street|whole|top] [--light work|game] [--tab browser|validation|race|simulate|log] [--sim stream.txt[,more.txt…][@seconds[:car[:chase]]]] [--hover simulate|drive-here|test-race] [--dialog how-to-test|controls] [--camera x,y,z[,yaw,pitch]] [--shading game|textured|unlit|vertex|wire] [--popout runs|log|browser|view] [--open-row] [--new-mod NAME] [--add-language NAME | --add-string LABEL (with --kind strings)]
 //!                                   the whole window drawn off-screen into a PNG (no window)
 //! ```
 //! A `--shot` prints one line "studio layout: fits …" or "studio layout: clipped: …" (the clip and overlap check).
@@ -36,7 +36,7 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
-const USAGE: &str = "usage: overbright-studio [--mod <folder>] [--maps <dir>]\n       overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>] [--workspace home|world|races|looks|browser|runs|hud|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck] [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--open-row] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial 1-6] [--race-tutorial 1-7] [--dyno CAR]";
+const USAGE: &str = "usage: overbright-studio [--mod <folder>] [--region <code>] [--maps <dir>]\n       overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>] [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions|saves] [--input mouse|keyboard|xbox|playstation|deck] [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--keys N [--keys-clash]] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--saves-profiles DIR] [--saves-work DIR] [--saves-open NAME] [--saves-section career|cars|unlocks|stats|settings|compare] [--saves-edit FIELD=VALUE] [--saves-against profile|backup|NAME] [--saves-apply] [--saves-last] [--open-row] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial 1-6] [--race-tutorial 1-7] [--dyno CAR] [--bench-view turntable|launch|dyno|compare|runs|find] [--bench-car CAR] [--bench-with CAR] [--bench-go prove|find]";
 
 #[derive(Default)]
 struct Cli {
@@ -69,6 +69,11 @@ struct Cli {
     collision: Option<ob_studio_gui::editor::collision::Show>,
     kind: Option<String>,
     dyno: Option<String>,
+    /// The Bench's view, car and the car it is compared with (a `--shot`).
+    bench_view: Option<String>,
+    bench_car: Option<String>,
+    bench_with: Option<String>,
+    bench_go: Option<String>,
     /// Runs: the run opened, the run compared with it, the car whose telemetry shows, the time shown (a `--shot`).
     run: Option<String>,
     compare: Option<String>,
@@ -87,6 +92,9 @@ struct Cli {
     row: Option<usize>,
     /// The places under ← open, after a walk through World and Mod (a `--shot`).
     places: bool,
+    /// Settings with the keys and pads section open at this row, with a clash shown (`--keys [N] [--keys-clash]`; a `--shot`).
+    keys: Option<usize>,
+    keys_clash: bool,
     /// A running job's words (as a test run says them; a `--shot`).
     job: Option<String>,
     /// The right dock's tab (`--right-tab inspector|history|help|browser`, a `--shot`).
@@ -95,8 +103,27 @@ struct Cli {
     bottom_tab_agents: bool,
     /// The Extensions page with the install dialog for this folder or .zip (a `--shot`).
     install_from: Option<String>,
+    /// The Saves page: the folder of profiles to read, the folder for copies, the profile to open a copy of, the
+    /// part shown and the edits typed as `field=value` (`--saves-profiles`, `--saves-work`, `--saves-open`,
+    /// `--saves-section`, `--saves-edit`, a `--shot`).
+    saves_profiles: Option<String>,
+    saves_work: Option<String>,
+    saves_open: Option<String>,
+    saves_section: Option<String>,
+    /// What the Compare part compares with (`--saves-against`, a `--shot`): profile, backup or another profile or copy.
+    saves_against: Option<String>,
+    saves_edit: Vec<String>,
+    /// Apply the draft after the edits, so the page shows the apply summary (`--saves-apply`, a `--shot`).
+    saves_apply: bool,
+    /// Put the focus on the Saves page's last row, so the page is scrolled to it (`--saves-last`, a `--shot`).
+    saves_last: bool,
     /// Runs: the bottom tab shown (`--editor-tab telemetry|performance`, a `--shot`).
     editor_tab: Option<String>,
+    /// The map editor's own shot options, as the editor reads them (`--tool`, `--view`, `--light`, `--tab`, `--sim`,
+    /// `--hover`, `--dialog`, `--camera` with their values), for World and Races.
+    editor_view: Vec<String>,
+    /// The region the mod opens on (`--region L4RA`), else the mod's own.
+    region: Option<String>,
     /// The 3D view's shading mode (`--shading game|textured|unlit|vertex|wire`, a `--shot`).
     shading: Option<ob_studio_gui::studio::windows::Shade>,
     /// The shot is of this pop-out's window (`--popout runs|log|browser|view`).
@@ -110,6 +137,11 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Cli> {
         let mut val = |name: &str| it.next().with_context(|| format!("{name} needs a value\n{USAGE}"));
         match a.as_str() {
             "--mod" => c.folder = Some(val("--mod")?),
+            "--region" => {
+                let r = val("--region")?.to_ascii_uppercase();
+                anyhow::ensure!(ob_map::tools::map::format::valid_region(&r), "--region: `{r}` is not a region code (as L4RA)");
+                c.region = Some(r);
+            }
             "--maps" => c.maps = Some(PathBuf::from(val("--maps")?)),
             "--shot" => c.shot = Some(PathBuf::from(val("--shot")?)),
             "--size" => {
@@ -151,7 +183,21 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Cli> {
             "--access" => c.access = Some(val("--access")?),
             "--row" => c.row = Some(val("--row")?.parse()?),
             "--dyno" => c.dyno = Some(val("--dyno")?),
+            "--bench-view" => c.bench_view = Some(val("--bench-view")?),
+            "--bench-car" => c.bench_car = Some(val("--bench-car")?),
+            "--bench-with" => c.bench_with = Some(val("--bench-with")?),
+            "--bench-go" => c.bench_go = Some(val("--bench-go")?),
             "--places" => c.places = true,
+            "--keys" => c.keys = Some(val("--keys")?.parse()?),
+            "--keys-clash" => c.keys_clash = true,
+            "--tool" => c.editor_view.extend(["--tool".to_string(), val("--tool")?]),
+            "--view" => c.editor_view.extend(["--view".to_string(), val("--view")?]),
+            "--light" => c.editor_view.extend(["--light".to_string(), val("--light")?]),
+            "--tab" => c.editor_view.extend(["--tab".to_string(), val("--tab")?]),
+            "--sim" => c.editor_view.extend(["--sim".to_string(), val("--sim")?]),
+            "--hover" => c.editor_view.extend(["--hover".to_string(), val("--hover")?]),
+            "--dialog" => c.editor_view.extend(["--dialog".to_string(), val("--dialog")?]),
+            "--camera" => c.editor_view.extend(["--camera".to_string(), val("--camera")?]),
             "--editor-tab" => c.editor_tab = Some(val("--editor-tab")?),
             "--job" => c.job = Some(val("--job")?),
             "--right-tab" => {
@@ -165,6 +211,14 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Cli> {
                 })
             }
             "--install-from" => c.install_from = Some(val("--install-from")?),
+            "--saves-profiles" => c.saves_profiles = Some(val("--saves-profiles")?),
+            "--saves-work" => c.saves_work = Some(val("--saves-work")?),
+            "--saves-open" => c.saves_open = Some(val("--saves-open")?),
+            "--saves-section" => c.saves_section = Some(val("--saves-section")?),
+            "--saves-against" => c.saves_against = Some(val("--saves-against")?),
+            "--saves-edit" => c.saves_edit.push(val("--saves-edit")?),
+            "--saves-apply" => c.saves_apply = true,
+            "--saves-last" => c.saves_last = true,
             "--bottom-tab" => match val("--bottom-tab")?.as_str() {
                 "agents" => c.bottom_tab_agents = true,
                 v => bail!("--bottom-tab {v}?"),
@@ -254,6 +308,9 @@ fn new_studio(cli: &Cli) -> Result<Studio> {
         Box::new(|root, region| ob_assets::world::World::load(root, region)),
     );
     s.attach_editor(editor);
+    if let Some(r) = &cli.region {
+        s.set_open_region(r);
+    }
     ob_studio_gui::editor::weak::load();
     ob_studio_gui::studio::access::load();
     ob_studio_gui::studio::access::apply(&s.ctx);
@@ -265,6 +322,17 @@ fn new_studio(cli: &Cli) -> Result<Studio> {
 }
 
 fn main() -> ExitCode {
+    // A portable install keeps the driver's shader caches in its data folder too, as the game does
+    // (`platform::dirs::driver_cache_vars`; nothing otherwise).
+    let portable = ob_core::platform::dirs::portable_base();
+    for (name, dir) in ob_core::platform::dirs::driver_cache_vars(
+        ob_core::platform::dirs::Os::CURRENT,
+        &|n: &str| std::env::var_os(n),
+        portable.as_deref(),
+    ) {
+        // SAFETY: set before any thread is started.
+        unsafe { std::env::set_var(name, dir) };
+    }
     ob_core::console::attach();
     let logger = || env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"));
     if std::env::args().nth(1).as_deref() == Some("--version") {
@@ -327,6 +395,15 @@ fn run_shot(cli: &Cli) -> Result<()> {
         s.nav.mouse();
         s.places_menu = true;
     }
+    if let Some(row) = cli.keys {
+        s.settings.in_keys = true;
+        s.settings.keys.row = row;
+        if cli.keys_clash {
+            // Test taking Find's key: the banner shows what it meets (nothing is saved).
+            s.settings.keys.capture = Some(ob_studio_gui::studio::keys_page::Capture { id: "test".into(), pad: false });
+            s.settings.keys.capture_key(ob_studio_gui::studio::nav::Key { key: egui::Key::K, ctrl: true, shift: false, alt: false });
+        }
+    }
     if let Some(j) = &cli.job {
         ob_studio_gui::editor::testplay::set_strip(&s.ctx, Some(j.clone()));
     }
@@ -354,6 +431,44 @@ fn run_shot(cli: &Cli) -> Result<()> {
             s.load_lists(folder.as_deref());
             if let Some(from) = &cli.install_from {
                 s.extensions.show_install(from);
+            }
+        }
+        if w == Workspace::Saves {
+            if let (Some(p), Some(d)) = (&cli.saves_profiles, &cli.saves_work) {
+                s.saves.saves.set_roots(p.into(), d.into());
+                // Car names and the part picker from NFSU2_ROOT only (never the kept game folder), so a shot is
+                // the same on every machine that gives the same game.
+                s.saves.saves.set_game(std::env::var_os("NFSU2_ROOT").filter(|v| !v.is_empty()).map(Into::into));
+            }
+            if let Some(n) = &cli.saves_open {
+                s.saves.saves.open_named(n)?;
+            }
+            for e in &cli.saves_edit {
+                s.saves.saves.edit_text(e)?;
+            }
+            if let Some(a) = &cli.saves_against {
+                s.saves.saves.set_against_named(a)?;
+            }
+            if let Some(sec) = &cli.saves_section {
+                s.saves.saves.set_section_named(sec)?;
+                // The first row of the part (the parts picker on Cars), so the page scrolls to it; after the edits,
+                // which put the Draft row above it.
+                use ob_studio_gui::studio::saves::Id;
+                let rows = s.saves.lines();
+                let at = rows
+                    .iter()
+                    .position(|l| matches!(l, ob_studio_gui::studio::lists::Line::Save(Id::PickPart(_))))
+                    .or_else(|| rows.iter().position(|l| matches!(l, ob_studio_gui::studio::lists::Line::Save(Id::PickCar(_)))).filter(|_| sec.as_str() == "cars"))
+                    .or_else(|| rows.iter().position(|l| matches!(l, ob_studio_gui::studio::lists::Line::Save(Id::Edit(_) | Id::Part(_) | Id::CompareWith | Id::Against))));
+                s.saves.focus = at.unwrap_or(s.saves.focus);
+            }
+            if cli.saves_last {
+                s.saves.step_focus(10_000);
+            }
+            if cli.saves_apply
+                && let ob_studio_gui::studio::saves::Act::Note(n) = s.saves.saves.activate(ob_studio_gui::studio::saves::Id::Draft, 0)
+            {
+                s.saves.note = n;
             }
         }
         if w == Workspace::Automation {
@@ -480,6 +595,35 @@ fn run_shot(cli: &Cli) -> Result<()> {
             s.editor_pick_tab(t);
         }
         shot::frames(&mut s, size, scale, 3);
+    } else if s.nav.workspace == Workspace::Bench {
+        // The cars come from the game's records at once; the turntable stands still at its first angle, the launch is
+        // shown whole.
+        s.bench.spin = false;
+        if let Some(v) = cli.bench_view.as_deref().and_then(ob_studio_gui::studio::bench::View::from_word) {
+            s.bench.view = v;
+        }
+        s.bench.car = cli.bench_car.clone();
+        s.bench.other = cli.bench_with.clone();
+        shot::frames(&mut s, size, scale, 3);
+        // The rate check or the search, started as its key does; the shot waits until it ends.
+        match cli.bench_go.as_deref() {
+            Some("prove") => s.bench.go_key(ob_studio_gui::studio::bench::Start::Prove),
+            Some("find") => s.bench.go_key(ob_studio_gui::studio::bench::Start::Find),
+            _ => {}
+        }
+        if cli.bench_go.is_some() {
+            shot::frames(&mut s, size, scale, 3);
+            let mut waited = 0;
+            while (s.bench.runs.job.is_some() || s.bench.find.job.is_some()) && waited < 4800 {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                shot::frames(&mut s, size, scale, 1);
+                waited += 1;
+            }
+        }
+        if let Some(i) = cli.select {
+            s.bench.focus_row(i);
+        }
+        shot::frames(&mut s, size, scale, 3);
     } else if s.nav.workspace == Workspace::Hud {
         // The game's HUD is read on a thread: frames until it shows (at most 30 s), then the focused row.
         for _ in 0..120 {
@@ -521,6 +665,7 @@ fn run_shot(cli: &Cli) -> Result<()> {
             Some("magazines") => s.browser.query.kind = Kind::Magazines,
             Some("movies") => s.browser.query.kind = Kind::Movies,
             Some("speech") => s.browser.query.kind = Kind::Speech,
+            Some("engines") => s.browser.query.kind = Kind::Engines,
             _ => {}
         }
         shot::frames(&mut s, size, scale, 2);
@@ -549,6 +694,15 @@ fn run_shot(cli: &Cli) -> Result<()> {
         shot::frames(&mut s, size, scale, 1);
         if let Some(st) = s.editor.as_mut().and_then(|h| h.app.state.as_mut()) {
             st.collision = c;
+        }
+    }
+    if !cli.editor_view.is_empty() {
+        // One frame so World opens the mod, then the editor's own view options (tool, look, light, tab, a saved
+        // simulation, a tooltip, a help page, the camera).
+        let view = ob_studio_gui::editor::app::Cli::parse(cli.editor_view.iter().cloned())?;
+        shot::frames(&mut s, size, scale, 1);
+        if let Some(h) = s.editor.as_mut() {
+            ob_studio_gui::editor::app::apply_cli_view(&mut h.app, &view);
         }
     }
     if let Some(name) = &cli.new_mod {
@@ -583,6 +737,10 @@ fn run_shot(cli: &Cli) -> Result<()> {
         println!("studio layout: fits ({:.0} x {:.0} points, scale {scale})", l.size.x, l.size.y);
     } else {
         println!("studio layout: clipped: {}", p.join("; "));
+    }
+    // In World and Races: the map editor's toolbar in its row (scripts/checks/studio_shots.sh fails a cell on "clipped").
+    if let Some(h) = s.editor.as_ref().filter(|h| h.app.state.is_some() && s.editing()) {
+        println!("{}", ob_studio_gui::editor::app::layout_line(&h.app.ctx));
     }
     println!("wrote {} ({}x{})", out.display(), size.0, size.1);
     Ok(())
@@ -1063,6 +1221,13 @@ impl ApplicationHandler<UserEvent> for Runner {
     }
 }
 
+/// A window run opens where `--workspace` says (the launcher's Open in Studio asks for World); without it, Home.
+fn start_workspace(s: &mut Studio, cli: &Cli) {
+    if let Some(w) = cli.workspace {
+        s.open_on(w);
+    }
+}
+
 fn window(cli: Cli) -> Result<()> {
     let el = EventLoop::<UserEvent>::with_user_event().build()?;
     let proxy = el.create_proxy();
@@ -1070,10 +1235,35 @@ fn window(cli: Cli) -> Result<()> {
     let pads = gilrs::Gilrs::new().ok();
     let mut studio = studio;
     studio.windows = Windows::load();
+    start_workspace(&mut studio, &cli);
     let mut r = Runner { proxy, studio, win: None, pops: Vec::new(), pad_to: None, saved_at: None, pads, repaint_at: None, error: None, stick: None };
     el.run_app(&mut r)?;
     match r.error {
         Some(e) => Err(e),
         None => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What the launcher starts for Open in Studio: the window run comes up on the workspace it asked for.
+    #[test]
+    fn a_window_run_starts_on_the_workspace_asked_for() {
+        let dir = std::env::temp_dir().join(format!("ob-studio-start-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let args = ["--maps", dir.to_str().unwrap(), "--workspace", "world"];
+        let cli = parse(args.iter().map(|a| a.to_string())).unwrap();
+        let mut s = Studio::new(dir.clone(), None);
+        s.create_mod("start-here", "Start here").expect("made");
+        start_workspace(&mut s, &cli);
+        assert_eq!(s.nav.workspace, Workspace::World);
+        let none = parse(["--maps", dir.to_str().unwrap()].iter().map(|a| a.to_string())).unwrap();
+        let mut s = Studio::new(dir.clone(), Some("start-here"));
+        start_workspace(&mut s, &none);
+        assert_eq!(s.nav.workspace, Workspace::Home);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

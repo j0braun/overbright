@@ -2,6 +2,16 @@
 //! interpolation between the last two updates and the scenes' frame cap.
 use crate::*;
 
+/// Where [`Game::view_history_key`] keeps the view (the player's chase
+/// kind and look back, or a replay's track shot) above the camera mover.
+const VIEW_SHIFT: u32 = 20;
+
+/// The camera mover of a [`Game::view_history_key`] (the player's view
+/// bits dropped): what `ob_render::render::blur_dof::dof_scene` asks.
+pub(crate) fn mover_of(key: u32) -> u32 {
+    key & ((1 << VIEW_SHIFT) - 1)
+}
+
 impl Game {
     /// The world's part of a drawn frame `interval` seconds long: the
     /// tick clock's ticks stepped; how far the drawing is between the last
@@ -137,7 +147,9 @@ impl Game {
     /// switch from the chase camera to a scene's, between its shots and
     /// back is a cut, never blended (an ending's first frame was drawn
     /// part-way between the chase camera and the scene's when they stood
-    /// under 30 m apart).
+    /// under 30 m apart). The player's camera settings, its look back and
+    /// each of a replay's track shots are views of their own too (above
+    /// [`VIEW_SHIFT`]; [`mover_of`] gives the mover alone).
     pub(crate) fn view_history_key(&self) -> u32 {
         // Each shot of the scene's camera track its own: a cut between
         // two shots under 30 m apart was blended over the 1/30 s update.
@@ -165,7 +177,28 @@ impl Game {
         {
             return 0x1_0000 + u32::from(c.events.kind);
         }
-        native_mover_type(&self.mode, self.sim.drive.as_ref())
+        let mover = native_mover_type(&self.mode, self.sim.drive.as_ref());
+        // The player's own view: each camera setting (the chase's kind) and
+        // the look back are views of their own. The original moves the eye
+        // to the new view in one update (the look back mirrors it at once,
+        // `ChaseCamera::set_look_back`; a setting starts a new mover) and
+        // draws each update once, so it never shows a view in between: a
+        // switch is a cut, not a turn through the side over one update.
+        if let Some(d) = self.sim.drive.as_ref().filter(|_| mover == 1) {
+            return mover | u32::from(d.chase.kind()) << VIEW_SHIFT | u32::from(d.chase.looking_back()) << (VIEW_SHIFT + 8);
+        }
+        // A replay's track shots (mover 0x12): each shot a view of its own
+        // (a new shot under 30 m from the last was blended over the update).
+        if mover == 0x12
+            && let Mode::Race(r) = &self.mode
+            && let Some(p) = r.replay.playback.as_ref()
+        {
+            let shot = p.track.shot.as_ref().map(|s| (0, s.group, s.track, 0)).or(p.typed_shot.map(|t| (1, t.group, t.track, t.start.to_bits())));
+            let mut h = std::hash::DefaultHasher::new();
+            std::hash::Hash::hash(&shot, &mut h);
+            return mover | (std::hash::Hasher::finish(&h) as u32 & 0xFFF) << VIEW_SHIFT;
+        }
+        mover
     }
 
     /// Whether this frame runs under the scenes' frame limiter (1/30 s,

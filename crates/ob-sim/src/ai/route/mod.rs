@@ -18,7 +18,7 @@ use super::junction_cache::JunctionCache;
 use ob_formats::formats::ai_routes::{RouteFile, lane, lane_offset};
 use ob_formats::formats::bundle::{chunks, read_f32, read_u16, read_u32, walk};
 use ob_assets::frontend::career::tracks::Track;
-use ob_assets::frontend::career::triggers::Trigger;
+use ob_assets::frontend::career::triggers::{TRIGGER_POINTS, Trigger};
 use crate::opponents::Bounds;
 use ob_core::game_rng::GameRng;
 
@@ -173,8 +173,8 @@ impl ResetZone {
                 break;
             }
             if kind == want {
-                let mut polygon = [Vec2::ZERO; 8];
-                let fits = n <= 8 && 0x44 + n * 8 <= size;
+                let mut polygon = [Vec2::ZERO; TRIGGER_POINTS];
+                let fits = n <= TRIGGER_POINTS && 0x44 + n * 8 <= size;
                 if fits {
                     for (k, v) in polygon.iter_mut().enumerate().take(n) {
                         *v = Vec2::new(read_f32(d, p + 0x44 + k * 8), read_f32(d, p + 0x48 + k * 8));
@@ -810,6 +810,31 @@ mod tests {
         assert!(route.accept(&file, 1), "the human controller takes type 8 first");
     }
 
+    /// 0x41CFA0 with the "Win road race" goal: the eligibility test
+    /// (0x402330 → 0x41BD20) passes types 0, 1, 4, so a refusal in the start
+    /// hold is kept and the junction stays refused once the hold is over
+    /// (no draw); a traffic type (7) is never kept.
+    #[test]
+    fn a_junction_refused_in_the_start_hold_stays_refused() {
+        let (_, mut route) = outrun_speed_fixture();
+        let mut file = RouteFile::default();
+        file.junctions =
+            vec![ob_formats::formats::ai_routes::Junction { target_point: [0, 0], target_record: [-1, -1], flags: 4 }; 2];
+        file.junctions[1].flags = 7;
+        route.decisions = JunctionCache::default();
+        route.junction_odds = [0.0, 1.0, 1.0];
+        route.clock = 0.0;
+        route.branch_hold = 12.0;
+        assert!(!route.accept(&file, 0), "refused in the hold");
+        assert!(!route.accept(&file, 1));
+        assert_eq!(route.decisions.get(0), Some(false), "a type 4 refusal is kept");
+        assert_eq!(route.decisions.get(1), None, "a traffic type is not");
+        route.clock = 20.0;
+        route.rng = GameRng(0);
+        assert!(!route.accept(&file, 0), "still refused after the hold");
+        assert_eq!(route.rng.0, 0, "the kept answer draws nothing");
+    }
+
     #[test]
     fn outrun_leader_cache_overwrites_zero_on_seventeenth_miss() {
         let (_, mut route) = outrun_speed_fixture();
@@ -1051,6 +1076,72 @@ mod tests {
         assert!(edge.iter().all(|q| (q.y.abs() - 7.5).abs() < 1e-3), "no margin at the jump rate: {edge:?}");
     }
 
+    /// 0x419C60 / 0x419CC0: the re-plan test reads the driven path's point
+    /// at the car back through the list by its control point (0x4052C0 →
+    /// 0x411C80). On the list point that holds it, the offset and distance
+    /// are the ones the path was built with; on the first of several points
+    /// sharing a control point (a filled or inserted point's base) the
+    /// offset is taken off that point's line, adjust included; with no list
+    /// point for it both are 0, so a car more than 1.5 m off the racing line
+    /// is planned afresh.
+    #[test]
+    fn the_replan_test_reads_the_path_point_through_the_list() {
+        let routes = straight_road();
+        let f = &routes.file;
+        let at = Vec3::new(5.0, 2.0, 0.0);
+        let mut route = RacerRoute::from_node(&routes, at, 0, 0, false);
+        for _ in 0..3 {
+            route.update(&routes, at, 16.0, Vec2::X, 0, false, &|_| 1.0);
+        }
+        // A path 2 m off the line, the car on it: kept on the next plan.
+        route.line_path(&routes, 0.0, at, Vec3::X, 16.0, false, true, 2.0);
+        assert!(route.take_replanned());
+        for l in &route.line {
+            let (lateral, s) = route.driven_at(f, l);
+            assert!((lateral - l.lateral).abs() < 1e-4 && (s - l.s).abs() < 1e-3, "{l:?}: {lateral} {s}");
+        }
+        let kept = route.clone();
+        route.line_path(&routes, 0.0, at, Vec3::X, 16.0, false, false, 2.0);
+        assert!(!route.take_replanned(), "the car on its path keeps it");
+        // The point at the car names a control point the list does not
+        // hold: read as 0 off the line at distance 0, 2 m from the car.
+        let mut off = kept.clone();
+        let k = off.line.iter().position(|p| (p.pos - at).truncate().dot(Vec2::X) > 0.0).expect("a point ahead");
+        off.line[k].cp = 40;
+        assert!(off.points.iter().all(|q| q.cp != 40));
+        assert_eq!(off.driven_at(f, &off.line[k]), (0.0, 0.0));
+        off.line_path(&routes, 0.0, at, Vec3::X, 16.0, false, false, 2.0);
+        assert!(off.take_replanned(), "a point off the list plans afresh");
+        // A second list point on the same control point (a filled point
+        // 5 m past it, adjust 0.7): the first one is read, without its
+        // adjust.
+        let mut dup = kept.clone();
+        let base = dup.points.iter().position(|q| q.cp == dup.line[k].cp).expect("the base");
+        let mut extra = dup.points[base].clone();
+        extra.offset += 5.0;
+        extra.s += 5.0;
+        extra.adjust = 0.7;
+        let pos = dup.line_point(f, &extra, extra.offset, 2.0);
+        let l = path::LinePoint { s: extra.s, lateral: 2.0, pos, record: extra.record, cp: extra.cp };
+        dup.points.insert(base + 1, extra);
+        let (lateral, s) = dup.driven_at(f, &l);
+        assert!((lateral - 2.7).abs() < 1e-4 && (s - l.s).abs() < 1e-3, "{lateral} {s}");
+    }
+
+    /// 0x42CDC0's road-node search (here the re-search of a car far off its
+    /// list) is reported once, for 0x413860's lane record reset.
+    #[test]
+    fn a_road_search_is_reported_once() {
+        let routes = straight_road();
+        let at = Vec3::new(5.0, 0.0, 0.0);
+        let mut route = RacerRoute::from_node(&routes, at, 0, 0, false);
+        route.update(&routes, at, 16.0, Vec2::X, 0, false, &|_| 1.0);
+        assert!(!route.take_searched(), "a car on its list searches nothing");
+        route.update(&routes, Vec3::new(50.0, 30.0, 0.0), 16.0, Vec2::X, 0, false, &|_| 1.0);
+        assert!(route.take_searched());
+        assert!(!route.take_searched());
+    }
+
     /// A path planned afresh starts at the list point after the one the
     /// car's own road entry is filed at (0x41D530 with a count of 0: entry
     /// +0x28 + 1, the nearest point of 0x419C10), whatever the car's
@@ -1176,6 +1267,8 @@ mod tests {
             search_rebuild_pending: false,
             line: Vec::new(),
             replanned: false,
+            searched: false,
+            replanned_at: f32::NEG_INFINITY,
         };
         (tuning, route)
     }

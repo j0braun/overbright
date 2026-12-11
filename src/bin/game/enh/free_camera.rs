@@ -2,8 +2,8 @@
 //! aid, reachable only after a start with `--editor`, then F8 in free
 //! roam. Like photo mode it stands over the explore pause menu: the world
 //! stays paused under it and is drawn from the free camera with the HUD,
-//! the minimap and the race UI hidden. Editing maps happens in the desktop
-//! editor (`overbright-editor`); in the game the camera only looks around
+//! the minimap and the race UI hidden. Editing maps happens in Studio's
+//! World workspace; in the game the camera only looks around
 //! and can put the car where it aims (G).
 use crate::*;
 use ob_render::render::Camera;

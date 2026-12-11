@@ -86,6 +86,29 @@ impl Game {
         p.installed.get(&0xA1).and_then(|&h| self.game_data.parts.find(&p.car, 0xA1, Some(h), None)).map_or(0, |x| x.level)
     }
 
+    /// Keyboard Steering (an opt-in extra, `PadOptions::kb_steer`): a steer
+    /// key or d-pad ramps the digital steer in and out on the fixed tick
+    /// (`ob_sim::pad::ramp`). A stick or a wheel steering, the original
+    /// level or no drive: the value stays as the driving input made it.
+    pub(crate) fn kb_steer_controls(&mut self, mut controls: Controls, dt: f32) -> Controls {
+        let times = self.settings.enh.pad.kb_steer_times();
+        let held = self.feed_held().unwrap_or_else(|| self.held_actions());
+        let Some(d) = self.sim.drive.as_mut() else { return controls };
+        let target = ob_sim::pad::ramp::digital_target(held);
+        let Some(times) = times.filter(|_| controls.wheel.is_none()) else {
+            d.steer_ramp.reset();
+            return controls;
+        };
+        // No digital key: the ramp lets go toward 0 unless a stick is off
+        // its rest (the analog rest reads 1/128), which then steers.
+        if target == 0.0 && (controls.steer.abs() > 0.02 || d.steer_ramp.value == 0.0) {
+            d.steer_ramp.reset();
+            return controls;
+        }
+        controls.steer = d.steer_ramp.step(target, times, dt);
+        controls
+    }
+
     /// The human input's hydraulics for the frame (0x4078A0's events, then
     /// 0x407400): the keyboard's throttle / brake keys are its up / down
     /// axis, the steering keys left / right (live; the pads' sticks behind

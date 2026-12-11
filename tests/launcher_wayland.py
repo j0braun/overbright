@@ -116,7 +116,8 @@ def drive(log, scale):
     goto(lb[0] + lb[2] / 2, lb[1] + lb[3] / 2)
     r0 = rows()
     call("NotifyPointerAxisDiscrete", "(ui)", (0, 1), 0.5)
-    r1 = rows()
+    # The launcher draws on its own time (slow under load): wait for the list to reach the expected row.
+    r1 = until(lambda: (lambda r: r if r and r[0] - r0[0] == 3 else None)(rows()), 15) or rows()
     if r1[0] - r0[0] != 3:
         fail("a wheel notch moved the list from %d to %d (3 expected)" % (r0[0], r1[0]))
     print("a wheel notch: first row %d -> %d" % (r0[0], r1[0]))
@@ -126,6 +127,7 @@ def drive(log, scale):
     call("NotifyPointerAxis", "(ddu)", (0.0, 0.0, 1), 0.5)
     r2 = rows()
     want = int(100 * got // r2[4])
+    r2 = until(lambda: (lambda r: r if r and r[0] - r1[0] == want else None)(rows()), 15) or rows()
     if r2[0] - r1[0] != want:
         fail("100 logical px of touchpad scrolling moved %d rows (%d expected at %d px a row)"
              % (r2[0] - r1[0], want, r2[4]))

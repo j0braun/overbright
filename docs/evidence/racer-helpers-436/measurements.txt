@@ -1,0 +1,35 @@
+# Racer-AI helpers (#436): Quick Race 4014 (Resort Loop), traffic Maximum, fixed 1/60 s.
+# The original: 6 boots under Wine with TRAFH_NAT_REPLAN=1 (tools/parity/replanlog.py); 2 ran to their
+# end with the frame guard valid (120 s and 200 s), 4 froze mid-race (the game clock stood at 81, 84,
+# 116 and 185 s; the screen showed the race, no dialog) and count up to the freeze.
+# This game: 18 seeds, 120 s, with the re-plan test's inputs printed per call (a local build, not
+# committed), before (the path point's own offset and distance) and after (read back through the walk).
+
+## 0x41BFE0's re-plan test, the first call per car and think, the first 120 s
+side                     thinks   keep   off    jump-rate  A = |entry offset - 0x419C60| p50 / p75 / p90 / p95 / p99
+original (6 boots)        7029   0.889  0.045  0.065      0.54 / 1.18 / 2.06 / 2.83 / 6.55
+this game, after         25922   0.915  0.037  0.045      0.46 / 1.11 / 2.15 / 2.82 / 8.22
+this game, before        27303   0.915  0.035  0.047      0.47 / 1.30 / 2.69 / 3.90 / 7.54
+# 0x419C60 / 0x419CC0 returned 0 / 0 (no walk point on the path point's control point) in 1 of
+# 18279 native tests. Calls per car in one tick: 1 in 89 %, up to 39 (AvoidAvoidable's side probes).
+
+## 0x413860 (the lane record's reset after a road search), 3 boots with the reset log (469 s)
+# 30 resets, all one racer in one boot, one every 0.267 s (each think) from 7.2 s to 14.6 s while it
+# was in AvoidAvoidable and GetUnstuck; the record read {0, 0, 0.151} in 15 of 823 AvoidAvoidable
+# and 29 of 57 GetUnstuck samples of that boot, in none of 3567 JustDrive or 700 Pass samples.
+# This game after (18 seeds, 300 s): the record at {0, 0, 0.151} in 51 of 65836 AvoidAvoidable
+# samples, none in JustDrive, Pass or GetUnstuck; before: never (the reset was not ported).
+
+## Counted calls, 3 boots with the counters (469 s)
+site      callee                                   calls
+0x420F97  0x40FC40 (0x420ED0, lane outside 2-5)        0
+0x42C48D  0x40F6B0 (racer, behind 0x81CB94)            0
+0x41065C  0x40F6B0 (inside 0x410620)                   0
+0x429EF1  0x410620 (traffic think)                  9375  (all returned at the empty range +0x7A0)
+0x42AF0A  0x420B40 (the first action's path)           0  (hooked at the green)
+# Rival lanes in a drag (1 boot, 120 s, its frame guard failed on a loaded machine; this game 6 seeds): 2-5 while racing in both games, so
+# 0x420ED0's branch for other lanes is not reached.
+
+## Quick Race 4014, 300 s, 18 seeds, rivals from 3 s (this game before / reset only / after)
+Pass share 0.093 / 0.093 / 0.105; samples with a live contact record 0.57 % / 0.57 % / 0.54 %;
+mean speed 20.45 / 20.46 / 20.66 m/s; car contacts per run (racerstats.py) 3.5 / 3.5 / 3.0

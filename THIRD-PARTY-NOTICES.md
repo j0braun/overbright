@@ -29,8 +29,8 @@ SOFTWARE.
 
 ## Sofia Sans Semi Condensed (fonts)
 
-Used by the launcher and the map editor through the shared look crate (`crates/ob-look/fonts/SofiaSansSemiCondensed-*.ttf`,
-embedded in `overbright` and `overbright-editor`). Upstream: https://github.com/lettersoup/Sofia-Sans (the
+Used by the launcher and Studio through the shared look crate (`crates/ob-look/fonts/SofiaSansSemiCondensed-*.ttf`,
+embedded in `overbright` and `overbright-studio`). Upstream: https://github.com/lettersoup/Sofia-Sans (the
 variable fonts `SofiaSansSemiCondensed[wght].ttf` and
 `SofiaSansSemiCondensed-Italic[wght].ttf`, as distributed by Google Fonts).
 The embedded files are modified versions: static instances at weights 450,
@@ -46,19 +46,30 @@ Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sof
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 ```
 
-## egui, egui-winit, egui-wgpu (map editor UI)
+## egui, egui-winit, egui-wgpu (Studio and map editor UI)
 
-The map editor (`overbright-editor`, `crates/ob-studio-gui/`) draws its window with egui 0.37
+Studio and its map editor (`overbright-studio`, `crates/ob-studio-gui/`) draw their window with egui 0.37
 (https://github.com/emilk/egui), used as Rust crates, unmodified: MIT OR Apache-2.0,
 by Emil Ernerfeldt and the egui contributors. Their licence texts,
 with those of every other crate, are in THIRD-PARTY-LICENSES.txt of a release. egui's
-bundled default fonts are not built in (the editor uses the Sofia Sans faces above).
+bundled default fonts are not built in (Studio uses the Sofia Sans faces above).
 
 ## windows (DirectInput bindings)
 
 The Windows force-feedback output (`src/pad/ff_out/dinput.rs`) calls DirectInput 8 through Microsoft's
 `windows` crate 0.62 (https://github.com/microsoft/windows-rs), used as a Rust crate, unmodified:
 MIT OR Apache-2.0, by Microsoft. Its licence texts are in THIRD-PARTY-LICENSES.txt of a release.
+
+## Symphonia (MP3, Ogg Vorbis and FLAC decoding)
+
+The player's own music (`crates/ob-audio/src/audio/trax/own.rs`) and FLAC engine recordings of mod packs
+(`crates/ob-assets/src/engine_sounds.rs`) are decoded with Symphonia 0.5.5 (https://github.com/pdeljanov/Symphonia),
+used as Rust crates, unmodified, with only the MP3, Ogg, Vorbis and FLAC features built in (`symphonia`,
+`symphonia-core`, `symphonia-metadata`, `symphonia-utils-xiph`, `symphonia-bundle-mp3`, `symphonia-bundle-flac`,
+`symphonia-codec-vorbis`, `symphonia-format-ogg`): MPL-2.0, by Philip Deljanov and the Symphonia contributors. The
+Mozilla Public License 2.0 is compatible with the GPL-3.0 (its section 3.3); the source of these crates is
+https://crates.io/crates/symphonia. They bring `encoding_rs` ((Apache-2.0 OR MIT) AND BSD-3-Clause) and
+`multiversion_no_op` (Apache-2.0 OR MIT). Their licence texts are in THIRD-PARTY-LICENSES.txt of a release.
 
 ## openxr, openxr-sys and the OpenXR loader (VR, opt-in)
 

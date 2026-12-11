@@ -14,6 +14,19 @@ impl Game {
         }
     }
 
+    /// Controller extra (Controls in Pause Menu, off = native): whether the
+    /// pause's options (`race`: over a paused race) list Controls. Every
+    /// race mode's pause, an outrun's in free roam among them; not the
+    /// dyno's test run (a shop) nor plain free roam.
+    pub(crate) fn pause_controls_offered(&self, race: bool) -> bool {
+        self.settings.enh.pad.pause_controls
+            && if race {
+                !self.pause_context(true).test_run
+            } else {
+                self.sim.encounters.as_ref().is_some_and(|e| e.outrun.is_some())
+            }
+    }
+
     pub(crate) fn icon_menu(&self, kind: MenuKind) -> Mode {
         let now = self.now();
         // The saved profile (a whole native decode) only for the menus that
@@ -61,8 +74,14 @@ impl Game {
                     (ob_formats::formats::hash::fe_hash("Back_button"), label(0x933D_D695)),
                     (ob_formats::formats::hash::fe_hash("Select_button"), label(0x8202_C364)),
                 ];
-                let mut m = IconMenu::new(kind.package(), None, screens::PAUSE_OPTIONS_MENU.to_vec(), now);
-                m.extra = vec![texts; screens::PAUSE_OPTIONS_MENU.len()];
+                let mut options = screens::PAUSE_OPTIONS_MENU.to_vec();
+                if let MenuKind::PauseOptions(race) = kind
+                    && self.pause_controls_offered(race)
+                {
+                    options.push(screens::PAUSE_CONTROLS_OPTION);
+                }
+                let mut m = IconMenu::new(kind.package(), None, options, now);
+                m.extra = vec![texts; m.options.len()];
                 return Mode::Menu(Menu::Icons(m, kind));
             }
             MenuKind::Rewards => {

@@ -71,7 +71,7 @@ pub fn write(map: &MapMod) -> Vec<(String, Vec<u8>)> {
                     t += &entry_target(target);
                     t += "disabled = true\n";
                 }
-                PropEdit::Add { id, solid, position, rotation, .. } => {
+                PropEdit::Add { id, solid, position, rotation, section, .. } => {
                     t += &format!(
                         "id = {}\nsolid = {}\nposition = {}\nrotation = {}\n",
                         q(id),
@@ -79,6 +79,9 @@ pub fn write(map: &MapMod) -> Vec<(String, Vec<u8>)> {
                         vec3(*position),
                         rows(*rotation)
                     );
+                    if let Some(n) = section {
+                        t += &format!("section = {n}\n");
+                    }
                 }
             }
         }
@@ -200,7 +203,8 @@ pub fn read_placements(text: &str, region: &str) -> Result<Vec<PropEdit>, String
                 Some(r) => mat(r).ok_or_else(|| bad("the rotation is nine numbers"))?,
                 None => Mat3::IDENTITY,
             };
-            out.push(PropEdit::Add { id: id.to_string(), region: region.to_string(), solid, position, rotation });
+            let section = e.get("section").and_then(toml::Value::as_integer).and_then(|n| u32::try_from(n).ok());
+            out.push(PropEdit::Add { id: id.to_string(), region: region.to_string(), solid, position, rotation, section });
             continue;
         }
         let legacy = e.get("extras").and_then(|x| x.get("legacy"));

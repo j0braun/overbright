@@ -107,13 +107,38 @@ When the music stays silent:
   (…)` or `music: from loose files in the game folder's pfdata folder (…)` with the size of `MusicSFx.mus` and its
   number of streams when the music can play, `music: none will play: …` with the reason when it cannot, and
   `music: first song started: …` once a song plays. A song or score piece that cannot start or decode has a
-  `music: … cannot play` or `not started` line.
+  `music: … cannot play` or `not started` line; "its bytes are not an EA audio stream" names the place in
+  `MusicSFx.mus` and the bytes found there (a damaged file, or a `.mpf` that belongs to another `.mus`).
+- A replaced `MusicSFx.mus` (a music mod, a repacked install) plays as in the original: its songs may lie in any
+  order and be EALayer3, EA-XA or PCM. Its `MusicSFx.mpf` must be the one made with it. The game's own `.mus` is
+  125,873,408 bytes.
 - The support file's music section lists every place looked at, each music file found with its size, and the
   verdict.
 
 If the files are missing, copy the `SDATA` folder (or the `pfdata` and `speech` folders) from the game disc or a
 full install into the game folder. If they are there and the log says the music plays, check the menu's music
 volume (Audio options) and the sound device.
+
+## The Controls page shows another key's name
+
+The Controls page shows what your keyboard layout prints on a key, as the original does. On Linux a key's name is
+known once you have pressed it; until then, the default keys show their names on a US keyboard. If the name is
+still wrong after you press the key, check the system's keyboard layout. A binding belongs to the key's place on
+the keyboard, so changing the layout changes its name but not the key that works. Every key can be bound except
+the Windows key, Print Screen, the media keys and F13 and up, including the extra keys of European (ISO),
+Brazilian (ABNT2) and Japanese (JIS) keyboards. Letters the game's fonts lack, such as Cyrillic ones, show the US
+keyboard's name.
+
+## Keys that do not work together
+
+Left and right Shift, Ctrl and Alt are separate keys, so you can brake with one Shift and shift gears with the
+other. If some keys still do not work together, the cause is often the keyboard: many cannot report certain
+groups of three or more keys pressed at once, and no program sees the missing key. Try the same keys in a keyboard
+tester; if one is missing there too, choose other keys on the Controls page.
+
+On Windows, pressing Shift five times turns on Sticky Keys, and holding the right Shift key for eight seconds
+turns on Filter Keys. The question Windows then shows takes the keyboard away from the game, which lets go of every
+key. If you drive with Shift, turn off these keyboard shortcuts in Windows' accessibility settings.
 
 ## The game's recent events
 

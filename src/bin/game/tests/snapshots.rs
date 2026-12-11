@@ -450,3 +450,82 @@ fn drawn_objects_are_the_same_at_every_display_rate() {
         }
     }
 }
+
+/// Look back pressed and released while driving, then the camera
+/// setting changed between two ticks (as the Camera button does), drawn at
+/// 30, 60, 144 and 200 Hz: the original moves the eye to the mirrored side
+/// in one update (no ease, docs/notes/parity/world-systems-parity.md) and a
+/// setting starts a new mover, and each of its frames is one update, so it
+/// never shows a view in between. Every drawn frame here looks along the
+/// car (ahead or behind), never across it, and stands at the bumper's or
+/// the far chase's distance, never between: each switch is a cut, the
+/// frames before its tick draw S_n's camera, and the enhancement effects'
+/// history key changes with the view.
+#[test]
+#[cfg_attr(not(ob_game), ignore = "needs NFSU2_ROOT (the player's own game files)")]
+fn a_look_back_switch_draws_no_view_in_between_at_any_rate() {
+    testkit::game();
+    for hz in [30.0, 60.0, 144.0, 200.0] {
+        let mut game = moving_explore();
+        assert!(game.is_action(KeyCode::KeyB, crate::input::LOOK_BACK_ROW), "B is Look Back by default");
+        game.hold_next(KeyCode::ArrowUp, true);
+        let mut frames = crate::dev::ticks::Frames::new(hz);
+        let (mut worst, mut back_frames, mut cuts, mut back_key, mut released_key) = (1.0_f32, 0, 0, None, None);
+        // The eye's distance from the drawn car's origin after the setting
+        // changed from the far chase (kind 0) to the bumper (kind 2).
+        let mut between = Vec::new();
+        {
+            let d = game.sim.drive.as_mut().unwrap();
+            d.chase = ChaseCamera::new(&d.car, 0);
+        }
+        let mut ahead_key = 0;
+        for n in 0..120 {
+            if n == 5 {
+                ahead_key = game.view_history_key();
+            }
+            match n {
+                30 => game.hold_next(KeyCode::KeyB, true),
+                60 => game.hold_next(KeyCode::KeyB, false),
+                90 => {
+                    let d = game.sim.drive.as_mut().unwrap();
+                    d.chase = ChaseCamera::new(&d.car, 2);
+                }
+                _ => {}
+            }
+            frames
+                .tick_with(&mut game, &mut |g, d| {
+                    let f = g.frame_poses(d.alpha);
+                    let drive = g.sim.drive.as_ref().unwrap();
+                    let camera = f.camera.unwrap_or(drive.camera);
+                    let car = (f.player().orientation * Vec3::X).truncate().normalize();
+                    let look = camera.forward().truncate().normalize();
+                    // |cos| of the angle between the view and the car's
+                    // axis: 1 ahead or behind, 0 across.
+                    worst = worst.min(look.dot(car).abs());
+                    back_frames += usize::from(look.dot(car) < 0.0);
+                    if n >= 85 {
+                        let eye = camera.position.distance(f.player().position);
+                        if eye > 2.5 && eye < 4.0 {
+                            between.push(eye);
+                        }
+                    }
+                    Ok(())
+                })
+                .unwrap();
+            cuts += usize::from(n >= 5 && game.interp.cur.cut);
+            if game.sim.drive.as_ref().unwrap().chase.looking_back() {
+                back_key = Some(game.view_history_key());
+            }
+            if n == 80 {
+                released_key = Some(game.view_history_key());
+            }
+        }
+        assert!(back_frames > 0, "{hz} Hz: the look back was drawn");
+        assert!(worst > 0.9, "{hz} Hz: a frame looked {:.0}° off the car's axis", worst.acos().to_degrees());
+        assert_eq!(cuts, 3, "{hz} Hz: the press, the release and the setting are each one cut");
+        assert!(between.is_empty(), "{hz} Hz: eyes between the far chase and the bumper: {between:?}");
+        assert_ne!(back_key, Some(ahead_key), "{hz} Hz: the look back is a view of its own");
+        assert_eq!(released_key, Some(ahead_key), "{hz} Hz: released, the view's key is back");
+        assert_ne!(game.view_history_key(), ahead_key, "{hz} Hz: the bumper is a view of its own");
+    }
+}

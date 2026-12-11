@@ -40,6 +40,11 @@ pub(crate) struct Audio {
     pub(crate) part_stitches: ob_audio::audio::stitch::CommonStitches,
     /// The engine entry, its volume chain and the accel GIN's minimum rpm.
     pub(crate) engine: Option<(usize, ob_audio::audio::hybrid::HybridMotor, f32)>,
+    /// The recordings a mod pack assigns to the driven car (accel, decel; none: the entry's own), loaded with
+    /// [`Self::engine`] (`ob_assets::engine_sounds`).
+    pub(crate) engine_assigned: Option<(String, Option<String>)>,
+    /// The own-music opt-in and the play mode last handed to the streams (`enh.own_music`, `stream_sounds`).
+    pub(crate) own_music: Option<(bool, bool)>,
     /// This retained car context has used scripted audio (not the current gate).
     pub(crate) scripted_engine: bool,
     pub(crate) scripted_pattern: ob_audio::audio::scripted::Pattern,
@@ -256,6 +261,8 @@ impl Game {
             fe_levels: [0x7FFF; 8],
             part_stitches: ob_audio::audio::stitch::CommonStitches::new(&self.game_data.root),
             engine: None,
+            engine_assigned: None,
+            own_music: None,
             scripted_engine: false,
             scripted_pattern: Default::default(),
             ai_patterns: Vec::new(),

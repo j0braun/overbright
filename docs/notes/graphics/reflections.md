@@ -144,6 +144,32 @@ cov = % of the box lifted > 4 levels, hf = the box's high-frequency energy again
 | rain Ultra (SSR Half) | +3.29 → +2.59 | 5.5 / 5.8 → 16.8 / 3.6 | | 0.73 / 0.86 |
 | rainharb Ultra | +2.46 → +1.52 | 2.7 / 5.5 → 5.6 / 11.2 | | 0.88 / 0.77 |
 
+### Dry under cover
+In the original the road surface looks the same in the rain as on a dry night, covered or not (**observed** under Wine: the
+casino's canopy by the fountains, the Observatory tunnel, its mouth and an open street, each dry and in a shower, level 5
+options, a fixed 1/60 s frame). Wet Roads wetted every road, so it also laid water and puddles under roofs, and every
+reflection on top of it (planar, screen-space, ray-traced) showed them. Now the road under the game's own cover zones (the
+route triggers of kinds 5 and 6, under which 0x61E710 hides the rain; docs/formats/world.md, "Cover") takes the dry branch.
+* `materials::world::cover` / `cover_map`: the zones near the eye (at most 64, each fading out 260–330 m from the map's
+  centre) are drawn into a top-down map, 512 texels over 768 m (1.5 m a texel; Rg16Float: the cover and the height under
+  it), whose centre snaps to a 96 m grid. It is drawn again only when the centre or the zones change; the main view reads
+  one texel a pixel (`wet_cover`, `wet_road_world.wgsl`, binding 17; the window in binding 12's uniform). A loop over the
+  zones in every pixel cost +6.8 ms on an integrated GPU at 1080p; the map costs +0.4 ms there and +0.04 ms on a discrete
+  one (the reported setup's rows, the open street downtown, the worst place: 3–5 interleaved runs each).
+* A zone is dry inside its polygon and below its height; the water fades in over 5 m **outside** it and 1 m above it. Inside,
+  two zones that meet would leave a wet line. Film, puddles and ripples follow it, so do Modern Lighting's wet highlight and
+  the SSR / ray-traced reflections' dry-road hold (the mask's tint.a carries the cover, under the overlays' 0.5; stored
+  smoothly, as the mask's two forms work it out in different modules).
+* The tick asks the same question (`share`, the exact polygons) for each car: no spray behind it and no road film on it
+  under a cover.
+* All of it depends on the place alone (the map's grid too): the same at every frame rate.
+
+How well the zones match the roofs, on the free-roam AI driving lines (97,194 points 2 m apart, 92,744 of them on a road mesh;
+a roof is opaque scenery 2.5 to 60 m above, without the `PAN_*` panoramas): 6,310 of the 6,994 points in a zone have a roof,
+and 6,310 of the 7,448 with a roof are in a zone. The other roofs (mostly short bridges; the longest near (1867, -828),
+(-963, -1426) and (409, 868)) have no zone: the original's rain falls there, and the road stays wet. Short tunnels' zones
+reach a few metres past their mouths.
+
 ### Screen-Space Reflections (`render/ssr.rs`, `ssr.wgsl`)
 1. **Mask** (`WorldRenderer::plan_wet_mask`, `draw_wet_mask`): right
    after the main view, its worldreflect draws once more (same vertex
@@ -174,7 +200,11 @@ cov = % of the box lifted > 4 levels, hf = the box's high-frequency energy again
    doubled the cost inside Ultra, +2.1 ms vs +1.15 alone at 4K): reflected view ray in view space,
    clipped to the near plane and 150 m, walked on screen by a stackless
    hi-Z march (48 / 64 steps), hit within max(0.35 m, 4 % z) behind a
-   surface; confidence = screen-edge fade × reach fade × fade for rays
+   surface; confidence = screen-edge fade × reach fade (by the metres the ray
+   travelled, 0.7 to 1 of its 150 m; it was by the share of its line on screen, which perspective
+   compresses: a ray from 5 m away was at 0.7 of it by about 16 m, so the road's reflection of anything
+   but a nearby barrier faded out; on a dry night at the Observatory tunnel 30 % of the road's pixels
+   held a confident hit, now 77 %) × fade for rays
    turning to the camera. From the road the road itself at its own depth
    is no hit (grazing rays); from a car its own body (within 2 m of the
    start's depth) is none only while the ray grazes the surface it starts

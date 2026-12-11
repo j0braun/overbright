@@ -587,10 +587,30 @@ Part of [docs/formats.md](../formats.md), the traced behaviour of `SPEED2.EXE`; 
     Left Ctrl → 3, 2, 1 (neutral), 1 (stays: never reverse); Left Shift → 2.
     Which store puts the free-roam car in first gear at the start (the
     set-up's request = car gear, 0x407280, or vt+0x30) is **open**.
+    **The request stays** (**verified**): the mover hands +0x1E4 to
+    0x5AA970 every frame (0x5ABDB9 reads it through vt+0x20, 0x405B20; the
+    call is at 0x5ABDC0) and stores what 0x5AA970 returns back in it
+    (0x5ABDC9, vt+0x28, 0x405B40): outside mode 3, a request of 0 or more
+    comes back as it was, taken or not. 0x5AA970 leaves out a request for the current gear (+0x3C) or the target
+    (+0x38), so a request for the gear a change is just leaving counts
+    once that change is done. **Observed** under Wine
+    (docs/evidence/manual-gear-request/native.txt): the brake let go
+    just after it became reverse (request 0), still in first: request 2,
+    gear 2, target 0 → gear 0 → gear 2, target 2, and the gas drives
+    forward (3 runs, 2 of them rolling with a shift down into first while
+    braking); Shift Up while the change from second to first is under
+    way: request 3, gear 3, target 2 → gear 2, target 3 → gear 3 (3 runs).
+    With the brake held throughout, the car reverses, and Shift Down in
+    reverse does nothing (one run, as in the clone). The clone gave the
+    gearbox each request once: the first case left the car in reverse,
+    where the shift keys do nothing, until the brake was pressed again,
+    and the second lost the press.
     Clone: `Game::explore_key` and `Game::race_key` both pass Shift Up /
     Shift Down (keyboard rows, controller actions 7 / 8) to
-    `CarState::shift` → `Drivetrain::shift` on the target gear (the last
-    request); the free-roam drive-in asks for first gear with the manual
+    `CarState::shift` → `Drivetrain::shift` on the request, which stays in
+    `CarState::gear_request` and goes to the gearbox every step; a
+    placement and the way back from the MeloMvr drop it as before (what
+    the original does there is **not traced**); the free-roam drive-in asks for first gear with the manual
     gearbox; not during a shop's drive-in / drive-out scene or the D-Day
     script (0x605C80 binds only pause, skip and Read SMS there). Tests:
     `tests::manual_gears`.
@@ -601,6 +621,36 @@ Part of [docs/formats.md](../formats.md), the traced behaviour of `SPEED2.EXE`; 
     not 100) is under idle + 1000 (H +0x1F0 = record +0x300) and the gas is
     under 0.6, the gas is 0.6. **Observed**: the revs on the line rise
     smoothly from idle to the limiter over about a second of game time.
+    The mover's pedal check (0x5ABC00) is skipped in neutral (0x5ABC17),
+    so the hold's full brake never clears this gas: let go, it falls at
+    1.5/s all the way to 0 (the engine taking it until it is 0.15 or
+    less), and a new press climbs at 1/s from wherever the fall had got
+    to (the 0.6 floor only under idle + 1000 rpm). **Observed** under Wine
+    (career drag STAGE_1_DRAG_1, the countdown at fixed 1/60 frames, the
+    keyboard's throttle key held 1 s, let go, pressed, tapped;
+    docs/evidence/start-rev): gas 0.6, +1/60 a frame to 1 and the rpm to
+    the limiter (about 6950) in about 0.9 s; after the release 0.975,
+    0.951, … through 0.5 to 0 over 40 frames while the rpm stays near the
+    limiter; taps of 6 frames hold the gas between 0.08 and 0.18 and slow
+    the fall of the rpm. At fixed 1/30 frames the same per second of
+    game time (0.033 up, 0.05 down a frame; the green 2.7 s after the
+    countdown's start). A circuit's start (STAGE_1_CIRCUIT_1, observed the
+    same way) has no ramp: gas 1 on the frame the key arrives, 0 when it
+    is let go, and the clone matched it before and after this fix (rpm
+    within 21). The same skip covers the first frames after the green,
+    while the gearbox is still in neutral and the clutch lets go (11
+    frames at 60 fps): with the throttle held, a resting analog brake of
+    1/255 (the session's pad axis, input +0x2DC) stays on the input block
+    (+0x214) beside the full gas in a circuit and in a drag, and is
+    cleared from the first update that starts in first gear (**observed**
+    under Wine, docs/evidence/start-rev/green-held.tsv; the clone cleared
+    it at once before, `resting_brake_after_the_green_matches_native`).
+    The clone used to apply the check in neutral as
+    well: on release the gas dropped to 0 at half travel and the ramp
+    restarted from 0, where the check cleared it again: above idle + 1000
+    rpm no press reached the engine until the revs had fallen to idle +
+    1000 and the 0.6 floor took over (`start_line_gas_is_not_cut_in_neutral`,
+    `start_line_gas_matches_native_drag_countdown`).
   * Clone: `CarState::held` (set on the grid, `Game::drive_to_grid`),
     released at the first green frame (`CarState::release_hold`); during
     the countdown the player's car runs (`step_with_props`, the steering

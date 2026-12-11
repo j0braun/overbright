@@ -183,6 +183,13 @@ pub enum Op {
     },
     /// Stand a prop on the floor under it. "Drop to ground NAME".
     DropToGround { key: PropKey },
+    /// Load and draw an added prop with stream section `section` (none: the section of the nearest placement, as
+    /// before). "Stream NAME with section N".
+    StreamWith {
+        key: PropKey,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        section: Option<u32>,
+    },
     /// Put the region's texture `to` on the prop where its model has the texture `from` (the model's own surface
     /// keeps its mapping and edges: `to` must cut out or blend as `from` does). `to` equal to `from` takes the
     /// swap back. "Swap texture NAME".
@@ -335,6 +342,8 @@ impl Op {
             Op::Add { solid, .. } => format!("Add {solid}"),
             Op::Duplicate { key, .. } => format!("Duplicate {}", prop_name(map, key)),
             Op::DropToGround { key } => format!("Drop to ground {}", prop_name(map, key)),
+            Op::StreamWith { key, section: Some(n) } => format!("Stream {} with section {n}", prop_name(map, key)),
+            Op::StreamWith { key, section: None } => format!("Stream {} as placed", prop_name(map, key)),
             Op::SwapTexture { key, .. } => format!("Swap texture {}", prop_name(map, key)),
             Op::TintProp { key, .. } => format!("Tint {}", prop_name(map, key)),
             Op::RevertLook { key } => format!("Revert look {}", prop_name(map, key)),

@@ -4,8 +4,8 @@
 //! [`update_swap`](super::update_swap)) from the folder of the running program and prints one `key: value` line per
 //! fact. The release list comes from `OVERBRIGHT_UPDATE_TEST_URL` (a loopback address only, see `update_check`).
 
-use super::update_check::{Found, UreqHttp, check, protected};
-use super::update_swap::{Plan, finish_remove_new, finish_remove_old, note_started, plan, roll_back};
+use super::update_check::{Found, UreqHttp, check};
+use super::update_swap::{Plan, apply, finish_recover, finish_remove_backup, note_started, plan, roll_back};
 
 /// Runs one step; the error is the line to print.
 pub fn run(step: &str, arg: Option<&str>) -> Result<(), String> {
@@ -16,32 +16,37 @@ pub fn run(step: &str, arg: Option<&str>) -> Result<(), String> {
             Found::Newer(r) => println!("found: {}", r.version),
             Found::UpToDate => println!("found: none"),
         },
-        // Check, download, verify, unpack beside this folder.
+        // Check, download, verify, unpack into this folder's staging folder.
         "install" => {
             let Found::Newer(r) = check(&UreqHttp, "0.0.1")? else { return Err("no newer release".into()) };
             let s = super::update_swap::stage(&UreqHttp, &r, &own)?;
-            println!("staged: {} {}", s.dir.display(), s.version);
+            println!("staged: {}", s.version);
+        }
+        // Swaps the staged files into this folder (the program may be running: it is renamed, not deleted).
+        "apply" => {
+            let Found::Newer(r) = check(&UreqHttp, "0.0.1")? else { return Err("no newer release".into()) };
+            let s = super::update_swap::stage(&UreqHttp, &r, &own)?;
+            println!("applied: {}", apply(&own, &s)?.display());
         }
         // The new version has started a game.
         "started" => {
             note_started(&own);
             println!("noted");
         }
-        // What the next start of this folder does about a swap, then does it (the removals run here, not on a worker).
+        // What the next start of this folder does about a swap, then does it.
         "housekeeping" => match plan(&own, false) {
             Plan::Nothing => println!("plan: nothing"),
-            Plan::Forget => println!("plan: forget"),
             Plan::OfferRollback { .. } => println!("plan: offer-rollback"),
-            Plan::RemoveOld { .. } => match finish_remove_old(&own, &protected()) {
-                Ok(()) => println!("plan: remove-old\nresult: removed"),
-                Err(e) => println!("plan: remove-old\nresult: stays ({e})"),
+            Plan::RemoveBackup => match finish_remove_backup(&own) {
+                Ok(()) => println!("plan: remove-backup\nresult: removed"),
+                Err(e) => println!("plan: remove-backup\nresult: stays ({e})"),
             },
-            Plan::RemoveNew { .. } => match finish_remove_new(&own, &protected()) {
-                Ok(()) => println!("plan: remove-new\nresult: removed"),
-                Err(e) => println!("plan: remove-new\nresult: stays ({e})"),
+            Plan::Recover => match finish_recover(&own) {
+                Ok(()) => println!("plan: recover\nresult: restored"),
+                Err(e) => println!("plan: recover\nresult: stays ({e})"),
             },
         },
-        // "Go back to <old version>" from the new folder.
+        // "Go back to <old version>".
         "rollback" => println!("rollback: {}", roll_back(&own)?.display()),
         // A running program: waits until the file named by `arg` exists (at most two minutes).
         "hold" => {

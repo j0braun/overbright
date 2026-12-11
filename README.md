@@ -56,11 +56,13 @@ More about starting:
 
 - The launcher is optional: `game` starts the game directly, and `game --check-game <folder>` checks a game
   folder ([docs/launcher.md](docs/launcher.md)).
+- RecompLauncher (a third-party launcher) can install and start Overbright: every release carries a
+  `recomplauncher.json` ([docs/playing/recomplauncher.md](docs/playing/recomplauncher.md)).
 - To skip the launcher every time, choose Settings › "When Overbright starts: Start the game directly". To see
   the launcher again, hold Shift or Ctrl (or View on a controller) while Overbright starts, or start it with
   `--launcher` (on a Steam Deck: add `--launcher` to the launch options).
 - The launcher can check for a newer release when it starts. It asks once, sends nothing until you say yes, and you can
-  switch it off again in Settings › Advanced. An installed update keeps the old version until the new one has run once, and
+  switch it off again in Settings › Advanced. An update replaces the files in the folder Overbright runs from and keeps the replaced ones until the new version has run once, and
   the launcher offers to go back ([docs/playing/updates.md](docs/playing/updates.md)).
 - If a start did not finish, the launcher opens by itself next time and offers safe settings.
 - `overbright --support-file` saves a support file for a bug report.
@@ -188,7 +190,7 @@ original, with its switch, is in [docs/playing/native-deviations.md](docs/playin
 - Integrated GPUs run the original look well; the heavier upgrades want a dedicated GPU (each option shows
   its cost on the settings page).
 
-**Studio (preview, open work in #98, #414 and #419)**
+**Studio (preview, open work in #98 and #419)**
 
 - **Not there yet:** sharing a mod through a shared mod index (#98). Export is on the Mod page
   ([Studio](docs/modding/studio.md#the-mod-page)).
@@ -204,7 +206,7 @@ original, with its switch, is in [docs/playing/native-deviations.md](docs/playin
   the whole city; the editor's validation names the checkpoints and legs that leave it.
 - Moved or deleted scenery takes its collision and floors with it; an added solid gets the collision the original
   gives the same solid; knock-over props behave normally.
-- Studio's window is read by screen readers (Orca, NVDA) and has UI size, high contrast and reduced motion in Settings; the stand-alone map editor window is not connected to screen readers. Copy and paste in text fields use the system's clipboard tools (`wl-copy`, `xclip`, `xsel`, `clip`) and work inside the window without them.
+- Studio's window is read by screen readers (Orca, NVDA) and has UI size, high contrast and reduced motion in Settings; the map editor is part of that window (World and Races). Copy and paste in text fields use the system's clipboard tools (`wl-copy`, `xclip`, `xsel`, `clip`) and work inside the window without them.
 - Tested on Linux; on Windows only under Wine.
 
 A difference from the original that is not listed here or in docs/playing/native-deviations.md is a bug: please
@@ -231,8 +233,8 @@ that lists the textures on screen, exports them and shows your edited versions l
 
 ## Map mods
 
-The map editor (`overbright-editor`, a **preview**) is a desktop program. Open it from the launcher's Dev page,
-or on a map mod from the Mods page. With it you can:
+The map editor is part of Overbright Studio (`overbright-studio`, a **preview**): its World and Races workspaces.
+Open Studio from the launcher's Dev page, or on a map mod from the Mods page. With the editor you can:
 
 - fly over the city and move, delete and add props;
 - build races of your own (start line, grid, checkpoints and finish on the roads of one of the game's race
@@ -247,11 +249,11 @@ or on a map mod from the Mods page. With it you can:
 A work light keeps the night city readable while you edit; Game look shows it as the game draws it. Map mods
 are saved in Overbright's data folder and applied on top of the original data; the game's files and your career
 save are never changed ([docs/modding/map-editor.md](docs/modding/map-editor.md)). The launcher's Mods page turns map mods on
-and off, imports and exports them as `.zip` files, and opens one in the editor.
+and off, imports and exports them as `.zip` files, and opens one in Studio's World workspace.
 
-Overbright Studio (`overbright-studio`, a **preview**) is the map editor's new home, with a command-line tool
-(`overbright-studio-cli`) for scripts. Open it from the launcher's Dev page
-([docs/modding/studio-start.md](docs/modding/studio-start.md)).
+Studio comes with a command-line tool (`overbright-studio-cli`) for scripts
+([docs/modding/studio-start.md](docs/modding/studio-start.md)). The download has four programs: the launcher
+(`overbright`), the game (`game`), Studio (`overbright-studio`) and its command-line tool.
 
 ## Where your files go
 

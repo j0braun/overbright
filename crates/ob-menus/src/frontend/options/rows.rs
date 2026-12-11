@@ -106,6 +106,9 @@ pub enum RowId {
     PadPauseOnDisconnect,
     PadSafeBind,
     PadSticksQuit,
+    PadKbSteer,
+    PadPauseControls,
+    PadStickShift,
     /// docs/notes/performance/overlay.md: the performance overlay's rows.
     PerfOverlay,
     OverlayPosition,
@@ -117,6 +120,8 @@ pub enum RowId {
     HdUiActivationStatus,
     /// docs/modding/pack-hot-reload.md: Reload Packs When Changed.
     ReloadPacks,
+    /// docs/playing/own-music.md: Your Own Music.
+    OwnMusic,
     /// The Enhancements page's Graphics row and the Graphics page's rows.
     Graphics,
     RenderScale,

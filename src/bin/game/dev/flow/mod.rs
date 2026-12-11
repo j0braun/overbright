@@ -3,6 +3,7 @@ use crate::*;
 pub(crate) mod common;
 pub(crate) mod engine;
 pub(crate) mod intro_nag;
+pub(crate) mod lift;
 pub(crate) mod outrun;
 pub(crate) mod rain;
 pub(crate) mod rate_flows;
@@ -34,6 +35,7 @@ pub(crate) fn flow(game: &mut Game, what: &str) -> Result<()> {
                 | "dday"
                 | "resume"
                 | "engine"
+                | "lift"
                 | "racelines"
                 | "intro_nag"
                 | "rain"
@@ -45,7 +47,7 @@ pub(crate) fn flow(game: &mut Game, what: &str) -> Result<()> {
                 | "garage"
                 | "scenes"
         ),
-        "flows: newcareer, soak, dday, resume, engine, racelines, intro_nag, rain, outrun, firstrace, firstdrag, postrace, menus, garage, scenes"
+        "flows: newcareer, soak, dday, resume, engine, lift, racelines, intro_nag, rain, outrun, firstrace, firstdrag, postrace, menus, garage, scenes"
     );
     if let Some(r) = super::rate::name() {
         println!("rate run: schedule {r}");
@@ -92,6 +94,9 @@ pub(crate) fn flow(game: &mut Game, what: &str) -> Result<()> {
     }
     if what == "engine" {
         return flow_engine(game);
+    }
+    if what == "lift" {
+        return lift::flow_lift(game);
     }
     // The selftest's D-Day save paths on their own.
     if what == "dday" {

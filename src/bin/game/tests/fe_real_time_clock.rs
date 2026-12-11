@@ -287,3 +287,72 @@ fn body_shop_list_back_fades_the_column() {
         assert!(a0 > a1 && a1 > a_gone, "{rate}: fading ({a0} > {a1} > {a_gone})");
     }
 }
+
+/// Back on UI_Rims_Browser's sizes (0x55FCF0) plays the Event Handler's
+/// ASS as the body shop's lists do: the column's frame and bar fade out
+/// over 100 package ms (observed under Wine at 60 fps: gone five frames
+/// after the key), at any display rate.
+#[test]
+#[cfg_attr(not(ob_game), ignore = "needs NFSU2_ROOT (the player's own game files)")]
+fn rim_sizes_back_fades_the_column() {
+    for rate in [30.0f32, 60.0, 120.0, 200.0] {
+        let mut game = career("RIMASS");
+        game.mode = game.rims_browser(0, None, Some(0));
+        for _ in 0..30 {
+            game.advance(1.0 / rate).unwrap();
+        }
+        game.menu_key(Key::Back).unwrap();
+        assert!(
+            matches!(&game.mode, Mode::Menu(Menu::Parts(b)) if b.package == "UI_Rims_Browser" && b.part.is_none()),
+            "{rate}: Back leaves the sizes for the styles"
+        );
+        game.advance(1.0 / 60.0).unwrap();
+        let alpha = |game: &Game, at: f32| -> (usize, f32) {
+            let Mode::Menu(Menu::Parts(b)) = &game.mode else { panic!() };
+            let q = b.quads(&game.game_data.assets, game.profile.as_ref(), at);
+            (q.len(), q.iter().map(|q| q.color[3]).sum())
+        };
+        let now = game.now();
+        let (n_gone, a_gone) = alpha(&game, now + 200.0);
+        let (n0, a0) = alpha(&game, now);
+        let (n1, a1) = alpha(&game, now + 40.0);
+        assert!(n0 > n_gone && n1 > n_gone, "{rate}: the column still drawn ({n0}, {n1} vs {n_gone})");
+        assert!(a0 > a1 && a1 > a_gone, "{rate}: fading ({a0} > {a1} > {a_gone})");
+    }
+}
+
+/// Back on UI_CustomNeonMain, its list open (0x56A890 on 0x911AB364):
+/// the Event Handler's FORWARD fades the screen and the list's overlay,
+/// input stays off, and the specialties strip comes on Neon at FORWARD's
+/// end (140 package ms, about 117 screen ms), not the neon strip (observed under Wine at 60 fps),
+/// at any display rate.
+#[test]
+#[cfg_attr(not(ob_game), ignore = "needs NFSU2_ROOT (the player's own game files)")]
+fn neon_list_back_fades_and_leaves_for_the_specialties() {
+    for rate in [30.0f32, 60.0, 120.0, 200.0] {
+        let mut game = career("NEONBACK");
+        game.mode = game.neon_browser(0, Some(0));
+        for _ in 0..30 {
+            game.advance(1.0 / rate).unwrap();
+        }
+        game.menu_key(Key::Back).unwrap();
+        let start = game.now();
+        assert!(
+            matches!(&game.mode, Mode::Menu(Menu::Parts(b)) if b.package == "UI_CustomNeonMain" && b.leaving().is_some()),
+            "{rate}: Back starts FORWARD"
+        );
+        game.menu_key(Key::Down).unwrap();
+        assert!(matches!(&game.mode, Mode::Menu(Menu::Parts(b)) if b.part == Some(0)), "{rate}: input off");
+        // FORWARD's 140 package ms are about 117 screen ms.
+        while game.now() - start < 50.0 {
+            game.advance(1.0 / rate).unwrap();
+        }
+        assert!(matches!(&game.mode, Mode::Menu(Menu::Parts(b)) if b.package == "UI_CustomNeonMain"), "{rate}: still fading");
+        while game.now() - start < 200.0 {
+            game.advance(1.0 / rate).unwrap();
+        }
+        let Mode::Menu(Menu::Parts(b)) = &game.mode else { panic!("{rate}: a parts browser") };
+        assert_eq!(b.package, "UI_ICEMAIN", "{rate}: the specialties");
+        assert_eq!(b.categories.get(b.category).map(|c| c.slot), Some(0x9E), "{rate}: on Neon");
+    }
+}

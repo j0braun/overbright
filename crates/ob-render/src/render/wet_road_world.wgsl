@@ -18,11 +18,32 @@ struct WetFx {
     lights: array<vec4<f32>, 96>,
     // per car: (centre, half length), (forward xy, half width, half height), (0)
     boxes: array<vec4<f32>, 24>,
+    // Wet Roads' cover map (with Wet Roads, this row on or off): centre x, y (world), size (m), on
+    cover_map: vec4<f32>,
 };
 
 @group(0) @binding(12) var<uniform> wet_fx: WetFx;
 @group(0) @binding(13) var wet_trail: texture_2d<f32>;
 @group(0) @binding(14) var wet_trail_samp: sampler;
+// R the cover, G the height under it (cover_map.wgsl).
+@group(0) @binding(17) var wet_cover_tex: texture_2d<f32>;
+
+// How much of the rain the game's cover zones keep off the road at `p` (0 in
+// the open, 1 under a cover; cover.rs `share`): the cover map's texel there,
+// full below the zone's height and gone WET_COVER_ABOVE over it.
+const WET_COVER_ABOVE: f32 = 1.0;
+fn wet_cover(p: vec3<f32>) -> f32 {
+    let w = wet_fx.cover_map;
+    if w.w < 0.5 {
+        return 0.0;
+    }
+    let uv = (p.xy - w.xy) / w.z + 0.5;
+    if any(uv <= vec2<f32>(0.0)) || any(uv >= vec2<f32>(1.0)) {
+        return 0.0;
+    }
+    let c = textureSampleLevel(wet_cover_tex, wet_trail_samp, uv, 0.0).rg;
+    return c.r * (1.0 - smoothstep(0.0, WET_COVER_ABOVE, p.z - c.g));
+}
 
 // The trail map at `p` (world xy): (track, wake freshness, closeness ×
 // freshness, height × freshness), faded out at the window's edge.

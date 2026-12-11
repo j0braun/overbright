@@ -51,7 +51,7 @@ pub mod words {
         format!("Overbright {v} is available")
     }
     pub fn installed(v: &str) -> String {
-        format!("Overbright {v} is installed beside this one")
+        format!("Overbright {v} is downloaded and checked. Starting it replaces this version's files in this folder")
     }
     pub fn go_back(v: &str) -> String {
         format!("Go back to Overbright {v}")
@@ -319,7 +319,7 @@ pub enum UpdateState {
     Installing(Release),
     /// The system has no certificates to trust: the check could not be made.
     NoRoots,
-    /// Unpacked beside this install: start it from there.
+    /// Unpacked inside this install, ready to swap in.
     Installed(super::update_swap::Staged),
     /// The install stopped (the message is the sentence the player reads); the release stays offered.
     Failed(Release, String),
@@ -352,36 +352,32 @@ pub fn pending_rollback() -> Option<(std::path::PathBuf, String)> {
     ROLLBACK.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
 }
 
-/// The folders an update must never remove or touch: the player's own (settings, saves, logs, the game).
-pub fn protected() -> Vec<std::path::PathBuf> {
-    let mut v = vec![super::dirs::data_dir(), super::dirs::logs(), super::dirs::profiles()];
-    v.extend(super::dirs::home());
-    v.extend(ob_assets::qol::setup::saved_root());
-    v
-}
-
-/// At the start: finishes what a swap left (removes the old folder after the new one started, removes a rolled-back
-/// new folder, forgets a stale note) or notes the offer to go back. Removals run on a worker; their failures are
-/// logged and tried again at the next start. Reads and writes only the files [`super::update_swap`] describes.
+/// At the start: finishes what a swap left (removes the backup once the new version has started a game, undoes a
+/// swap that was cut short) or notes the offer to go back. The work runs on a worker; a failure is logged and tried
+/// again at the next start. Reads and writes only the files [`super::update_swap`] describes, inside the install.
 pub fn housekeeping(start_unfinished: bool) {
-    use super::update_swap::{Plan, finish_remove_new, finish_remove_old, forget, plan};
+    use super::update_swap::{Plan, finish_recover, finish_remove_backup, plan, tidy};
     let Some(own) = std::env::current_exe().ok().and_then(|e| e.parent().map(std::path::Path::to_path_buf)) else { return };
     match plan(&own, start_unfinished) {
-        Plan::Nothing => {}
-        Plan::Forget => forget(&own),
-        Plan::OfferRollback { old, old_version } => {
-            *ROLLBACK.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((old, old_version));
+        Plan::Nothing => {
+            std::thread::spawn(move || tidy(&own));
         }
-        Plan::RemoveOld { .. } => {
-            std::thread::spawn(move || match finish_remove_old(&own, &protected()) {
-                Ok(()) => log::info!("update: the old version's folder was removed"),
-                Err(e) => log::warn!("update: the old folder stays for now ({e})"),
+        Plan::OfferRollback { old_version } => {
+            *ROLLBACK.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((own, old_version));
+        }
+        Plan::RemoveBackup => {
+            std::thread::spawn(move || {
+                match finish_remove_backup(&own) {
+                    Ok(()) => log::info!("update: the replaced files were removed"),
+                    Err(e) => log::warn!("update: the replaced files stay for now ({e})"),
+                }
+                tidy(&own);
             });
         }
-        Plan::RemoveNew { .. } => {
-            std::thread::spawn(move || match finish_remove_new(&own, &protected()) {
-                Ok(()) => log::info!("update: the rolled-back version's folder was removed"),
-                Err(e) => log::warn!("update: the rolled-back folder stays for now ({e})"),
+        Plan::Recover => {
+            std::thread::spawn(move || match finish_recover(&own) {
+                Ok(()) => log::warn!("update: an update that was cut short was undone"),
+                Err(e) => log::warn!("update: an update that was cut short could not be undone yet ({e})"),
             });
         }
     }

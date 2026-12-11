@@ -198,8 +198,12 @@ impl WorldMap {
             // The stage scroller steps between unlocked stages and stops at
             // its ends (0x4E0E50); the event scroller stops at its head
             // (the region entry) and tail (0x4CC140 returns there).
+            // With no stage listed (an edited save without stage record 1)
+            // the scroller has no ends: both arrows show and Right keeps
+            // changing the map (observed under Wine); the clone steps up to
+            // stage 7, the last record 0x500C00 reads.
             Key::Left if self.stage > 1 => self.stage -= 1,
-            Key::Right if self.stage < self.stages => self.stage += 1,
+            Key::Right if self.stage < self.stages || (self.stages == 0 && self.stage < 7) => self.stage += 1,
             Key::Up if !self.region && self.selected == 0 => self.region = true,
             Key::Up if !self.region => self.selected -= 1,
             Key::Down if self.region && !self.events.is_empty() => {
@@ -328,13 +332,22 @@ impl WorldMap {
                 state.shown.insert(h);
             }
         };
-        hide(&mut state, "ScrollBar_Arrow_2", self.stage >= self.stages);
-        hide(&mut state, "ScrollBar_Arrow_1", self.stage <= 1);
+        // 0x4B1590 hides an arrow on the scroller's first / last item; a
+        // scroller with no stage (stage record 1 not set, only in an edited
+        // save) has neither, so both show (Wine).
+        let none = self.stages == 0;
+        hide(&mut state, "ScrollBar_Arrow_2", !none && self.stage >= self.stages);
+        hide(&mut state, "ScrollBar_Arrow_1", !none && self.stage <= 1);
         hide(&mut state, "SideScrollBar_Arrow_2", pos == entries);
         hide(&mut state, "SideScrollBar_Arrow_1", pos == 1);
         // 0x4CBF80: the top scroller names each unlocked stage, "Stage %d"
         // (0x0A96B270) on the package's 0xC8E97C9C label.
-        let stage = assets.strings.get(0x0A96_B270).unwrap_or("Stage %d").replace("%d", &self.stage.to_string());
+        // With no stage listed the label stays empty (Wine).
+        let stage = if none {
+            String::new()
+        } else {
+            assets.strings.get(0x0A96_B270).unwrap_or("Stage %d").replace("%d", &self.stage.to_string())
+        };
         state.text.insert(world_map::STAGE, stage);
         state.shown.insert(world_map::STAGE);
         // The map widget (screen +0x1F4, vtable 0x78F8C8 — only its
@@ -384,5 +397,33 @@ impl WorldMap {
         ));
         quads.extend(front);
         quads
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn map(stages: u8) -> WorldMap {
+        WorldMap { events: Vec::new(), selected: 0, region: true, opened: 0.0, stage: 1, stages, widget: MapWidget::default() }
+    }
+
+    /// The stage scroller stops at its last finished stage; with none (an
+    /// edited save without stage record 1) Right keeps stepping, as under
+    /// Wine, up to the last stage record.
+    #[test]
+    fn the_stage_scroller_without_a_finished_stage_keeps_stepping() {
+        let mut m = map(3);
+        for _ in 0..5 {
+            m.key(Key::Right);
+        }
+        assert_eq!(m.stage, 3);
+        let mut m = map(0);
+        for _ in 0..10 {
+            m.key(Key::Right);
+        }
+        assert_eq!(m.stage, 7);
+        m.key(Key::Left);
+        assert_eq!(m.stage, 6);
     }
 }

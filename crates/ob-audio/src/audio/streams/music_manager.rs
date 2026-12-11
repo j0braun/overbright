@@ -75,6 +75,75 @@ impl Streams {
         Some(Caption { song: i })
     }
 
+    /// The player's own songs (`music::own`, opt-in `enh.own_music`): `songs` in playlist order, shuffled with the
+    /// profile's Random play mode; None (the default) plays EA Trax as the original. A change stops the song playing,
+    /// so the next pick is from the new list.
+    pub fn set_own_music(&mut self, mixer: &Mixer, songs: Option<Vec<std::path::PathBuf>>, shuffle: bool) {
+        let same = match (&self.own, &songs) {
+            (None, None) => true,
+            (Some(o), Some(s)) => o.songs == *s && o.shuffle == shuffle,
+            _ => false,
+        };
+        if same {
+            return;
+        }
+        if self.song.is_some() {
+            self.stop_song(mixer);
+        }
+        self.own = songs.map(|s| music::own::Playlist::new(s, shuffle));
+    }
+
+    /// Start one of the player's own songs: decoded piece by piece on a decoder thread (inline offline) into the
+    /// track's buffer, paced over its playing time as an EA Trax song is (`music::Pace`), never on the game's thread.
+    fn play_own(&mut self, mixer: &Mixer, path: std::path::PathBuf, gain: f32) {
+        self.stop_song(mixer);
+        let buf = new_buf();
+        let b = Decoding(buf.clone());
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let pace = (!mixer.is_offline()).then_some(music::Pace::LIVE);
+        let file = name.clone();
+        spawn_decoder(mixer.is_offline(), move || {
+            let started = std::time::Instant::now();
+            let mut first = true;
+            let mut sink = |rate: u32, ch: usize, s: &[f32]| -> bool {
+                let decoded = {
+                    let mut t = b.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                    if first {
+                        t.rate = rate;
+                        t.channels = ch;
+                        first = false;
+                    }
+                    t.samples.extend_from_slice(s);
+                    (t.samples.len() / ch.max(1)) as f64 / f64::from(rate.max(1))
+                };
+                // Nobody else holds the buffer: the song was stopped.
+                if std::sync::Arc::strong_count(&b.0) == 1 {
+                    return false;
+                }
+                if let Some(pace) = pace {
+                    loop {
+                        let wait = pace.wait(decoded, started.elapsed().as_secs_f64());
+                        if wait <= 0.0 {
+                            break;
+                        }
+                        std::thread::sleep(std::time::Duration::from_secs_f64(wait.min(0.05)));
+                        if std::sync::Arc::strong_count(&b.0) == 1 {
+                            return false;
+                        }
+                    }
+                }
+                true
+            };
+            if let Err(e) = music::own::stream(&path, &mut sink) {
+                music::own::cannot_play(&file, &e);
+            }
+        });
+        let id = mixer.play_track(buf.clone(), gain, 3);
+        self.song = Some((super::OWN_SONG, id, buf));
+        self.song_since = Some(self.line_now());
+        log::info!("music: {name} (your own music)");
+    }
+
     /// 0x479220 again with the same playlist (the jukebox's exit,
     /// 0x56B25A; a profile load): the pools refill, the positions go back.
     pub fn reset_playlist(&mut self) {
@@ -109,6 +178,12 @@ impl Streams {
     pub fn song(&self) -> Option<usize> {
         self.song.as_ref().map(|s| s.0)
     }
+    /// The playing song's mixer track: another one once a song is started,
+    /// the same song again included.
+    pub fn song_track(&self) -> Option<u32> {
+        self.song.as_ref().map(|s| s.1)
+    }
+
     /// Each frame (0x482350 → 0x482180 → 0x47B080): the song follows the
     /// music manager's context. Front end ↔ game stops the song (0x481440
     /// → state 2 leaving the game; state 7 as the track load's LOADING
@@ -218,6 +293,12 @@ impl Streams {
         if self.backoff.held(self.line_now()) {
             return None;
         }
+        // The player's own songs (opt-in) play in EA Trax's place; the EA Trax playlist is not drawn from.
+        if let Some(path) = self.own.as_mut().and_then(|o| o.next().map(std::path::Path::to_path_buf)) {
+            self.stop_score(mixer);
+            self.play_own(mixer, path, song_gain);
+            return None;
+        }
         // 0x46B6F0 takes the song out of the pool before it plays, so one
         // with no stream is passed over, not tried again each frame.
         // The dyno (race type 8): 0x482180 asks for the race mask, 0x46B6F0
@@ -257,6 +338,37 @@ impl Streams {
 #[cfg(test)]
 mod tests {
     use super::LineStamp;
+
+    /// The player's own songs (opt-in): with a list they play where EA Trax would, as their own song index; without
+    /// one (the default) nothing of the list is used and no own song starts.
+    #[test]
+    fn own_songs_play_in_ea_traxs_place_only_when_given() {
+        use crate::audio::mixer::Mixer;
+        use crate::audio::streams::{MusicContext, OWN_SONG, Streams};
+        let s = ob_testkit::Scratch::new("own-music-play");
+        let mut wav = b"RIFF\0\0\0\0WAVEfmt ".to_vec();
+        for v in [16u32, 0x0001_0001, 22050, 44100, 0x0010_0002] {
+            wav.extend_from_slice(&v.to_le_bytes());
+        }
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&(2 * 22050u32).to_le_bytes());
+        wav.extend((0..22050).flat_map(|i: i32| (((i % 100) - 50) as i16 * 200).to_le_bytes()));
+        let song = s.path().join("a.wav");
+        std::fs::write(&song, &wav).unwrap();
+        let mixer = Mixer::offline(48_000);
+        let mut off = Streams::new(&s.path().join("no-game"));
+        off.set_inline_decode(true);
+        off.music_frame(&mixer, MusicContext::FrontEnd, &[], false, 0, None, None, 1.0 / 60.0);
+        assert_ne!(off.song(), Some(OWN_SONG), "off: no own song");
+        let mut st = Streams::new(&s.path().join("no-game"));
+        st.set_inline_decode(true);
+        st.set_own_music(&mixer, Some(vec![song.clone()]), false);
+        st.music_frame(&mixer, MusicContext::FrontEnd, &[], false, 0, None, None, 1.0 / 60.0);
+        assert_eq!(st.song(), Some(OWN_SONG));
+        // Off again: the own song stops.
+        st.set_own_music(&mixer, None, false);
+        assert_eq!(st.song(), None);
+    }
 
     #[test]
     fn a_failed_piece_holds_the_manager_off() {

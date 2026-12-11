@@ -18,9 +18,16 @@
 //! α only, so the same at every display rate at equal (tick, α). At 60 Hz
 //! in the harness (α = 1) every clock is the tick's, as before.
 //!
+//! The HUD's and the menus' layout time ([`Game::fe_draw_ms`]): the tick's
+//! `Game::now` plus α of the next tick's shortest package step, so their
+//! animations (scrolls, fades, blinks, the FEng scripts) play at the
+//! display's rate over a 1/30 s scene as over the 60 Hz ticks, while every
+//! screen's state, timer and input stays on the ticks. Ahead of the tick,
+//! not between the last two (a screen opened in the newest tick starts at
+//! its own time, never before it), and never past the next tick's.
+//!
 //! Not blended (states, not times; each read from the tick state as it
-//! stands): the HUD's and the menus' layout time (`Game::now`: the HUD's
-//! needles and blinks stay stepped at 60 Hz), the garage request's
+//! stands): the garage request's
 //! time, the flare pools' blink (stepped on the world clock's tick
 //! differences), the screen flash (per tick), the time of day
 //! and the weather (world state), and the steppers that key on the tick's
@@ -95,6 +102,20 @@ impl Game {
             world_time: self.pacing.world_time,
             world: self.sim.drive.as_ref().map(|d| f64::from(d.clock)),
         }
+    }
+
+    /// The menus' and the HUD's layout time a frame `alpha` past the newest
+    /// tick draws ([`ob_core::game_clock::fe_lead_ms`] at the next tick's
+    /// rate; a pure read): `Game::now` at α = 0 (a steady 60 Hz display),
+    /// the harness's pinned clock as it is.
+    pub(crate) fn fe_draw_ms(&self, alpha: f32) -> f32 {
+        let now = self.now();
+        if self.pacing.clock.is_some() {
+            return now;
+        }
+        let alpha = self.pacing.slow_tick_alpha.unwrap_or(alpha);
+        let rate = if self.scene_frame_cap() { ob_core::frame_clock::SCENE } else { ob_core::frame_clock::RACE };
+        now + ob_core::game_clock::fe_lead_ms(rate, alpha)
     }
 
     /// The frame's clocks `alpha` of the way from S_{n−1} to S_n (a pure

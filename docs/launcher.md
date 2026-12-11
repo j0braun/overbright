@@ -44,14 +44,14 @@ sits on one smoked slab; the footer has the version and the button legends of th
   Game data › (your own copy: ready, not made yet, needs repair; "Game data" below), Storage › (below), Import saves (opens the Saves page), About Overbright (licence, notices, Make portable); This computer at the right.
 - `dev` (the fifth page; LB / RB, Q / E go round all five): Studio (the "Open Studio (preview)" button,
   `screens::studio_button`: starts `overbright-studio` on its Home with the shown game folder as `NFSU2_ROOT`; the
-  map editor is its World workspace; greyed when it is not beside the launcher, `dirs::studio_exe`,
+  map editor is its World and Races workspaces; greyed when it is not beside the launcher, `dirs::studio_exe`,
   `OB_STUDIO_EXE` names another; while it is open the button is greyed, a failed start or a bad exit is an error
   line, and when it closes the map mods are read again; the page's first focus), Studio's state
   (`screens::studio_rows`, `dev-studio-missing`, `dev-studio-idle`, `dev-studio-running`, `dev-studio-elsewhere`):
   a "Studio <version>" row (it comes with the launcher, so it has the launcher's version) saying "Not beside the
   launcher", "Ready, not open", "Open on <mod>" (started here) or "Open elsewhere on <mod>" (a Studio not started
   by the launcher), and a "Last mod" row (the first of `editor-recent.txt` in Overbright's folder, the list Studio's
-  World workspace and the map editor keep); the Studio row's help names every mod open for writing and who holds it.
+  World workspace keeps); the Studio row's help names every mod open for writing and who holds it.
   The state is read only, from the files Studio itself uses (`launcher::studio_seen`): a mod is open for writing
   while a live program holds the lock on its `.editor/studio.lock` (asked with `F_GETLK` on Linux, tried and let go
   at once on Windows, as Studio's own look at a mod; a lock left by a program that ended is free), and
@@ -60,9 +60,7 @@ sits on one smoked slab; the footer has the version and the button legends of th
   other pages never. A test in `ob-studio` (`history::lock`) holds a lock from another process and checks the
   launcher sees it. Studio's
   command-line tool (`overbright-studio-cli`, `dirs::studio_cli_exe`: the row says what it is and where, and Open
-  folder shows the program folder; the launcher never opens a terminal), the Standalone map editor (the "Open map
-  editor (preview)" button, `screens::map_editor_button`: starts the desktop map editor on its own Open / New;
-  greyed with a line saying why when `overbright-editor` is not beside the launcher, `dirs::editor_exe`), "Start
+  folder shows the program folder; the launcher never opens a terminal), "Start
   the game with the editor tools" (this one start with `--editor`: F7 the texture editor, F8 the free camera;
   `Model::play_args`), Support file (Save…) and the Logs folder (Open), the F3 overlay's key; a description of
   the focused row at the right, for every row. On the smallest windows (640 × 480, 150 % at 1280 × 720) the page
@@ -72,8 +70,8 @@ sits on one smoked slab; the footer has the version and the button legends of th
   focusable row has its help at the right (`screens::dev_help`; test `every_dev_row_has_its_help` walks the page in
   each Studio state); the Dev renders did not change, so none were re-blessed.
   Advanced keeps the rest.
-- Mods page, Studio and apply-only (#85): **Open in Studio** (Chosen mod) starts `overbright-studio --mod <folder>`
-  (`Env::start_studio(folder, root)`, the Dev page's start with a folder) for the chosen map mod, or for a mod pack
+- Mods page, Studio and apply-only (#85): **Open in Studio** (Chosen mod) starts `overbright-studio --mod <folder> --workspace world`
+  (`Env::start_studio(folder, workspace, root)`; the Dev page's start has neither: Studio's Home) for the chosen map mod, or for a mod pack
   whose id is the folder of a map mod (one Studio at a time; the page reads the mods again when it closes). Under
   it, "Studio saves the mod as you work…" (auto-save note), or the open state while it runs. A refused mod pack made
   from such a mod says "<name> can't load: <why> · Open in Studio to repair" (plain "not used" without Studio or
@@ -95,20 +93,19 @@ arguments (`Outcome::Restart`; the new one waits for the old one's lock)), then 
   "Copy and use it" (the plan listed first; copied on a worker by the same rules, checked, the old folder kept),
   "Use it, copy nothing" and, when files other than settings differ, "Copy, replace (backups kept)". A
   folder on a drive that is not there says so and keeps Reset. The page scrolls when the window is short.
-- `mods` (`mods-empty`, `mods-off`, `mods-conflict`, `mods-order`, `mods-inside`, `mods-try-ended`, `mods-remove`, `mods-map-editor-open`,
-  `mods-map-editor-failed`): Use mods; Texture packs
+- `mods` (`mods-empty`, `mods-off`, `mods-conflict`, `mods-order`, `mods-inside`, `mods-try-ended`, `mods-remove`, `mods-studio-open`): Use mods; Texture packs
   (Overbright packs from `obpack`, then the imported TexMod / TexWizard packages, each with a switch; Remove is
   X / Space and asks first); a message when two packs that are on change the same textures, with Change the
   order (Move up / Move down) when both are in the same list; Add a mod…; HUD (HD HUD and maps, Add HUD mod…,
   Choose folder…, Forget folder); Map mods (`tools::map::store`: a switch each with its races, prop
-  edits and changed textures under the name; Open in map editor (the chosen mod; the editor's own Open / New is the Dev page's button), Import a
+  edits and changed textures under the name; Open in Studio (the chosen map mod: starts `overbright-studio --mod <folder> --workspace world` with the shown game folder as `NFSU2_ROOT`, so Studio opens on it in its World workspace; greyed with the Studio row's reason when Studio is not beside the launcher; starting Studio on a new or another mod is the Dev page's button), Import a
   map mod… (the map and its textures, `tools::map::share::import`), Export… as a `.zip` with the mod's textures
   (`tools::map::share::export`; a mod with textures from the original game's pixels asks first, "Made from the
-  original game": Export anyway or Cancel)); Mod packs (`mod_packs`: the `.obpk` packs and pack folders in `mods/`, one switch each under the name with its version, what it overrules or is overruled by, and why a pack is refused; Move up / Move down change the order in `mods/order.txt`, the first line the strongest; Import… takes a `.obpk` (also through the map mod import's file list), Export a map mod… writes the chosen map mod as `<id>-<version>.obpk` (its placements, races and textures as their own files, [layering](modding/asset-format/layering.md)); Studio and `overbright-studio-cli modpack export` write the same file, and `modpack convert` makes one from an older map mod or texture pack; a pack made for another base set is shown with the base set it needs and is never mounted). Under the chosen pack: Look inside (read only: version, authors, the base set it was made for, its "affects play" tag ("Affects play: your saves record that it was on" when it changes races, placements or collision or its manifest says so, else "Looks only"; the list says `affects play` under such a pack's name; a profile save writes `<data home>/NFS Underground 2 Mods/<name>.toml`, the save sidecar of `mod_packs::sidecar`, naming the packs that were on, and loading a profile made with an affects-play pack that is off now logs a warning and changes nothing; the native profile file is not touched), what it needs, what it changes by kind with counts (read from the per-kind files, or an older `map.obmap`) and the map regions, where a converted pack came from, its credits (one line per third-party asset, from the pack's provenance), its clashes with the packs that are on, and why it is refused; `mod_packs::inside`; the same facts with each prop, race and texture in words are the edit report, `mod_packs::report_text` and `overbright-studio-cli modpack report`) and Try it once (`launcher::trial`: the game starts with that pack on for this run only, through `NFSU2_TRY_PACK`, and `mods/order.txt` is not written; the player's profiles are copied into `<app>/tries/<id>-<time>/` and `NFSU2_TRY_SAVES` makes that folder the game's data home, so saves and backups go there and the player's own are never touched; when the game ends the launcher returns to this page and names the copy, with Keep the copy and Discard the copy; Discard only removes a folder directly inside `tries/`). No pack tried: neither variable is set and saves, hashes and the mount are as before. The map editor (`overbright-editor`, `dirs::editor_exe` beside the launcher,
-  `OB_EDITOR_EXE` names another) starts with `--mod <folder>` and the shown game folder as `NFSU2_ROOT`; one at a
-  time: while it is open the section's controls are greyed and a line says the page waits; when it closes the
-  map mods are read again (`App::poll_jobs`); a failed start or a bad exit is shown as an error line. The
-  editor is not the game: no start marker, no recovery screen. Use mods off sets every pack, the HUD mod and the map mods
+  original game": Export anyway or Cancel)); Mod packs (`mod_packs`: the `.obpk` packs and pack folders in `mods/`, one switch each under the name with its version, what it overrules or is overruled by, and why a pack is refused; Move up / Move down change the order in `mods/order.txt`, the first line the strongest; Import… takes a `.obpk` (also through the map mod import's file list), Export a map mod… writes the chosen map mod as `<id>-<version>.obpk` (its placements, races and textures as their own files, [layering](modding/asset-format/layering.md)); Studio and `overbright-studio-cli modpack export` write the same file, and `modpack convert` makes one from an older map mod or texture pack; a pack made for another base set is shown with the base set it needs and is never mounted). Under the chosen pack: Look inside (read only: version, authors, the base set it was made for, its "affects play" tag ("Affects play: your saves record that it was on" when it changes races, placements or collision or its manifest says so, else "Looks only"; the list says `affects play` under such a pack's name; a profile save writes `<data home>/NFS Underground 2 Mods/<name>.toml`, the save sidecar of `mod_packs::sidecar`, naming the packs that were on, and loading a profile made with an affects-play pack that is off now logs a warning and changes nothing; the native profile file is not touched), what it needs, what it changes by kind with counts (read from the per-kind files, or an older `map.obmap`) and the map regions, where a converted pack came from, its credits (one line per third-party asset, from the pack's provenance), its clashes with the packs that are on, and why it is refused; `mod_packs::inside`; the same facts with each prop, race and texture in words are the edit report, `mod_packs::report_text` and `overbright-studio-cli modpack report`) and Try it once (`launcher::trial`: the game starts with that pack on for this run only, through `NFSU2_TRY_PACK`, and `mods/order.txt` is not written; the player's profiles are copied into `<app>/tries/<id>-<time>/` and `NFSU2_TRY_SAVES` makes that folder the game's data home, so saves and backups go there and the player's own are never touched; when the game ends the launcher returns to this page and names the copy, with Keep the copy and Discard the copy; Discard only removes a folder directly inside `tries/`). No pack tried: neither variable is set and saves, hashes and the mount are as before. Studio (`dirs::studio_exe` beside the launcher, `OB_STUDIO_EXE` names another) starts through "Open in Studio" with
+  `--mod <folder> --workspace world` and the shown game folder as `NFSU2_ROOT` (`Env::start_studio`); one at a
+  time: the button is greyed while it is open and a line says Studio saves as you work; when it closes the
+  map mods are read again (`App::poll_jobs`); a failed start or a bad exit is shown as an error line. Studio is not
+  the game: no start marker, no recovery screen. Use mods off sets every pack, the HUD mod and the map mods
   off for the game and keeps what was on in `mods-paused.txt`; on gives it back. The page scrolls when the
   list is long.
 - Setup: `first-run` / `first-none` / `first-several` (the copies found, or none with Choose the game folder…),
@@ -128,7 +125,7 @@ launcher.log (`diag::native_crash`). With a pad as the last input the page names
 the Settings note shows the held button's glyph; at the first start that found the game the main screen
 says so, and Play keeps the folder. `--input pad|deck|ps|kbd|mouse` picks the legends of a render.
 
-**Look**: `draw::THEME_A` (the tokens are the shared look's, `crates/ob-look`, named `ob_look::theme`; the map editor and the game's free-camera panel wear them too, and the type, the lamps and the
+**Look**: `draw::THEME_A` (the tokens are the shared look's, `crates/ob-look`, named `ob_look::theme`; Studio, with its map editor, and the game's free-camera panel wear them too, and the type, the lamps and the
 legends' glyph sets come from there as well; page #050605, ink #EEF0E8, secondary #C8CCC0, lime #C6F087 for titles and focus,
 Play #F2F4EC), Sofia Sans Semi Condensed (italic for titles, Play, labels and buttons; upright for reading),
 focus rings at least 3 px and never in the primary style. Sizes follow the mockups' unit (1 at 1366 × 768,
@@ -299,7 +296,7 @@ shows a busy line and greys the actions meanwhile; the page takes no input while
   `mods-empty`, `mods-busy`, `mods-results`, `mods-remove`, `mods-hud-complete`,
   `mods-hud-incomplete`.
 - Folders: `crates/ob-launcher/src/launcher/dirs.rs`, through `platform::dirs` (the home folder and the game's executable
-  beside the program are `platform::dirs::{home, game_exe}`, which the map editor and the support file use too)
+  beside the program are `platform::dirs::{home, game_exe}`, which Studio and the support file use too)
   (docs/playing/platform-dirs.md): Overbright's folder (options.txt, game-root.txt,
   texture-pack-root.txt, `launcher.lock`), `logs/`, the profiles folder,
   the original's save folder (Windows only), the game exe beside the
@@ -321,7 +318,7 @@ device, no log file. `key=value` lines, unknown keys ignored, exit 0 (or 1
 with `error=` and `ok=0` without an adapter):
 ```
 probe=1
-version=Overbright 0.8.0 (commit unknown, linux-x86_64)
+version=Overbright 0.9.0 (commit unknown, linux-x86_64)
 adapter.name=…            adapter.backend=Vulkan   adapter.type=DiscreteGpu
 adapter.pci=1002:1234     adapter.driver=…         adapter.vram=<bytes, 0 unknown>
 gpu.class=high            (qol::classify_gpu: the presets' tiers)
@@ -894,7 +891,7 @@ mods. The ids stay the kind's own (`pk…`, `mk…`, `hud`, `mp…`). With two k
 (All, Texture packs, Mod packs, HUD, Map mods; `Mods::filter`) narrow it; the filter only hides rows, the list is
 the same. The right column names the **chosen mod** (the row last focused, `Mods::cur`) and its actions, which are
 only enabled for its kind: Move up, Move down, Look inside and Try it once for a mod pack; Remove for a texture
-pack; Forget HUD folder for the HUD mod; Open in map editor, Export… and Export as a mod pack… for a map mod.
+pack; Forget HUD folder for the HUD mod; Open in Studio (the map mod, in its World workspace), Export… and Export as a mod pack… for a map mod.
 Under them **Mounted now** says what is on in the order the game takes it (`screens::mounted_words`; nothing when
 Use mods is off or nothing is added), then the side note. Add a mod…, Import a pack or map mod…, Add HUD mod… and
 Choose HUD folder… are under the list. The two-pack collision message of the texture packs stays under the list.
@@ -1098,7 +1095,7 @@ programs keep settings, saves, caches, logs, crash reports, screenshots and mods
 
 ## Updates
 
-The launcher can tell you that a newer Overbright exists and, for a portable install, install it.
+The launcher can tell you that a newer Overbright exists and install it in place.
 
 **Off until you allow it.** The first time the main page opens after this feature arrived, the launcher asks "Check for new
 versions when Overbright starts?" (Yes or No; the keyboard and the pad work as in every question). Until it is answered,
@@ -1119,24 +1116,32 @@ browser).
 program) are only told: the launcher says that the package manager updates Overbright and never replaces a file. For
 packagers: ship an empty `packaged` file in the program's folder when the program lives anywhere else.
 
-**Download and install** (portable installs only; a button next to the notice). It downloads the release's archive for this
-system and its `SHA256SUMS` (two more GETs of the release's own files), checks the archive against the published checksum
-(a mismatch stops with "The download does not match the release's checksum... Nothing was installed.") and unpacks it into a
-new folder beside the current one (never into it; nothing outside that folder is written, links in the archive are refused).
-A portable install's `portable.txt` and `data` folder are copied into the new folder. Then **Start the new version** starts it
-and closes this launcher.
+**Download and install** (not for package-manager installs; a button next to the notice). It downloads the release's archive for
+this system and its `SHA256SUMS` (two more GETs of the release's own files), checks the archive against the published checksum
+(a mismatch stops with "The download does not match the release's checksum... Nothing was installed.") and unpacks it into the
+hidden folder `.overbright-update` inside the install (nothing outside that folder is written, links in the archive are
+refused). **Start the new version** then swaps the files in place: each file of the archive replaces the file of the same name
+in the folder the launcher runs from (the replaced file is first moved into `.overbright-update-backup`, the new one is
+moved in; a running program is renamed, never deleted, so this works on Windows too) and the install's own program is
+started. The folder's name does not matter and may be shared with other files, such as the game's: only the names in the
+archive are written, nothing else is deleted, and `portable.txt`, `portable` and `data` are never replaced. Every step is
+written to a journal in the backup folder before it is made; a failure puts everything back, and a start that finds a
+swap cut short (`update-swap.txt` says `swapping`) undoes it. The settings (including the game folder) are not files of the
+release: they stay where they were.
 
-**The old version stays until the new one has run.** The two folders are tied by `update-pending.txt` (new folder) and
-`update-replaced-by.txt` (old folder), which hold a token and each other's name. When the new version has started the game
-and that start is past (the start marker is gone while the game still runs), its note says `started`; at the next start of the
-new launcher the old folder is removed, by the launcher's own code, which removes only a sibling folder whose note carries the
-same token, never a link, never a folder that holds the settings, saves, logs or game folder. A portable `data` folder in the
-old folder is left where it is. On Windows a folder whose program still runs cannot be removed; the notes stay and the next
-start tries again.
+**The replaced files stay until the new version has run.** `update-swap.txt` in the install holds the swap's state. When the
+new version has started the game and that start is past (the start marker is gone while the game still runs), it says
+`started`; at the next start of the launcher the backup folder and the note are removed (a file that still runs on Windows
+cannot be removed; the note stays and the next start tries again).
 
 **If the new version does not start**, its first start leaves the start marker behind and the recovery page offers **Go back to
-Overbright X.Y.Z**: it starts the old version, which then removes the new folder. Settings, saves, mods, the asset cache and
-the player's folders are never touched by any of this.
+Overbright X.Y.Z**: it puts the backed-up files back from the journal and starts the old version. Settings, saves, mods, the asset
+cache and the player's folders are never touched by any of this.
+
+**A copy made by an older updater** (0.8.1 and before unpacked into a sibling folder named after the archive, tied to the old
+folder by `update-pending.txt` and `update-replaced-by.txt`): its game folder detection also tries the old folder named in
+`update-pending.txt`, that folder's `data/game-root.txt`, and the old folder's parent. Such notes are only read, never
+written or removed, by this version.
 
 **Tests.** The Windows path (zip, the old program still running) is run under Wine by the Windows smoke's `l_update` case
 (docs/developing/checks.md "Wine smoke") against a fake release served from the loopback address only. Only a

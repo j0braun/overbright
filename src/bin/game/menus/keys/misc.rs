@@ -11,7 +11,15 @@ impl Game {
     pub(super) fn controls_key(&mut self, key: Key, now: f32) -> Result<()> {
         let Mode::Menu(Menu::Controls(c)) = &mut self.mode else { unreachable!() };
         match key {
-            Key::Back => self.mode = self.icon_menu(MenuKind::Options),
+            // Opened from a pause's options (Controls in Pause Menu): back
+            // there, over the paused game.
+            Key::Back => {
+                let pause = c.pause;
+                self.mode = self.icon_menu(match pause {
+                    Some(race) => MenuKind::PauseOptions(race),
+                    None => MenuKind::Options,
+                })
+            }
             // BUTTON1 (0xC519BFBF, 0x4F9751): "Restore defaults?"
             // (0x2BBCCA6B, GenericDialog_SMALL, OK 0x0639 / Cancel
             // 0x541389E5); OK (0xEFEDCBA0) → 0x4ACD90.

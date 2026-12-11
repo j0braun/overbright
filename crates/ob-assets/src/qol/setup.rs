@@ -470,7 +470,34 @@ pub fn candidates() -> Vec<PathBuf> {
         )
     }
     #[cfg(not(windows))]
-    unix_candidates()
+    {
+        let mut v = unix_candidates();
+        let exe = std::env::current_exe().ok();
+        v.extend(previous_install_candidates(exe.as_deref().and_then(Path::parent)));
+        v
+    }
+}
+
+/// An older updater unpacked a new version into a new folder beside the running one and left `update-pending.txt`
+/// (a line `old <folder name>`) in it. The game folder that install used is where this one looks too: the old
+/// folder itself, the game folder its settings keep (a portable install's `data/game-root.txt`, relative to that
+/// folder), and its parent. Pure reads; nothing is written.
+pub fn previous_install_candidates(exe_dir: Option<&Path>) -> Vec<PathBuf> {
+    let Some(dir) = exe_dir else { return Vec::new() };
+    let Ok(text) = std::fs::read_to_string(dir.join("update-pending.txt")) else { return Vec::new() };
+    let Some(name) = text.lines().find_map(|l| l.strip_prefix("old ")).map(str::trim) else { return Vec::new() };
+    let plain = !name.is_empty() && matches!(Path::new(name).components().collect::<Vec<_>>().as_slice(), [std::path::Component::Normal(_)]);
+    let Some(old) = dir.parent().filter(|_| plain).map(|p| p.join(name)) else { return Vec::new() };
+    let mut v = Vec::new();
+    if let Ok(kept) = std::fs::read_to_string(old.join(ob_core::platform::dirs::PORTABLE_DATA).join("game-root.txt")) {
+        let kept = PathBuf::from(kept.trim());
+        if !kept.as_os_str().is_empty() {
+            v.push(if kept.is_relative() { ob_core::platform::dirs::join_relative(&old, &kept) } else { kept });
+        }
+    }
+    v.extend(old.parent().map(Path::to_path_buf));
+    v.insert(0, old);
+    v
 }
 
 /// The Windows places, in this order (docs/playing/platform-dirs.md): the
@@ -494,6 +521,7 @@ pub fn windows_candidates(
     if let Some(exe) = exe_dir {
         v.push(exe.to_path_buf());
         v.extend(exe.parent().map(Path::to_path_buf));
+        v.extend(previous_install_candidates(Some(exe)));
     }
     let mut seen = Vec::new();
     v.retain(|p| {

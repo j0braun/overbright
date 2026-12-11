@@ -184,12 +184,12 @@ pub fn failure_of(e: &Ended) -> Failure {
     }
 }
 
-/// The failure screen's data for a Studio or map editor run that ended badly: what its note and log
+/// The failure screen's data for a Studio run that ended badly: what its note and log
 /// say, and how it ended when the launcher saw it (`code`, `signal`; None for both when it was found at
 /// the next start).
 pub fn studio_failure(bad: &ob_core::studio_run::BadExit, code: Option<i32>, signal: Option<i32>) -> Failure {
     let panicked = bad.note.panic.is_some();
-    let program = if bad.note.program.contains("map editor") { "the map editor" } else { "Studio" };
+    let program = "Studio";
     let known = code.is_some() || signal.is_some();
     let reason = if known || panicked {
         super::crash_report::reason(code, signal, panicked)
@@ -984,7 +984,10 @@ impl Run<'_> {
                 let others: Vec<_> = g
                     .gamepads()
                     .filter(|(_, p)| p.is_connected())
-                    .map(|(id, p)| (usize::from(id), p.vendor_id().unwrap_or(0), p.product_id().unwrap_or(0)))
+                    .map(|(id, p)| {
+                        let (vid, pid) = (p.vendor_id().unwrap_or(0), p.product_id().unwrap_or(0));
+                        ob_sim::pad::xinput::OtherPad::new(usize::from(id), vid, pid, p.uuid())
+                    })
                     .collect();
                 hidden = x.hidden(&others);
             }

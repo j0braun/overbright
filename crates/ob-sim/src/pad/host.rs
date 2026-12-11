@@ -16,7 +16,7 @@
 //! lY), ±1 → ±10000.
 
 pub use super::extras::{Family, PadInputs};
-use super::extras::PadOptions;
+use super::extras::{PadOptions, StickShift};
 use super::{Caps, DevType, DiState, FeRepeat, PadMap, Report, CHANNELS};
 
 /// The standard buttons, in [`PadInputs::buttons`] order.
@@ -224,6 +224,9 @@ pub struct Device {
     /// layout's form, as `guid`; [`super::worker::PadInfo::legacy_uuid`]):
     /// a profile block with it applies when none has `guid`.
     pub legacy_guid: Option<[u8; 16]>,
+    /// Controller extra (Right Stick Shifting): the right stick's shift
+    /// latch; at rest while the extra is off.
+    pub stick_shift: StickShift,
 }
 
 /// A Controls cell's text under the Modern layout: the pad's own names
@@ -318,7 +321,7 @@ impl Device {
         let caps = layout.caps(vid, pid);
         let map = if modern { PadMap::modern(&caps) } else { PadMap::attach(&caps) };
         let guid = if modern { modern_guid(guid) } else { guid };
-        Device { source, guid, name, layout, caps, map, inputs: PadInputs::default(), state: DiState::default(), prev: DiState::default(), report: Report::default(), last: Report::default(), repeat: FeRepeat::default(), standard: false, capture_prev: DiState::default(), family: Family::for_vendor(vid), legacy_guid: None }
+        Device { source, guid, name, layout, caps, map, inputs: PadInputs::default(), state: DiState::default(), prev: DiState::default(), report: Report::default(), last: Report::default(), repeat: FeRepeat::default(), standard: false, capture_prev: DiState::default(), family: Family::for_vendor(vid), legacy_guid: None, stick_shift: StickShift::default() }
     }
 
     /// Restore Defaults (0x4ACD90 → 0x5C11B0; the Modern layout's own).
@@ -496,6 +499,16 @@ pub struct Host {
     driver: Option<Source>,
     /// Each pad's last real input (game clock) and its last z-axis reading.
     activity: Vec<(Source, f32, [f32; 2])>,
+    /// Each pad's reading as last seen and since when it has not changed
+    /// (game clock; [`STUCK`]).
+    unchanged: Vec<(Source, f32, PadInputs)>,
+    /// The actions pressed on the last poll ([`Host::pressed`]).
+    pressed: u64,
+    /// The copies of presses and of the FE stick rows' steps ([`Echo`]).
+    echo: Echo,
+    stick_echo: Echo,
+    /// The pairs of devices a copied press was logged for.
+    echo_logged: Vec<(Source, Source)>,
 }
 
 /// A stick or trigger counts as input beyond this (a resting virtual pad
@@ -503,6 +516,52 @@ pub struct Host {
 const LIVE: f32 = 0.3;
 /// The driving pad is replaced only after it was idle this long (seconds).
 const IDLE: f32 = 1.5;
+/// A device that is not a standard pad and whose reading has not changed at
+/// all for this long (seconds) is stuck, not played: it no longer keeps the
+/// driving from a standard pad that shows input (a keyboard's extra node
+/// that reports a resting axis off centre).
+const STUCK: f32 = 10.0;
+
+/// Two reports of one press (clone; the original reads each controller
+/// once). One controller can reach the game as two devices: a pad beside
+/// the virtual pad a remapping tool or Steam makes of it, or one that two
+/// of the system's interfaces list under different ids. Their presses
+/// arrive a few ms apart, often on two ticks, and each counted. A press on
+/// one device that follows the same press on another within
+/// [`Echo::TICKS`] is that press's copy and is not counted; each press has
+/// one copy at most. One device's own presses all count, and so do two
+/// devices' otherwise (a button one holds down keeps none from the other).
+#[derive(Debug, Default)]
+struct Echo {
+    /// The counted presses a copy may still follow: tick, device, bits.
+    recent: Vec<(i64, Source, u64)>,
+}
+
+impl Echo {
+    /// Ticks of the 60 Hz game clock (50 ms): a copy a tick or two late,
+    /// and one more for a frame that found the reader writing.
+    const TICKS: i64 = 3;
+
+    /// `source`'s new presses on `tick` without the copies, and the device
+    /// whose press was copied last.
+    fn step(&mut self, tick: i64, source: Source, mut new: u64) -> (u64, Option<Source>) {
+        // (A clock that went back starts anew.)
+        self.recent.retain(|r| (0..=Self::TICKS).contains(&(tick - r.0)) && r.2 != 0);
+        let mut of = None;
+        for r in self.recent.iter_mut().filter(|r| r.1 != source) {
+            let copy = new & r.2;
+            if copy != 0 {
+                new &= !copy;
+                r.2 &= !copy;
+                of = (tick != r.0).then_some(r.1).or(of);
+            }
+        }
+        if new != 0 {
+            self.recent.push((tick, source, new));
+        }
+        (new, of)
+    }
+}
 
 fn live(i: &PadInputs, z: [f32; 2]) -> bool {
     i.buttons.iter().any(|b| *b)
@@ -559,6 +618,11 @@ impl Host {
             sticks_armed: false,
             driver: None,
             activity: Vec::new(),
+            unchanged: Vec::new(),
+            pressed: 0,
+            echo: Echo::default(),
+            stick_echo: Echo::default(),
+            echo_logged: Vec::new(),
         }
     }
 
@@ -720,8 +784,22 @@ impl Host {
     /// 0x5CD200 / 0x5CA6A0: a new device takes the first free channel
     /// (none past two); 0x5CEF10's skip list first.
     fn attach(&mut self, d: Device) -> bool {
-        if self.devices.len() >= CHANNELS || self.devices.iter().any(|e| e.source == d.source) || super::skipped(d.caps.vid, d.caps.pid, &d.name) {
+        if self.devices.iter().any(|e| e.source == d.source) || super::skipped(d.caps.vid, d.caps.pid, &d.name) {
             return false;
+        }
+        if self.devices.len() >= CHANNELS {
+            // Both channels taken: a standard pad takes the place of a device
+            // that is no pad the original knew (not standard, not a wheel or
+            // legacy product) and has never sent anything, such as a
+            // keyboard's extra node that gilrs reads with a default mapping.
+            let junk = |e: &Device| !e.standard && !legacy_product(e.caps.vid, e.caps.pid) && !self.activity.iter().any(|a| a.0 == e.source && a.1.is_finite());
+            let Some(at) = self.devices.iter().position(junk).filter(|_| d.standard) else { return false };
+            let (name, vid, pid, source) = {
+                let g = &self.devices[at];
+                (g.name.clone(), g.caps.vid, g.caps.pid, g.source)
+            };
+            log::warn!("pads: {name:?} ({vid:04x}:{pid:04x}) is not a standard pad and sent nothing: {:?} ({:04x}:{:04x}) takes its place", d.name, d.caps.vid, d.caps.pid);
+            self.detach(source, &mut Changes::default());
         }
         self.devices.push(d);
         true
@@ -788,12 +866,46 @@ impl Host {
             }
             self.script = Some(s);
         }
-        let o = self.options;
+        let (o, ticked) = (self.options, self.ticked);
         for d in &mut self.devices {
             d.prev = d.state;
-            d.state = d.layout.state(&o.shape(&d.inputs));
+            let shaped = o.shape(&d.inputs);
+            // With Right Stick Shifting on, the stick's vertical axis only
+            // shifts: it no longer reaches the pedals (some pads bind it to
+            // brake / throttle). Off: the layout sees the stick as ever.
+            let mut driven = shaped;
+            if o.stick_shift {
+                driven.sticks[3] = 0.0;
+            }
+            d.state = d.layout.state(&driven);
             d.last = d.report;
             d.report = d.map.poll(&d.caps, &d.state);
+            // Controller extra (Right Stick Shifting, off = native: nothing
+            // read or kept): the right stick's latch, stepped on the game
+            // clock's 60 Hz ticks, holds Shift Up / Shift Down as a bound
+            // button would. The raw stick, so the same under either layout.
+            if o.stick_shift {
+                if ticked {
+                    d.stick_shift.step(shaped.sticks[3]);
+                }
+                match d.stick_shift.held {
+                    1 => d.report.mask &= !(1u64 << super::act::SHIFT_UP),
+                    -1 => d.report.mask &= !(1u64 << super::act::SHIFT_DOWN),
+                    _ => {}
+                }
+            } else {
+                d.stick_shift = StickShift::default();
+            }
+        }
+        self.pressed = 0;
+        for i in 0..self.devices.len() {
+            let d = &self.devices[i];
+            let (source, new) = (d.source, !d.report.mask & d.last.mask);
+            let (new, of) = self.echo.step(tick, source, new);
+            self.pressed |= new;
+            if let Some(of) = of {
+                self.log_echo(source, of);
+            }
         }
         self.pick_driver(now);
         if ch.attached || ch.detached {
@@ -1036,6 +1148,7 @@ impl Host {
     fn pick_driver(&mut self, now: f32) {
         let srcs: Vec<Source> = self.devices.iter().map(|d| d.source).collect();
         self.activity.retain(|a| srcs.contains(&a.0));
+        self.unchanged.retain(|a| srcs.contains(&a.0));
         let mut live_now = Vec::new();
         for d in &self.devices {
             let i = self.activity.iter().position(|a| a.0 == d.source).unwrap_or_else(|| {
@@ -1043,16 +1156,33 @@ impl Host {
                 self.activity.len() - 1
             });
             if live(&d.inputs, self.activity[i].2) {
+                if self.activity[i].1 == f32::NEG_INFINITY {
+                    log::warn!("pads: first input from {:?} ({:04x}:{:04x}, {})", d.name, d.caps.vid, d.caps.pid, if d.standard { "standard pad" } else { "not a standard pad" });
+                }
                 self.activity[i].1 = now;
                 live_now.push(d.source);
             }
             self.activity[i].2 = d.inputs.z;
+            match self.unchanged.iter_mut().find(|u| u.0 == d.source) {
+                Some(u) if u.2 == d.inputs => {}
+                Some(u) => (u.1, u.2) = (now, d.inputs),
+                None => self.unchanged.push((d.source, now, d.inputs)),
+            }
         }
         let last = |s: Source| self.activity.iter().find(|a| a.0 == s).map_or(f32::NEG_INFINITY, |a| a.1);
+        let standard = |s: Source| self.devices.iter().any(|d| d.source == s && d.standard);
+        let stuck = |s: Source| !standard(s) && self.unchanged.iter().any(|u| u.0 == s && now - u.1 > STUCK);
         let cur = self.driver.filter(|s| srcs.contains(s));
         let best = || srcs.iter().copied().filter(|s| last(*s).is_finite()).max_by(|a, b| last(*a).total_cmp(&last(*b)).then(std::cmp::Ordering::Greater));
         let pick = match cur {
-            Some(c) if last(c).is_finite() => live_now.iter().copied().find(|s| *s != c && !live_now.contains(&c) && now - last(c) > IDLE).or(Some(c)),
+            // Another pad takes over when it shows input while the driving
+            // one has been idle, or (a standard pad over one that is not)
+            // when the driving one is a device that never changes.
+            Some(c) if last(c).is_finite() => live_now
+                .iter()
+                .copied()
+                .find(|s| *s != c && ((!live_now.contains(&c) && now - last(c) > IDLE) || (standard(*s) && stuck(c))))
+                .or(Some(c)),
             _ => best().or_else(|| srcs.first().copied()),
         };
         if pick != cur {
@@ -1101,9 +1231,24 @@ impl Host {
         self.devices.iter().fold(0, |m, d| m | !d.report.mask)
     }
 
-    /// The actions pressed this frame (held now, not last frame).
+    /// The actions pressed this frame (held now, not last frame), each
+    /// press once when two devices report it ([`Echo`]).
     pub fn pressed(&self) -> u64 {
-        self.devices.iter().fold(0, |m, d| m | (!d.report.mask & d.last.mask))
+        self.pressed
+    }
+
+    /// A press on `copy` repeated one on `of`: a log line, once per pair.
+    fn log_echo(&mut self, copy: Source, of: Source) {
+        if self.echo_logged.contains(&(copy, of)) || self.echo_logged.contains(&(of, copy)) {
+            return;
+        }
+        self.echo_logged.push((copy, of));
+        let name = |s: Source| {
+            self.devices.iter().find(|d| d.source == s).map_or("a pad that went".to_string(), |d| {
+                format!("{:?} ({:04x}:{:04x}, {s:?})", d.name, d.caps.vid, d.caps.pid)
+            })
+        };
+        log::warn!("pads: a press on {} repeated one on {}: counted once (one controller seen as two devices?)", name(copy), name(of));
     }
 
     /// The actions let go this frame (held last frame, not now).
@@ -1114,15 +1259,17 @@ impl Host {
     /// The FE stick rows' presses this poll (up, down, left, right): the
     /// crossing ([`FeRepeat`] at the original's tick 0: no repeat); with the
     /// Modern layout also the repeat while held, on 60 Hz ticks of the game
-    /// clock.
+    /// clock. A step two devices report is one step ([`Echo`]).
     pub fn stick_pressed(&mut self) -> [bool; 4] {
         let mut out = [false; 4];
         for d in &mut self.devices {
             let tick = if d.layout == Layout::Modern { self.tick } else { 0 };
             let wheel = d.caps.dev_type == DevType::Driving;
             let p = d.repeat.step(super::fe_stick(&d.report, wheel), tick);
+            let new = (0..4).fold(0, |m, i| m | u64::from(p[i]) << i);
+            let (new, _) = self.stick_echo.step(self.tick, d.source, new);
             for i in 0..4 {
-                out[i] |= p[i];
+                out[i] |= new & (1 << i) != 0;
             }
         }
         out
@@ -1324,6 +1471,125 @@ mod tests {
         assert_eq!(fired, [90]);
     }
 
+    /// Right Stick Shifting: off, the right stick never reports a shift
+    /// (and keeps no latch); on, a push up is one Shift Up press and a pull
+    /// down one Shift Down, on the same game tick at 30, 60, 144 and 200
+    /// polls a second, with either layout.
+    #[test]
+    fn right_stick_shifting_is_opt_in_and_rate_independent() {
+        use crate::pad::act::{SHIFT_DOWN, SHIFT_UP};
+        use crate::pad::extras::{LAYOUT_MODERN, LAYOUT_ORIGINAL};
+        // Up at 0.5 s, half back (inside the hysteresis: no new press) at
+        // 0.7 s, centred at 0.9 s, down at 1.2 s, a small wobble past the
+        // release line at 1.4 s, centred at 1.6 s.
+        let script = "0 connect 1\n0.5 axis 1 ry 0.8\n0.7 axis 1 ry 0.4\n0.9 axis 1 ry 0\n1.2 axis 1 ry -0.9\n1.4 axis 1 ry -0.35\n1.6 axis 1 ry 0.1\n";
+        let run = |hz: f64, layout: u8, on: bool| {
+            let mut h = Host::scripted(script);
+            h.set_options(PadOptions { layout, stick_shift: on, ..Default::default() });
+            let mut presses = Vec::new();
+            let mut k = 0u32;
+            loop {
+                let t = f64::from(k) / hz;
+                if t > 2.0 {
+                    break;
+                }
+                h.poll(t as f32);
+                let p = h.pressed();
+                for (bit, name) in [(SHIFT_UP, "up"), (SHIFT_DOWN, "down")] {
+                    if p & (1u64 << bit) != 0 {
+                        presses.push((crate::pad::tick_at(f64::from(t as f32)), name));
+                    }
+                }
+                assert!(on || h.devices[0].stick_shift == StickShift::default());
+                k += 1;
+            }
+            presses
+        };
+        // The stick's vertical axis reaches the layout's state only when
+        // shifting is off.
+        {
+            let mut h = Host::scripted("0 connect 1\n0.1 axis 1 ry -0.9\n");
+            for on in [false, true] {
+                h.set_options(PadOptions { stick_shift: on, ..Default::default() });
+                h.poll(0.2);
+                let a = h.devices[0].state.axes;
+                assert_eq!(a.iter().any(|&v| v == 9000), !on, "axes {a:?}");
+            }
+        }
+        for layout in [LAYOUT_ORIGINAL, LAYOUT_MODERN] {
+            assert!(run(60.0, layout, false).is_empty(), "off: the right stick does not shift");
+            let at60 = run(60.0, layout, true);
+            assert_eq!(at60, [(30, "up"), (72, "down")], "layout {layout}");
+            for hz in [30.0, 144.0, 200.0] {
+                assert_eq!(run(hz, layout, true), at60, "{hz} polls a second, layout {layout}");
+            }
+        }
+    }
+
+    /// Runs `script` for two seconds at `hz`: how often each was pressed
+    /// (Shift Up, Menu Select, a stick step right).
+    fn counted(script: &str, hz: f64, layout: u8) -> [u32; 3] {
+        use crate::pad::act::{MENU_SELECT, SHIFT_UP};
+        let mut h = Host::scripted(script);
+        h.set_options(PadOptions { layout, ..Default::default() });
+        let mut n = [0; 3];
+        for k in 0..(2.0 * hz) as u32 {
+            h.poll((f64::from(k) / hz) as f32);
+            let p = h.pressed();
+            n[0] += u32::from(p & (1 << SHIFT_UP) != 0);
+            n[1] += u32::from(p & (1 << MENU_SELECT) != 0);
+            n[2] += u32::from(h.stick_pressed()[3]);
+        }
+        n
+    }
+
+    /// #536: one controller seen as two devices, whose reports come up to
+    /// 20 ms apart (either first, releases too): each press and stick step
+    /// counts once, at 30, 60, 144 and 200 polls a second. The presses fall
+    /// at different places between two ticks.
+    #[test]
+    fn one_controller_seen_as_two_devices_presses_once() {
+        use std::fmt::Write as _;
+        for hz in [30.0, 60.0, 144.0, 200.0] {
+            for lag in [0.0, 0.004, 0.008, 0.016, 0.02] {
+                for (first, second) in [(1, 2), (2, 1)] {
+                    let mut s = String::from("0 connect 1 045e 02ff\n0 connect 2 045e 0b12\n");
+                    for k in 0..4 {
+                        let at = 0.3 + 0.403 * f64::from(k);
+                        for (pad, t) in [(first, at), (second, at + lag)] {
+                            for (dt, v) in [(0.0, 1), (0.08, 0)] {
+                                let t = t + dt;
+                                let _ = write!(s, "{t} button {pad} r1 {v}\n{t} button {pad} a {v}\n{t} axis {pad} lx {v}\n");
+                            }
+                        }
+                    }
+                    assert_eq!(counted(&s, hz, 1), [4, 4, 4], "{hz} Hz, {lag} s apart, pad {first} first");
+                }
+            }
+        }
+    }
+
+    /// Two devices' presses that are not copies all count: apart in time,
+    /// and while the other one holds the same button; and so does every
+    /// press of one pad, however fast.
+    #[test]
+    fn separate_presses_all_count() {
+        let pads = "0 connect 1\n0 connect 2 054c 0ce6\n";
+        for hz in [30.0, 60.0, 144.0, 200.0] {
+            let apart = "0.5 button 1 r1 1\n0.6 button 1 r1 0\n0.62 button 2 r1 1\n0.7 button 2 r1 0\n";
+            assert_eq!(counted(&format!("{pads}{apart}"), hz, 1)[0], 2, "{hz} Hz: apart");
+            let held = "0.1 button 1 r1 1\n0.5 button 2 r1 1\n0.6 button 2 r1 0\n0.8 button 2 r1 1\n";
+            assert_eq!(counted(&format!("{pads}{held}"), hz, 1)[0], 3, "{hz} Hz: one held");
+        }
+        // A press every second poll (two ticks): one pad is never filtered.
+        let mut fast = String::from("0 connect 1\n");
+        for k in 0..10 {
+            let t = 0.505 + f64::from(k) / 30.0;
+            fast += &format!("{t} button 1 r1 1\n{} button 1 r1 0\n", t + 1.0 / 60.0);
+        }
+        assert_eq!(counted(&fast, 60.0, 1)[0], 10);
+    }
+
     #[test]
     fn stick_repeat_through_the_host_is_rate_independent() {
         // The left stick held right 1 s in a menu at 60, 120, 200 and 1000
@@ -1504,6 +1770,80 @@ mod tests {
         live_pads(&mut h, 1.0, [0.0, -1.0]);
         assert_eq!(driver_n(&h), 2);
         assert_eq!(driving(h.held(), h.analog(), false).steer, 0.9765625);
+    }
+
+    /// A keyboard's extra node (373b:105c) that gilrs reads with its default
+    /// mapping and whose axis rests off centre, beside a Steam Input virtual
+    /// pad (28de:11ff, standard): the virtual pad drives as soon as it shows
+    /// input and the node has not changed for [`STUCK`] seconds.
+    #[test]
+    fn a_stuck_default_mapped_node_does_not_hold_the_driving_from_a_standard_pad() {
+        let mut h = Host::scripted("0 connect 1 373b 105c legacy\n0 connect 2 28de 11ff\n");
+        h.set_options(PadOptions { layout: 0, ..Default::default() });
+        h.poll(0.0);
+        assert!(!h.devices[0].standard && h.devices[1].standard);
+        // The node reads off centre from the start; the pad rests.
+        live_pads(&mut h, 1.0, [1.0, 0.0]);
+        assert_eq!(driver_n(&h), 1);
+        for k in 0..90 {
+            live_pads(&mut h, 2.0 + k as f32 * 0.1, [1.0, 0.0]);
+        }
+        assert_eq!(driver_n(&h), 1, "the pad has sent nothing");
+        // The pad is used: the node held still for over ten seconds.
+        live_pads(&mut h, 11.5, [1.0, 1.0]);
+        assert_eq!(driver_n(&h), 2);
+        live_pads(&mut h, 11.6, [1.0, 1.0]);
+        assert_eq!(driver_n(&h), 2);
+    }
+
+    /// The same node that does change (a played non-standard pad) keeps the
+    /// driving against a standard pad held at once, as before.
+    #[test]
+    fn a_played_non_standard_pad_is_not_replaced_by_a_standard_one() {
+        let mut h = Host::scripted("0 connect 1 1234 bead legacy\n0 connect 2 28de 11ff\n");
+        h.set_options(PadOptions { layout: 0, ..Default::default() });
+        for k in 0..150 {
+            let t = 1.0 + k as f32 * 0.1;
+            live_pads(&mut h, t, [if k % 2 == 0 { 1.0 } else { 0.9 }, 0.0]);
+        }
+        live_pads(&mut h, 16.0, [0.9, 1.0]);
+        assert_eq!(driver_n(&h), 1);
+    }
+
+    /// Two channels, a keyboard's node on one: a Steam virtual pad that shows
+    /// up later takes the node's place when the node has sent nothing; a pad
+    /// that is played, a wheel, or a second standard pad is never displaced.
+    #[test]
+    fn a_standard_pad_takes_the_place_of_a_silent_non_pad_node() {
+        let sources = |h: &Host| h.devices.iter().map(|d| d.source).collect::<Vec<_>>();
+        let mut h = Host::scripted("0 connect 1 373b 105c legacy\n0 connect 2 054c 09cc\n1 connect 3 28de 11ff\n");
+        h.set_options(PadOptions { layout: 0, ..Default::default() });
+        h.poll(0.0);
+        assert_eq!(sources(&h), [Source::Script(1), Source::Script(2)]);
+        let ch = h.poll(1.0);
+        assert!(ch.attached && !ch.driver_lost, "no pause for a node that never drove");
+        assert_eq!(sources(&h), [Source::Script(2), Source::Script(3)]);
+        // The node has been played: it stays.
+        let mut h = Host::scripted("0 connect 1 373b 105c legacy\n0 connect 2 054c 09cc\n1 connect 3 28de 11ff\n");
+        h.set_options(PadOptions { layout: 0, ..Default::default() });
+        h.poll(0.0);
+        live_pads(&mut h, 0.5, [1.0, 0.0]);
+        h.poll(1.0);
+        assert_eq!(sources(&h), [Source::Script(1), Source::Script(2)]);
+        // A wheel is no junk; two standard pads keep their channels; a
+        // non-standard newcomer displaces nothing.
+        for first in ["connect 1 046d c24f", "connect 1 054c 09cc"] {
+            let mut h = Host::scripted(&format!("0 {first}\n0 connect 2 045e 028e\n1 connect 3 28de 11ff\n"));
+            h.set_options(PadOptions { layout: 0, ..Default::default() });
+            h.poll(0.0);
+            h.poll(1.0);
+            assert_eq!(sources(&h), [Source::Script(1), Source::Script(2)], "{first}");
+        }
+        let mut h = Host::scripted("0 connect 1 373b 105c legacy\n0 connect 2 054c 09cc\n1 connect 3 1234 bead legacy\n");
+        h.set_options(PadOptions { layout: 0, ..Default::default() });
+        h.poll(0.0);
+        h.poll(1.0);
+        assert_eq!(sources(&h), [Source::Script(1), Source::Script(2)]);
     }
 
     #[test]

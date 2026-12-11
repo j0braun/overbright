@@ -107,6 +107,10 @@ impl Game {
             c.bound = true;
             if let Some(name) = key_name(code) {
                 self.settings.bind(c.selected, c.column, name);
+                match self.platform.key_labels.get(name).filter(|l| *l != name) {
+                    Some(l) => self.settings.key_labels.insert(name.to_string(), l.clone()),
+                    None => self.settings.key_labels.remove(name),
+                };
                 let _ = self.settings.save();
             }
             return Ok(());

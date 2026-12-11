@@ -788,6 +788,20 @@ subject chapter, not here.
   only when no scene object of 0x827B88 plays (+0x50, 0x432500); so the
   countdown starts at mark 2 and gives the green light three steps later,
   at mark 1. **Not traced**: the StartCountdown handler itself.
+* **The countdown's start and its green** (0x5FC910(3) **verified**: it sets race status +0 = 3 and
+  +0x08 = the world clock 0x865188 together; timing **observed** under Wine, the career's first sprint
+  (IntroNis12), first drag (IntroNis25) and first circuit (IntroNis13) recorded from the start scene's
+  first frame at the cave's fixed 1/60 s): +0x08 is the world tick of the first record with race status
+  3, the tick the update passing the cut *ends* on (that update's world step already taken), and the
+  green is the first update whose starting tick is three steps or more past it (0x5EEA50 reads the
+  tick before the update's step). Under the scene's camera the world ticks 1/30 s (60 / 61 ticks of
+  1/1800 s), so a start counted from the tick the cut update starts from comes one scene update
+  (about 1/30 s, two 60 fps frames) early. Which scene plays is drawn at random (0x436840 case 0 →
+  0x43C1C0 on the shared generator 0x7EA624, among the entries the track, the racer count and the
+  player's grid slot allow), and the scenes' countdowns differ (step = (mark 1 − mark 2) / 90: from
+  0.889 s, IntroNis08 / 27, to 1.356 s, IntroNis12 / 15), so two runs of one event, in either game,
+  can go green up to about 1.4 s apart from the countdown's first frame
+  (docs/evidence/start-rev/README.md, "Countdown length").
 * **Characters** (`nfsu2::character`, `render::characters`; **verified**
   unless marked, see the module docs). Per scene bundle: texture packs
   0xB3300000, skeletons 0xE34009 (EAGL ELF, `__Skeleton:::Bip1x`: +0 id,
@@ -3019,8 +3033,9 @@ kept outside the repository.
   behind its items). Wine: three dots under the region entry's box; one above and three below an
   event's.
 * The top scroller lists Stage n while 0x500C00(n) (stage record +0xFC) holds (0x4CBF80); a finished
-  career (the clone's stage past 5) stops at Stage 5. **Inferred** for a stage-1 career, where the
-  latch semantics (record n vs stage n) were not re-traced.
+  career (the clone's stage past 5) stops at Stage 5. The crib offers the map from stage 2, and
+  record n is the finished-stage latch, so the scroller lists the finished stages (Wine: a stage-4
+  career shows Stage 1 to 3; docs/formats/saves-options.md for edited latches).
 * GarageMain stays up under it (it is reached only from the crib): the garage and the help bar's cash
   show around the map, as under Wine.
 * **Open**: the unselected dots' shade and size (the clone's are a little greyer and 3 px higher; the
@@ -3274,7 +3289,21 @@ and the round 3B / 3C captures. Side by sides are kept outside the repository.
   **open** why) and Wine's DirectInput gives its X11 names ("Shift", "Control",
   "space"), so the original shows those. The clone keeps the English / US build's
   names (Windows' DirectInput "Shift" / "Ctrl" / "Space" after the remap: "Left
-  Shift", "Left Ctrl", "Space"), as decided for the English build.
+  Shift", "Left Ctrl", "Space"), as decided for the English build. The keys whose print
+  the layout decides (letters, digits, punctuation, the extra ISO, ABNT2 and JIS keys)
+  show the layout's name. **Verified**: the binding is the physical key and any key
+  can be bound except Esc (0x5C1600 takes the first pressed event's GetObjectInfo by
+  offset and stores its object id through 0x5B8560; offset 1, DIK_ESCAPE, ends the
+  capture), and 0x5B8DA0 asks DirectInput for that object's name each time it draws
+  (GetObjectInfo, DIPH_BYID), with no table of its own for these keys. So the name is
+  the system's. **Inferred**: Windows' DirectInput names keys as GetKeyNameText does,
+  from the keyboard layout (0x5B8DA0 compares with "LEER" and "BLANKSTEG", the space
+  bar's names in Windows' German and Swedish layouts); not seen on Windows. The clone
+  asks GetKeyNameText on Windows. On Linux it uses what the key types alone, in upper
+  case, learned when the key is pressed and kept with the binding (`key_label` in
+  options.txt); until then it shows the US name. A name outside Latin-1, which the
+  game's fonts cannot draw, shows as the US name. **Open**: the clone binds Esc in a
+  keyboard capture.
 * **Test Run pause** (Wine, the finished-career save's IND_PERF_SHOP_2 dyno, Circuit): the
   Dyno Shop strip over the paused track, Resume Test Run, Restart, Tune Settings,
   Return to Dyno, Options, Quit Tuning, help bar Back + Continue: the clone's

@@ -4,7 +4,7 @@
 #   checks.sh fast    OUTDIR   merge set: build, cargo test, selftest, the prepare check, the fast-shots.txt shots, the four flows (< ~8 min)
 #   checks.sh full    OUTDIR   nightly set: + every --shot target (shot_targets.py), each twice (determinism),
 #                              intro GPS, rain flow, showcase, 1080p shot, drive bench, playthrough, combination matrix, resolution matrix,
-#                              the map editor's shot matrix (EDITOR_SHOTS=1 runs it in fast too)
+#                              Studio's World and Races shot matrix (STUDIO_SHOTS=1 runs it in fast too)
 #   checks.sh shots   OUTDIR T…  just those shot targets (twice with DET=1)
 #   (fast and full also run the provenance-tag check, the evidence-tag check (evidence.sh), layering.sh, reexports.sh and the importer unit tests; full, or LAVAPIPE=1, the lavapipe
 #   check (SKIP without the driver is recorded as skipped, LAVAPIPE=require fails instead); full also selfcheck.sh,
@@ -55,6 +55,11 @@ ck_player_snapshot > "$O/player-before.txt"
 [ -z "$PLAYER_DIRS" ] || ck_player_watch "$O/player-games.txt"
 cd "$REPO" || exit 2
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-6} NFSU2_HEADLESS_ONLY=1
+# Never heard: no step opens a sound output (NFSU2_AUDIO_HOST=none: the game finds no host, so no device), and every
+# output a program of this run opens anyway is written to the sink record, which must stay empty ("no sound output"
+# below; the harness's own captures use the offline mixer and NFSU2_AUDIO_WAV files).
+export NFSU2_AUDIO_HOST=none NFSU2_AUDIO_SINK_LOG="$O/audio-sinks.log"
+rm -f "$NFSU2_AUDIO_SINK_LOG"
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$REPO/target}
 # The shots', flows' and selftest's own data folders (std::env::temp_dir) under OUTDIR, removed at the end.
 export TMPDIR="$CKT"; mkdir -p "$TMPDIR"
@@ -133,7 +138,7 @@ say "$SCOPE_LINE"
 # The programs the scoped build leaves out (its -p list is SCOPE_TEST): wine_smoke.sh reports a step that needs one as SKIP.
 WINE_UNBUILT=""
 if [ "$SCOPE_MODE" = scoped ] && [ -n "$SCOPE_TEST" ]; then
-  for pc in overbright-editor:ob-studio-gui overbright-studio:ob-studio-gui overbright:ob-launcher; do
+  for pc in overbright-studio:ob-studio-gui overbright:ob-launcher; do
     case " $SCOPE_TEST " in *" ${pc#*:} "*) ;; *) WINE_UNBUILT="$WINE_UNBUILT ${pc%%:*}" ;; esac
   done
 fi
@@ -152,6 +157,9 @@ if [ -z "${SKIP_BUILD:-}" ]; then
   else
     BARGS=(--bins --examples); for c in $SCOPE_TEST; do BARGS+=(-p "$c"); done
     [ "$BIN_ON" = 0 ] || BARGS+=(--features nfsu2/dev-harness)
+    # The Studio tests that record runs start the game program from the build's folder: a scoped build that leaves the
+    # game out (Studio-only change) builds it anyway, as a plain build.
+    case " $SCOPE_TEST " in *" ob-studio-gui "*) case " $SCOPE_TEST " in *" nfsu2 "*) ;; *) BARGS+=(-p nfsu2) ;; esac ;; esac
   fi
   run build "$BL" cargo build --profile "$CK_PROFILE" "${BARGS[@]}"
   say "build rc=$RC ${STEP_S[build]} s"; explain_rc build "$BL"
@@ -367,16 +375,16 @@ if [ "$SET" = full ]; then
   fi
 fi
 
-# The map editor's shot matrix (editor_shots.sh, docs/developing/checks.md "Editor shots"): `overbright-editor --shot` headless on
-# three screens at one size per aspect family and two display scales (EDITOR_SET=all: every size of the resolution
-# matrix); full, or EDITOR_SHOTS=1 in fast; EDITOR_SHOTS=off skips it. A failing cell fails the set.
-if [ "$SET" = full ] || { [ -n "${EDITOR_SHOTS:-}" ] && part_on editor_shots; }; then
-  if [ "${EDITOR_SHOTS:-}" = off ]; then
-    say "editor_shots: SKIP (EDITOR_SHOTS=off)"; SKIPPED+=(editor_shots)
+# Studio's World and Races shot matrix (studio_shots.sh, docs/developing/checks.md "Studio shots"): `overbright-studio --shot` headless on
+# three screens at one size per aspect family and two display scales (STUDIO_SET=all: every size of the resolution
+# matrix); full, or STUDIO_SHOTS=1 in fast; STUDIO_SHOTS=off skips it. A failing cell fails the set.
+if [ "$SET" = full ] || { [ -n "${STUDIO_SHOTS:-}" ] && part_on studio_shots; }; then
+  if [ "${STUDIO_SHOTS:-}" = off ]; then
+    say "studio_shots: SKIP (STUDIO_SHOTS=off)"; SKIPPED+=(studio_shots)
   else
-    EDITOR_SET=${EDITOR_SET:-family} run editor_shots 3600 "$HERE/editor_shots.sh" "$O/editor_shots" "$CARGO_TARGET_DIR/$CK_PDIR/overbright-editor"
-    say "editor_shots rc=$RC ${STEP_S[editor_shots]} s: $(grep -E '^EDITOR_SHOTS:' "$O/editor_shots.log" | tail -1 | cut -c1-200)"
-    [ $RC = 0 ] || { grep -E '^FAIL ' "$O/editor_shots/results.txt" 2> /dev/null | head -10 | cut -c1-200 | tee -a "$OUT"; fail editor_shots; }
+    STUDIO_SET=${STUDIO_SET:-family} run studio_shots 3600 "$HERE/studio_shots.sh" "$O/studio_shots" "$CARGO_TARGET_DIR/$CK_PDIR/overbright-studio"
+    say "studio_shots rc=$RC ${STEP_S[studio_shots]} s: $(grep -E '^STUDIO_SHOTS:' "$O/studio_shots.log" | tail -1 | cut -c1-200)"
+    [ $RC = 0 ] || { grep -E '^FAIL ' "$O/studio_shots/results.txt" 2> /dev/null | head -10 | cut -c1-200 | tee -a "$OUT"; fail studio_shots; }
   fi
 fi
 
@@ -503,7 +511,7 @@ if [ "$SET" = full ] || [ -n "${FRESH:-}" ]; then
     run wayland 900 "$REPO/tests/launcher_wayland.sh" "$SHIP/release/overbright" "$O/wayland"
     say "wayland rc=$RC ${STEP_S[wayland]} s: $(tail -1 "$O/wayland.log" | cut -c1-200)"
     if [ $RC = 3 ]; then SKIPPED+=(wayland)
-    else [ $RC = 0 ] || { grep -E 'RESULT FAIL|^WAYLAND' "$O/wayland.log" | head -10 | tee -a "$OUT"; fail wayland; }; fi
+    else [ $RC = 0 ] || { grep -E 'RESULT FAIL|mutter: |^WAYLAND' "$O/wayland.log" | head -20 | tee -a "$OUT"; fail wayland; }; fi
   else
     say "fresh: SKIP (no Xvfb / xdotool)"; SKIPPED+=(fresh)
   fi
@@ -554,6 +562,16 @@ if [ -n "$PLAYER_DIRS" ]; then
     fi
   fi
   ck_player_watch_stop
+fi
+
+# ---- no sound output ---------------------------------------------------------------
+# Every program of this run ran without a sound output: the sink record (NFSU2_AUDIO_SINK_LOG) has no line.
+if [ -s "$NFSU2_AUDIO_SINK_LOG" ]; then
+  say "no sound output: FAIL, $(wc -l < "$NFSU2_AUDIO_SINK_LOG") output(s) opened ($NFSU2_AUDIO_SINK_LOG):"
+  head -5 "$NFSU2_AUDIO_SINK_LOG" | tee -a "$OUT"
+  fail "sound output opened"
+else
+  say "no sound output: ok (no program of this run opened one)"
 fi
 
 # ---- summary -----------------------------------------------------------------

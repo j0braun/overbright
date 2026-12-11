@@ -135,6 +135,16 @@ pub const STEER_CURVE_STEPS: [u16; 5] = [100, 125, 150, 200, 75];
 /// Rumble strengths, percent (0 off, native).
 pub const RUMBLE_STEPS: [u8; 4] = [0, 35, 70, 100];
 pub const RUMBLE_NAMES: [&str; 4] = ["Off", "Low", "Medium", "High"];
+/// Keyboard steering levels: 0 Original (a held key is full lock at once),
+/// 1 Smooth, 2 Smoother (the key ramps the digital steer in and out,
+/// [`PadOptions::kb_steer_times`]).
+pub const KB_STEER_NAMES: [&str; 3] = ["Original", "Smooth", "Smoother"];
+/// The Keyboard Steering row's order.
+pub const KB_STEER_STEPS: [u8; 3] = [0, 1, 2];
+/// Seconds a digital steer takes from centre to full: Smooth, Smoother.
+pub const KB_STEER_UP: [f32; 2] = [0.12, 0.25];
+/// Seconds a digital steer takes from full back to centre: Smooth, Smoother.
+pub const KB_STEER_DOWN: [f32; 2] = [0.08, 0.15];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PadOptions {
@@ -155,6 +165,9 @@ pub struct PadOptions {
     pub steer_curve: u16,
     /// Rumble, percent ([`RUMBLE_STEPS`]).
     pub rumble: u8,
+    /// Keyboard Steering level ([`KB_STEER_NAMES`]): the steer keys and the
+    /// d-pad ramp the digital steer; sticks and wheels are not affected.
+    pub kb_steer: u8,
     /// Pause a race / free roam when the driving pad is unplugged.
     pub pause_on_disconnect: bool,
     /// Safe Axis Binding: a capture on the Controls page takes only the
@@ -166,11 +179,20 @@ pub struct PadOptions {
     /// the main menu asks the game's quit question (the original has no
     /// pad shortcut for it; its 'Q' key asks the same, 0x558B80).
     pub sticks_quit: bool,
+    /// Controls in Pause Menu: a race's pause options (UI_PauseOptionsMain)
+    /// list Controls after Player, opening the Controls page over the paused
+    /// race (the original builds the four categories only, 0x4C3000, and
+    /// keeps the Controls page in the front end's bundle).
+    pub pause_controls: bool,
+    /// Right Stick Shifting: the right stick pushed up shifts up, pulled
+    /// down shifts down, on top of the bound Shift Up / Shift Down inputs
+    /// ([`StickShift`]; the original binds axes to the analog roles only).
+    pub stick_shift: bool,
 }
 
 impl Default for PadOptions {
     fn default() -> PadOptions {
-        PadOptions { layout: LAYOUT_AUTO, deadzone: 0, trigger_deadzone: 0, saturation: 100, steer_curve: 100, rumble: 0, pause_on_disconnect: false, safe_bind: false, sticks_quit: false }
+        PadOptions { layout: LAYOUT_AUTO, deadzone: 0, trigger_deadzone: 0, saturation: 100, steer_curve: 100, rumble: 0, kb_steer: 0, pause_on_disconnect: false, safe_bind: false, sticks_quit: false, pause_controls: false, stick_shift: false }
     }
 }
 
@@ -199,6 +221,13 @@ impl PadOptions {
             LAYOUT_ORIGINAL => false,
             _ => standard && !native_custom,
         }
+    }
+
+    /// The digital steer's ramp (seconds from centre to full, from full to
+    /// centre), None at Original (full lock at once, as the original).
+    pub fn kb_steer_times(&self) -> Option<(f32, f32)> {
+        let i = usize::from(self.kb_steer.checked_sub(1)?).min(KB_STEER_UP.len() - 1);
+        Some((KB_STEER_UP[i], KB_STEER_DOWN[i]))
     }
 
     pub fn is_native(&self) -> bool {
@@ -230,6 +259,9 @@ impl PadOptions {
         if self.rumble != 0 {
             v.push(format!("rumble {}%", self.rumble));
         }
+        if self.kb_steer != 0 {
+            v.push(format!("keyboard steering {}", KB_STEER_NAMES[usize::from(self.kb_steer).min(2)].to_lowercase()));
+        }
         if self.pause_on_disconnect {
             v.push("pause on controller disconnect".into());
         }
@@ -238,6 +270,12 @@ impl PadOptions {
         }
         if self.sticks_quit {
             v.push("quit with both sticks".into());
+        }
+        if self.pause_controls {
+            v.push("controls in pause menu".into());
+        }
+        if self.stick_shift {
+            v.push("right stick shifting".into());
         }
     }
 
@@ -261,6 +299,9 @@ impl PadOptions {
         if self.rumble != d.rumble {
             out.push_str(&format!("enh.pad_rumble {}\n", self.rumble));
         }
+        if self.kb_steer != d.kb_steer {
+            out.push_str(&format!("enh.kb_steer_smooth {}\n", self.kb_steer));
+        }
         if self.pause_on_disconnect != d.pause_on_disconnect {
             out.push_str("enh.pad_pause_on_disconnect 1\n");
         }
@@ -269,6 +310,12 @@ impl PadOptions {
         }
         if self.sticks_quit != d.sticks_quit {
             out.push_str("enh.pad_sticks_quit 1\n");
+        }
+        if self.pause_controls != d.pause_controls {
+            out.push_str("enh.pad_pause_controls 1\n");
+        }
+        if self.stick_shift != d.stick_shift {
+            out.push_str("enh.pad_stick_shift 1\n");
         }
     }
 
@@ -280,9 +327,12 @@ impl PadOptions {
             "enh.pad_saturation" => self.saturation = value.parse::<u8>().map_or(self.saturation, |v| if SATURATION_STEPS.contains(&v) { v } else { self.saturation }),
             "enh.pad_steer_curve" => self.steer_curve = value.parse::<u16>().map_or(self.steer_curve, |v| if STEER_CURVE_STEPS.contains(&v) { v } else { self.steer_curve }),
             "enh.pad_rumble" => self.rumble = value.parse::<u8>().map_or(self.rumble, |v| step_of(&RUMBLE_STEPS, v)),
+            "enh.kb_steer_smooth" => self.kb_steer = value.parse::<u8>().map_or(self.kb_steer, |v| v.min(2)),
             "enh.pad_pause_on_disconnect" => self.pause_on_disconnect = value != "0",
             "enh.pad_safe_bind" => self.safe_bind = value != "0",
             "enh.pad_sticks_quit" => self.sticks_quit = value != "0",
+            "enh.pad_pause_controls" => self.pause_controls = value != "0",
+            "enh.pad_stick_shift" => self.stick_shift = value != "0",
             _ => return false,
         }
         true
@@ -316,6 +366,42 @@ impl PadOptions {
             *t = ramp(p.triggers[i].max(0.0), tdz);
         }
         out
+    }
+}
+
+/// Right Stick Shifting's latch, one per pad: the stick's vertical axis
+/// (up +, after the dead zone shaping) past [`StickShift::ENGAGE`] holds
+/// Shift Up (up) or Shift Down (down) until it comes back inside
+/// [`StickShift::RELEASE`], so one push is one shift and a stick resting
+/// near the threshold does not chatter. It steps only on the game clock's
+/// 60 Hz ticks, so a push gives the same press on the same tick at any
+/// frame rate.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StickShift {
+    /// −1 Shift Down held, 0 none, 1 Shift Up held.
+    pub held: i8,
+}
+
+impl StickShift {
+    /// Past this the stick holds a shift (half its travel).
+    pub const ENGAGE: f32 = 0.5;
+    /// Back inside this the held shift is let go.
+    pub const RELEASE: f32 = 0.3;
+
+    /// One tick with the stick's vertical value `y` (up +); the held shift.
+    pub fn step(&mut self, y: f32) -> i8 {
+        self.held = match self.held {
+            0 if y >= Self::ENGAGE => 1,
+            0 if y <= -Self::ENGAGE => -1,
+            1 if y < Self::RELEASE => {
+                if y <= -Self::ENGAGE { -1 } else { 0 }
+            }
+            -1 if y > -Self::RELEASE => {
+                if y >= Self::ENGAGE { 1 } else { 0 }
+            }
+            h => h,
+        };
+        self.held
     }
 }
 
@@ -466,6 +552,19 @@ impl Rumble {
 mod tests {
     use super::*;
 
+    /// One push is one held shift: engaged past half the travel, let go
+    /// only back inside 0.3, no chatter around the threshold, and a flick
+    /// straight across the centre takes the other direction.
+    #[test]
+    fn stick_shift_latches_with_hysteresis() {
+        let mut s = StickShift::default();
+        let run = |s: &mut StickShift, ys: &[f32]| ys.iter().map(|&y| s.step(y)).collect::<Vec<_>>();
+        assert_eq!(run(&mut s, &[0.0, 0.2, 0.49, 0.5, 0.45, 0.31, 0.55, 0.3, 0.29, 0.0]), [0, 0, 0, 1, 1, 1, 1, 1, 0, 0]);
+        assert_eq!(run(&mut s, &[-0.6, -0.4, -0.29, -0.9, 0.9, 0.0]), [-1, -1, 0, -1, 1, 0]);
+        // The x axis plays no part: the latch only sees y.
+        assert_eq!(StickShift::default(), StickShift { held: 0 });
+    }
+
     #[test]
     fn defaults_are_identity_and_round_trip() {
         let d = PadOptions::default();
@@ -492,7 +591,7 @@ mod tests {
         set_resolved_on_this_thread(false, false);
         assert!(PadOptions::default().modern_for(true, false) && !PadOptions::default().modern_for(false, false) && !PadOptions::default().modern_for(true, true));
         assert!(PadOptions { layout: LAYOUT_MODERN, ..d }.modern_for(false, true) && !PadOptions { layout: LAYOUT_ORIGINAL, ..d }.modern_for(true, false));
-        let e = PadOptions { layout: 1, deadzone: 10, trigger_deadzone: 5, saturation: 90, steer_curve: 150, rumble: 70, pause_on_disconnect: true, safe_bind: true, sticks_quit: true };
+        let e = PadOptions { layout: 1, deadzone: 10, trigger_deadzone: 5, saturation: 90, steer_curve: 150, rumble: 70, kb_steer: 2, pause_on_disconnect: true, safe_bind: true, sticks_quit: true, pause_controls: true, stick_shift: true };
         e.write(&mut out);
         let mut back = PadOptions::default();
         for l in out.lines() {
@@ -502,10 +601,22 @@ mod tests {
         assert_eq!(back, e);
         let mut v = Vec::new();
         e.deviations(&mut v);
-        assert_eq!(v.len(), 9);
+        assert_eq!(v.len(), 12);
         // Odd values snap to the steps.
         assert!(back.parse("enh.pad_deadzone", "12") && back.deadzone == 10);
         assert!(back.parse("enh.pad_saturation", "93") && back.saturation == 90);
+        // Keyboard Steering: Original writes nothing and has no ramp; the
+        // levels have their times and a deviation line.
+        assert_eq!(PadOptions::default().kb_steer_times(), None);
+        let mut o = String::new();
+        PadOptions { kb_steer: 1, ..PadOptions::default() }.write(&mut o);
+        assert_eq!(o, "enh.kb_steer_smooth 1\n");
+        assert_eq!(PadOptions { kb_steer: 1, ..PadOptions::default() }.kb_steer_times(), Some((0.12, 0.08)));
+        assert_eq!(PadOptions { kb_steer: 2, ..PadOptions::default() }.kb_steer_times(), Some((0.25, 0.15)));
+        assert!(back.parse("enh.kb_steer_smooth", "9") && back.kb_steer == 2, "clamped to the top level");
+        let mut v = Vec::new();
+        PadOptions { kb_steer: 1, ..PadOptions::default() }.deviations(&mut v);
+        assert_eq!(v, ["keyboard steering smooth"]);
     }
 
     #[test]
@@ -615,5 +726,30 @@ mod tests {
         r.step(&f);
         f.hit = 0.1;
         assert_eq!(r.step(&f).0, 1.0);
+    }
+
+    /// Which events shake which motor: a gear change and a nitrous shot
+    /// only the weak one, a hit only the strong one, rough ground (a
+    /// puddle) the weak one by speed; nothing when the player does not
+    /// drive.
+    #[test]
+    fn rumble_events_by_motor() {
+        let run = |f: RumbleFeed| {
+            let mut r = Rumble::default();
+            let base = RumbleFeed { speed: 20.0, driving: true, ..Default::default() };
+            r.step(&base);
+            r.step(&RumbleFeed { ..f })
+        };
+        let base = RumbleFeed { speed: 20.0, driving: true, ..Default::default() };
+        assert_eq!(run(base), (0.0, 0.0));
+        let (s, w) = run(RumbleFeed { shifted: true, ..base });
+        assert_eq!((s, w), (0.0, 0.5));
+        let (s, w) = run(RumbleFeed { nitrous: true, ..base });
+        assert_eq!((s, w), (0.0, 0.2));
+        let (s, w) = run(RumbleFeed { hit: 10.0, ..base });
+        assert!(s > HIT_FLOOR && w == 0.0);
+        let (s, w) = run(RumbleFeed { rough: true, ..base });
+        assert!(s == 0.0 && w > 0.2);
+        assert_eq!(run(RumbleFeed { driving: false, shifted: true, hit: 30.0, ..base }), (0.0, 0.0));
     }
 }

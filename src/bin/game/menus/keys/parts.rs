@@ -5,6 +5,19 @@ impl Game {
         let Mode::Menu(Menu::Parts(b)) = &mut self.mode else { unreachable!() };
         let (sub, category, b_package) = (b.sub, b.category, b.package);
         let vinyls = b_package == "UI_GenericParts_Browser" && sub.is_some_and(|s| (0x40..=0x43).contains(&s));
+        // A Back that leaves after the Event Handler's FORWARD
+        // (`PartsBrowser::leave_after_forward`): input is off until its end
+        // (0x52FC00), which `parts_forward_tick` acts on.
+        if b.leaving().is_some() {
+            return Ok(());
+        }
+        if key == Key::Back && b.leave_after_forward() {
+            if crate::dev_hooks::instant_forward() {
+                return self.parts_forward_finish();
+            }
+            b.start_leaving(now);
+            return Ok(());
+        }
         if self.parts_buttons(key, sub, category, b_package)? {
             return Ok(());
         }

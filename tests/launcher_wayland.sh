@@ -40,7 +40,7 @@ EOF
     env -i PATH="$PATH" HOME="$O/user-home" XDG_RUNTIME_DIR="$O/xdg" XDG_CONFIG_HOME="$O/config" XDG_DATA_HOME="$O/data" \
       XDG_CACHE_HOME="$O/cache" LANG=C.UTF-8 OB_WAYLAND_INNER=1 \
       timeout 120 dbus-run-session --config-file="$O/bus.conf" -- bash "$0" "$OB" "$O" "$sc" > "$O/run.log" 2>&1
-    echo "== scale $sc"; grep -vE '^(libmutter|$)' "$O/run.log" | grep -E '^(monitor|scale|a |100|RESULT)' | sed 's/^/  /'
+    echo "== scale $sc"; grep -vE '^(libmutter|$)' "$O/run.log" | grep -E '^(mutter start|mutter: |monitor|scale|a |100|RESULT)' | sed 's/^/  /'
     grep -q '^RESULT PASS' "$O/run.log" || FAILED+=("$sc")
   done
   [ ${#FAILED[@]} = 0 ] && { echo "WAYLAND: PASS"; exit 0; }
@@ -52,8 +52,19 @@ O=$W SC=$1
 SOCK=ob-launcher-wayland
 mutter --headless --wayland --no-x11 --virtual-monitor 1920x1080 --wayland-display=$SOCK > "$O/mutter.log" 2>&1 &
 MPID=$!
-for _ in $(seq 50); do [ -S "$XDG_RUNTIME_DIR/$SOCK" ] && break; sleep 0.2; done
-[ -S "$XDG_RUNTIME_DIR/$SOCK" ] || { echo "RESULT FAIL mutter did not start"; kill $MPID; exit 1; }
+# Wait for mutter itself (its "Using Wayland display name" line, or the socket), not for a fixed short time:
+# under load its graphics-device scan alone took 7 s. Deadline 60 s; stops early if mutter died.
+T0=$(date +%s.%N); UP=0
+for _ in $(seq 300); do
+  if [ -S "$XDG_RUNTIME_DIR/$SOCK" ] || grep -q 'Using Wayland display name' "$O/mutter.log" 2> /dev/null; then UP=1; break; fi
+  kill -0 $MPID 2> /dev/null || break
+  sleep 0.2
+done
+echo "mutter start: $(awk -v a="$T0" -v b="$(date +%s.%N)" 'BEGIN{printf "%.2f", b-a}') s"
+if [ $UP = 1 ]; then for _ in $(seq 50); do [ -S "$XDG_RUNTIME_DIR/$SOCK" ] && break; sleep 0.2; done; fi
+[ $UP = 1 ] && [ -S "$XDG_RUNTIME_DIR/$SOCK" ] || {
+  echo "RESULT FAIL mutter did not start (last log lines follow)"; tail -n 15 "$O/mutter.log" | sed 's/^/mutter: /'
+  kill $MPID 2> /dev/null; exit 1; }
 sleep 1
 "$PY" -I "$HERE/launcher_wayland.py" scale "$SC"
 L=$O/launcher.out

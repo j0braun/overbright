@@ -242,6 +242,11 @@ pub(super) fn standings(_game: &mut Game, _cx: &ShotCtx) -> Result<Mode> {
 }
 
 pub(super) fn worldmap(game: &mut Game, _cx: &ShotCtx) -> Result<Mode> {
+    // The map lists finished stages only (stage record +0xFC, 0x4CBF80 /
+    // 0x4B1360): stage 1's record is set as a stage-2 career's is.
+    if let Some(p) = game.profile.as_mut() {
+        p.stage_done.insert(1);
+    }
     Ok(game.world_map())
 }
 

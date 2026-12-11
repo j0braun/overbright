@@ -1953,7 +1953,10 @@ Part of [docs/formats.md](../formats.md), the traced behaviour of `SPEED2.EXE`; 
   (0x5C2110: +0x33C, +0x340) and sets the keyboard to report the next key
   (0x5B9130). The controllers' pages, the header and Restore Defaults:
   see **Gamepads and joysticks**. Clone: the map in options.txt (`key.<row>.<col>`), driving,
-  shifting, nitrous, camera, reset and pause read it; Up / Down pick the row, Left
+  shifting, nitrous, camera, reset and pause read it. The names there are the keys' US names and
+  stand for the physical keys (`input/keys.rs`; `OEM_102`, `ABNT_C1` and `ABNT_C2` for the
+  extra keys of ISO, ABNT2 and JIS keyboards); the page shows what the layout prints on them
+  (session-log.md, Controls key names); Up / Down pick the row, Left
   / Right the column, Accept waits for the key ("..."). **Inferred**: the
   column keys, the "..." marking, DirectInput's English key names (the
   OS supplies them); the rows shown (7) on TITLE_MASTER / DATA_MASTER /
@@ -2208,8 +2211,13 @@ Part of [docs/formats.md](../formats.md), the traced behaviour of `SPEED2.EXE`; 
     the stage with +0x35 set is (0x513490), else once every event of the
     stage is won (0x5130A0); it then calls 0x528330(k), the only writer
     of the stage (0x528342): stage + 1 when k is the current one. So
-    record k is unlocked exactly when the career is past stage k
-    (`unlocked[k] = k < stage`; a new career clears +0xFC, 0x500766).
+    record k is unlocked exactly when the career is past stage k in a
+    career the game played (a new career clears +0xFC, 0x500766). Its
+    only readers go through 0x500C00 (eleven calls): Career Statistics
+    0x4E13C0, UI_Status_Region 0x497040 (record 1), the World Map's stage
+    scroller 0x4CBF80 and event list 0x4B1360. Overbright reads the record
+    itself (`Profile::stage_done`), so an edited save shows as it does in
+    the original.
   * Slider rows (**verified**, 0x4B17FF): the list draws a slider item
     (+0x90 & 1) with the slider at +0x94 and the value text "%$d %%"
     (0x790F54) of trunc(+0x94 × 100) (0x784258, 0x75BED4) — "57 %"

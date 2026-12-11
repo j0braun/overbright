@@ -74,7 +74,7 @@ pub static RULES: &[Rule] = &[
         when: |s| qol::is_fsr(s.enh.upscale),
         blocks: Some(|i| matches!(i as u8, 6..=10 | qol::TAA)),
         by_name: "FSR 1",
-        reason: "FSR 1 upscales one frame and keeps MSAA: SSAA would only remove the MSAA, TAA would turn it into the temporal upscaler. MSAA, FXAA and SMAA still apply.",
+        reason: "FSR 1 keeps MSAA: SSAA would remove it, TAA would turn it into the upscaler. MSAA, FXAA and SMAA still apply.",
         engine: true,
         evidence: "racing frames: SSAA 2x under FSR 1 Balanced 6.6-7.4 % of pixels changed (MSAA lost), TAA under FSR 1 31-35 % (= Upscaling's TAA, 0.5 % from it)",
     },

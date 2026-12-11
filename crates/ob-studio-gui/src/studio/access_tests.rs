@@ -121,6 +121,7 @@ fn view_row(s: &Studio) -> usize {
         Workspace::Agents => s.agents.focus,
         Workspace::Looks => s.looks.focus,
         Workspace::Hud => s.hud.focus,
+        Workspace::Bench => s.bench.focus,
         Workspace::Changes => s.changes.focus,
         Workspace::Data => s.data.row.unwrap_or(0),
         _ => 0,
@@ -491,7 +492,7 @@ fn the_rail_entries_never_overlap() {
             }
             let (slots, heads) = layout::rail_slots(l.rail, l.rail_names);
             let what = format!("{}x{} high contrast {hc}", size.w, size.h);
-            assert_eq!(slots.len(), 9, "{what}: every rail entry has a slot");
+            assert_eq!(slots.len(), Workspace::ALL.len(), "{what}: every rail entry has a slot");
             for (i, (w, r)) in slots.iter().enumerate() {
                 assert!(l.rail.contains_rect(*r), "{what}: {w:?} {r:?} leaves the rail {:?}", l.rail);
                 for (v, o) in &slots[i + 1..] {
@@ -499,8 +500,8 @@ fn the_rail_entries_never_overlap() {
                 }
                 if l.rail_names {
                     assert!(r.height() >= layout::RAIL_ITEM_MIN, "{what}: {w:?} is {} high", r.height());
-                    // The key line is the lowest (67 under the top, 11 points of text).
-                    assert!(67.0 + 7.0 <= r.height(), "{what}: {w:?}'s lines do not fit its slot");
+                    // The key line is the lowest (67 under the top, pulled up with a slot under 74 points; 11 points of text).
+                    assert!(67.0 + (r.height() - 74.0).min(0.0) + 7.0 <= r.height(), "{what}: {w:?}'s lines do not fit its slot");
                 }
             }
             for (word, at) in &heads {

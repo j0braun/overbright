@@ -112,12 +112,16 @@ pub struct WorldRenderer {
     pub(in crate::render) fx_sim: crate::render::enh::weather::host::WeatherSim,
     /// The ticks whose sky panorama rows the next frame commits.
     pub(in crate::render) sky_ticks: Vec<sky_ng::SkyTick>,
+    /// The Next-Gen sky's cloud layer, stepped on the tick.
+    pub(in crate::render) sky_clouds: sky_ng::CloudState,
     /// Wet Road Interaction (docs/notes/graphics/wet-road-car.md): made when the row
     /// is first on in a wet scene; bindings 12–14's placeholders.
     pub(in crate::render) wet_road: Option<wet_road::WetRoad>,
     /// Wet Road Interaction's volumetric spray (`wet_spray`).
     pub(in crate::render) spray_volume: Option<wet_spray::SprayVolume>,
     pub(in crate::render) wet_placeholder: wet_road::WetBindings,
+    /// Wet Roads' cover zones and their map, under which the road stays dry.
+    pub(in crate::render) wet_cover: wet_road::WetCover,
     /// The main view's fog (value, colour) this frame, for the SSR mask.
     pub(in crate::render) main_fog: ([f32; 3], [f32; 3]),
     /// Screen-Space Reflections' mask target ([`WetMask`]), made on first
@@ -321,7 +325,7 @@ impl WorldRenderer {
             shadow_vertices,
             particle_instance,
         } = build::buffers::make_buffers(device, geometry, &instance_data);
-        let Frames { frame_layout, headlight_view, headlight_sampler, main_frame, reflection_frame, reflection_effect_frame, rear_frame, env_frames, env, env_frames_all } =
+        let Frames { frame_layout, headlight_view, headlight_sampler, main_frame, wet_placeholder, wet_cover, reflection_frame, reflection_effect_frame, rear_frame, env_frames, env, env_frames_all } =
             build::buffers::make_frames(gpu, world, default_texture, bc, opts);
         let (reflection_layout, reflection_sampler, no_reflection) = build::buffers::make_reflection_binding(gpu);
         drop(t_buffers);
@@ -391,9 +395,11 @@ impl WorldRenderer {
             fx_view: None,
             fx_sim: Default::default(),
             sky_ticks: Vec::new(),
+            sky_clouds: Default::default(),
             wet_road: None,
             spray_volume: None,
-            wet_placeholder: wet_road::WetBindings::placeholder(device),
+            wet_placeholder,
+            wet_cover,
             main_fog: (NO_FOG.value, NO_FOG.color),
             wet_mask: None,
             wet_mask_pipelines: None,

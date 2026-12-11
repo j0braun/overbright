@@ -5,6 +5,7 @@
 //! * **Conflicts**: what a git merge of the mod's files left ([`ob_studio::vcs_merge`]): for each field both
 //!   sides changed, the base, ours and theirs values; Keep ours, Take theirs or Edit (a typed value). Each is one
 //!   step of the mod's history, made by the command line's `vcs resolve`.
+//! * **Saves** (Ctrl+F, `ob://<mod>/@saves`): [`super::saves`], the save editor, built on the same rows and chips.
 //! * **Extensions**: the install dialog (a folder or `.zip`, what it adds and may read and write, listed before
 //!   anything is copied), the installed extensions with On/Off and Remove ([`ob_studio::extensions`]; `ext show`,
 //!   `ext install`, `ext on`, `ext off`, `ext remove`).
@@ -21,6 +22,7 @@ use ob_studio::vcs_merge::{self, Conflict};
 use crate::editor::theme::{self, TITLE, font, rgb, tokens};
 
 use super::draw;
+use super::saves;
 use super::words;
 
 /// How often the page reads the disk again while it is open, in seconds.
@@ -33,6 +35,7 @@ const COLUMN_W: f32 = 940.0;
 pub enum Which {
     Conflicts,
     Extensions,
+    Saves,
 }
 
 /// The rows the keys and the pad walk.
@@ -46,9 +49,20 @@ pub enum Line {
     Ext(usize),
     /// Conflicts: one entry (chips: Keep ours, Take theirs, Edit).
     Conflict(usize),
+    /// Saves: a row of [`saves`].
+    Save(saves::Id),
 }
 
 type Done = (Mark, String, bool);
+
+/// One thing the page draws, top to bottom.
+pub(super) enum Item {
+    Head(String),
+    /// A row; `tag` is a short label at its right end (Saves: Experimental).
+    Row { line: Option<Line>, mark: Mark, name: String, value: String, tag: Option<String> },
+    Text { text: String, dim: bool, mark: Option<Mark> },
+    Chips(Line),
+}
 
 /// The page's state in one window.
 pub struct Page {
@@ -76,13 +90,26 @@ pub struct Page {
     last_read: f32,
     scroll: f32,
     pub last: Drawn,
+    /// The Saves page's state.
+    pub saves: saves::State,
 }
 
 /// What was drawn where (for the tests' clip check).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Drawn {
     pub rows: Vec<Rect>,
     pub focus: Option<Rect>,
+    /// The rows' area, the height of everything on the page and how far it is scrolled (the scroll bar shows when
+    /// the page is taller than the area).
+    pub body: Rect,
+    pub content: f32,
+    pub scroll: f32,
+}
+
+impl Default for Drawn {
+    fn default() -> Drawn {
+        Drawn { rows: vec![], focus: None, body: Rect::NOTHING, content: 0.0, scroll: 0.0 }
+    }
 }
 
 impl Page {
@@ -106,6 +133,7 @@ impl Page {
             last_read: f32::NEG_INFINITY,
             scroll: 0.0,
             last: Drawn::default(),
+            saves: saves::State::new(),
         }
     }
 
@@ -130,6 +158,7 @@ impl Page {
                 };
             }
             Which::Extensions => self.installed = extensions::list(&self.root),
+            Which::Saves => self.saves.reload(),
         }
         if other {
             self.focus = 0;
@@ -156,6 +185,7 @@ impl Page {
                 v.extend((0..self.installed.len()).map(Line::Ext));
                 v
             }
+            Which::Saves => self.saves.lines().into_iter().map(Line::Save).collect(),
         }
     }
 
@@ -176,6 +206,16 @@ impl Page {
                 vec![if on { words::t(words::TURN_OFF) } else { words::t(words::TURN_ON) }, words::t(words::REMOVE)]
             }
             Line::Conflict(_) => vec![words::t(words::KEEP_OURS), words::t(words::TAKE_THEIRS), words::t(words::EDIT)],
+            Line::Save(id) => self.saves.chips(id),
+        }
+    }
+
+    /// Whether chip `k` of a row is drawn as the main one.
+    fn chip_main(&self, l: Line, k: usize) -> bool {
+        match l {
+            Line::Save(id) => self.saves.chip_main(id, k),
+            Line::Ext(_) => false,
+            _ => k == 0,
         }
     }
 
@@ -185,9 +225,17 @@ impl Page {
         }
         let before = self.focus;
         self.focus = (self.focus as i32 + d).clamp(0, self.lines().len() as i32 - 1).max(0) as usize;
-        self.choice = 0;
+        self.choice = self.default_chip();
         self.confirm_remove = None;
         self.focus != before
+    }
+
+    /// The chip a row starts on: the first, or (Saves) the one that is current.
+    fn default_chip(&self) -> usize {
+        match self.line() {
+            Some(Line::Save(id)) => self.saves.default_chip(id),
+            _ => 0,
+        }
     }
 
     /// ← → on the focused row: the chip.
@@ -211,6 +259,18 @@ impl Page {
     /// Enter / A on the focused row.
     pub fn activate(&mut self) -> bool {
         let Some(line) = self.line() else { return false };
+        let done = self.activate_line(line);
+        // Saves: a row that appears above (the Draft row) must not take the focus off the row just used.
+        if let Line::Save(_) = line
+            && self.saves.want.is_none()
+            && let Some(i) = self.lines().iter().position(|l| *l == line)
+        {
+            self.focus = i;
+        }
+        done
+    }
+
+    fn activate_line(&mut self, line: Line) -> bool {
         if let Some(text) = self.editing.take() {
             match line {
                 Line::From => {
@@ -218,6 +278,7 @@ impl Page {
                     self.plan = None;
                 }
                 Line::Conflict(i) => self.resolve(i, "value", Some(text)),
+                Line::Save(id) => self.note = self.saves.commit_text(id, &text),
                 _ => {}
             }
             return true;
@@ -235,7 +296,17 @@ impl Page {
                 1 => self.resolve(i, "theirs", None),
                 _ => self.editing = Some(self.conflicts.get(i).and_then(|c| c.ours.clone()).unwrap_or_default()),
             },
+            Line::Save(id) => match self.saves.activate(id, self.choice) {
+                saves::Act::Text(seed) => self.editing = Some(seed),
+                saves::Act::Note(n) => self.note = n,
+            },
         }
+        self.clamp();
+        if let Some(id) = self.saves.want.take() {
+            self.focus = self.lines().iter().position(|l| *l == Line::Save(id)).unwrap_or(0);
+            self.choice = self.default_chip();
+        }
+        self.choice = self.choice.min(self.chips(self.line().unwrap_or(Line::From)).len().saturating_sub(1));
         true
     }
 
@@ -245,6 +316,14 @@ impl Page {
             return true;
         }
         if self.plan.take().is_some() {
+            return true;
+        }
+        if self.which == Which::Saves
+            && let Some(n) = self.saves.back()
+        {
+            self.note = n;
+            self.focus = 0;
+            self.choice = 0;
             return true;
         }
         self.confirm_remove.take().is_some()
@@ -363,17 +442,12 @@ impl Page {
     }
 
     fn draw_page(&mut self, ui: &mut egui::Ui, inner: Rect, focused: bool, time: f32, drawn: &mut Drawn) -> bool {
-        enum Item {
-            Head(String),
-            Row { line: Option<Line>, mark: Mark, name: String, value: String },
-            Text { text: String, dim: bool, mark: Option<Mark> },
-            Chips(Line),
-        }
         let t = tokens();
         let p = ui.painter().clone();
         let title = match self.which {
             Which::Conflicts => words::t(words::CONFLICTS),
             Which::Extensions => words::t(words::EXTENSIONS),
+            Which::Saves => words::t(words::SAVES),
         };
         let mut clip = p.clone();
         clip.set_clip_rect(inner);
@@ -398,7 +472,7 @@ impl Page {
                 for (i, c) in self.conflicts.iter().enumerate() {
                     let l = Line::Conflict(i);
                     let editing_here = self.editing.is_some() && self.line() == Some(l);
-                    items.push(Item::Row { line: Some(l), mark: Mark::Warn, name: c.name(), value: String::new() });
+                    items.push(Item::Row { line: Some(l), mark: Mark::Warn, name: c.name(), value: String::new(), tag: None });
                     for (label, v) in [(words::BASE, &c.base), (words::OURS, &c.ours), (words::THEIRS, &c.theirs)] {
                         let shown = v.as_deref().unwrap_or(words::t(words::NOT_THERE));
                         items.push(Item::Text { text: format!("{}: {shown}", words::t(label)), dim: true, mark: None });
@@ -412,10 +486,10 @@ impl Page {
                 items.push(Item::Head(words::t(words::INSTALL_AN_EXTENSION).into()));
                 items.push(Item::Text { text: words::t(words::EXTENSIONS_NOTE).into(), dim: true, mark: None });
                 let from = if self.from.is_empty() { words::t(words::INSTALL_FROM_HINT).to_string() } else { self.from.clone() };
-                items.push(Item::Row { line: Some(Line::From), mark: Mark::Info, name: words::t(words::INSTALL_FROM).into(), value: from });
+                items.push(Item::Row { line: Some(Line::From), mark: Mark::Info, name: words::t(words::INSTALL_FROM).into(), value: from, tag: None });
                 match &self.plan {
                     Some(Ok(plan)) => {
-                        items.push(Item::Row { line: Some(Line::Show), mark: Mark::Warn, name: words::t(words::INSTALL_THIS).into(), value: String::new() });
+                        items.push(Item::Row { line: Some(Line::Show), mark: Mark::Warn, name: words::t(words::INSTALL_THIS).into(), value: String::new(), tag: None });
                         items.push(Item::Chips(Line::Show));
                         for l in plan.lines() {
                             items.push(Item::Text { text: l, dim: true, mark: None });
@@ -426,6 +500,7 @@ impl Page {
                         mark: Mark::Info,
                         name: words::t(words::SHOW_WHAT_IT_ADDS).into(),
                         value: String::new(),
+                        tag: None,
                     }),
                 }
                 items.push(Item::Head(words::t(words::INSTALLED).into()));
@@ -446,10 +521,11 @@ impl Page {
                         Err(err) => (Mark::Error, err.clone()),
                     };
                     let name = e.manifest.as_ref().map_or_else(|_| e.name.clone(), |m| m.shown().to_string());
-                    items.push(Item::Row { line: Some(Line::Ext(i)), mark, name, value });
+                    items.push(Item::Row { line: Some(Line::Ext(i)), mark, name, value, tag: None });
                     items.push(Item::Chips(Line::Ext(i)));
                 }
             }
+            Which::Saves => items = self.saves.items(),
         }
         if let Some((mark, note)) = &self.note {
             items.push(Item::Text { text: note.clone(), dim: false, mark: Some(*mark) });
@@ -524,7 +600,7 @@ impl Page {
                         let b = Rect::from_min_size(pos2(x, r.top() + 2.0), vec2(width, 30.0));
                         x += width + 8.0;
                         let hit = ui.interact(b, egui::Id::new(("lists-chip", self.which as u8, format!("{l:?}"), k)), egui::Sense::click());
-                        let main = k == 0 && !matches!(l, Line::Ext(_));
+                        let main = self.chip_main(*l, k);
                         clipper.rect_filled(b, 6.0, if main { rgb(t.play) } else { theme::over(t.button_fill, t.slab.over(t.page)) });
                         clipper.text(b.center(), Align2::CENTER_CENTER, name, font("body", 14.0), if main { rgb(t.on_play) } else { rgb(t.ink) });
                         if here && focused && self.choice == k {
@@ -539,7 +615,7 @@ impl Page {
                         drawn.rows.push(r);
                     }
                 }
-                Item::Row { line, mark, name, value } => {
+                Item::Row { line, mark, name, value, tag } => {
                     if whole {
                         drawn.rows.push(r);
                     }
@@ -556,8 +632,12 @@ impl Page {
                     } else {
                         let mut c = clipper.clone();
                         c.set_clip_rect(cell.intersect(body));
-                        let shown = draw::elide(&p, value, font("body", 15.0), (r.right() - cell_x - 6.0).max(20.0), true);
+                        let tag_w = tag.as_ref().map_or(0.0, |g| p.layout_no_wrap(g.clone(), font("body", 12.0), rgb(t.dim)).size().x + 14.0);
+                        let shown = draw::elide(&p, value, font("body", 15.0), (r.right() - cell_x - 6.0 - tag_w).max(20.0), true);
                         c.text(pos2(cell.left(), r.center().y), Align2::LEFT_CENTER, shown, font("body", 15.0), rgb(t.ink));
+                        if let Some(g) = tag {
+                            c.text(pos2(cell.right(), r.center().y), Align2::RIGHT_CENTER, g, font("body", 12.0), rgb(t.dim));
+                        }
                     }
                     clipper.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, draw::rule()));
                     if is_focus && focused && self.chips(line.unwrap_or(Line::From)).is_empty() {
@@ -574,6 +654,11 @@ impl Page {
                 }
             }
         }
+        // More below or above: the shared scroll bar (the Data grid's).
+        draw::v_scrollbar(ui, body, egui::Id::new(("lists-scroll", self.which as u8)), &mut self.scroll, content);
+        drawn.body = body;
+        drawn.content = content;
+        drawn.scroll = self.scroll;
         let mut acted = false;
         if let Some((l, chip)) = clicked
             && self.editing.is_none()

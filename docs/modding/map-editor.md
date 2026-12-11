@@ -3,10 +3,9 @@
 > **Preview.** The map editor ships as a preview: it works, but not every part is finished and its
 > files may still change between versions. Keep a copy of map mods you care about.
 
-The same editor runs in its own window (`overbright-editor`) and as the World and Races workspaces of Overbright
-Studio ([Studio](studio.md)); its tools, keys and files are the same in both, except that in Studio Ctrl+D opens
-Studio's Changes page (Duplicate stays in the Edit menu and the prop menu) and Ctrl+N opens Studio's New mod
-dialog.
+The map editor is the World and Races workspaces of Overbright Studio ([Studio](studio.md)): World brings the prop
+tools forward, Races the race tools. There is no separate editor program. In Studio Ctrl+D opens Studio's Changes page
+(Duplicate stays in the Edit menu and the prop menu) and Ctrl+N opens Studio's New mod dialog.
 
 With the map editor you can:
 
@@ -15,7 +14,7 @@ With the map editor you can:
 - test a race in the game with one key, or simulate it without a window and watch the replay;
 - share your work as a `.zip`.
 
-The editor is a desktop program, `overbright-editor`, next to the game and the launcher. Everything it saves is
+The editor is part of Studio, `overbright-studio`, next to the game and the launcher. Everything it saves is
 a **map mod** in Overbright's own data folder, applied on top of the original data when a world loads. The
 game's files and your career save are never written.
 
@@ -41,17 +40,19 @@ In the Properties panel, numbers you type (position, heading) wait: **Enter** or
 
 ## Opening it
 
-- From the launcher: **Mods** page, **Map mods**: choose a mod and press **Open in map editor**; or on the
-  **Dev** page press **Open map editor (preview)** to make a new mod or open another one there. Only one editor
-  runs at a time. While it is open the launcher's Map mods controls are greyed out; when it closes the launcher
-  reads the mods again.
-- From a terminal: `overbright-editor [--mod <folder>] [--region <code>] [--maps <dir>]`. The game folder is
-  taken from `NFSU2_ROOT` or Overbright's saved game folder, as the game does; `--maps` names another map mods
-  folder.
+- From the launcher: **Mods** page, **Map mods**: choose a mod and press **Open in Studio**. Studio opens on that
+  mod in its World workspace. Press **Open Studio (preview)** on the **Dev** page to start on Studio's Home and make a
+  new mod or open another one there. Only one Studio runs from the launcher at a time; the launcher reads the mods
+  again when it closes. The button is greyed, with the reason, when Studio is not beside the launcher.
+- From a terminal: `overbright-studio [--mod <folder>] [--workspace world|races] [--region <code>] [--maps <dir>]`.
+  The game folder is taken from `NFSU2_ROOT` or Overbright's saved game folder, as the game does; `--maps` names
+  another map mods folder; `--mod` also takes the path of a mod's folder.
+- Inside Studio: Home's list of mods and the Mod menu open a mod; the File menu's New mod… makes one. World and Races show
+  the mod that is open.
 
-Each editor window edits one map mod on one region (the city, `L4RA`, for nearly everything). With no mod open
-the editor shows its start screen: **New map mod…**, **Open map mod…**, **Import…**, the recent mods and the map
-mods folder.
+Studio edits one map mod on one region (the city, `L4RA`, for nearly everything) at a time. With no mod open, Studio
+shows its Home: **New mod**, the recent mods and the map mods folder; **File ▸ Import…** takes a mod folder, a
+`map.obmap` or a `.zip`.
 
 ## The window
 
@@ -90,7 +91,7 @@ There are no modes: one tree, one toolbar, and the tools follow what is selected
 - **Hint line** (under the view): the tool in force, what a click does with it, **Esc** back to Select while a
   race tool is armed, and how to fly (over the top view: right-drag pans, the wheel zooms, Home fits, a double-click flies there). **hide** at its right; **View ▸ Hint line** shows it again.
 - **Right: Properties** of the selection (below). Its button folds it to a rail.
-- **Bottom tabs**: **Prop browser**, **Race**, **Validation**, **Simulate** and **Log**. The button at the right of the
+- **Bottom tabs**: **Prop browser**, **Race**, **Validation**, **Streaming**, **Simulate** and **Log**. The button at the right of the
   tabs folds them to the tab strip. The side and bottom panels are resized by dragging their edge; their sizes
   are kept with the mod.
 - **Menu bar**: the menus below, and the mod's name and region at the right with a dot while there are
@@ -104,7 +105,7 @@ A menu item that cannot act now is greyed out and says why when hovered (Duplica
 
 | Menu | Items |
 |---|---|
-| File | **File ▸ New map mod…** (Ctrl+N: a name, its folder and the region), **File ▸ Open map mod…** (Ctrl+O), the five most recent mods, **File ▸ Save** (Ctrl+S), **File ▸ Mod details…** (name, author, description), **File ▸ Import…** (a mod folder, a `map.obmap` or a `.zip`), **File ▸ Export…** (a `.zip` or a folder: the map and the mod's textures, `looks.toml` and `textures/`, never `work/` or `.editor/`; textures from the original game's pixels are warned about first; it proposes `<folder>.zip` in the `exports` folder of Overbright's data folder, made on the first export, and the status line says where the file went), **File ▸ Export as mod pack…** (a `.obpk` file for the launcher's Mods page: the placements, races and textures as the asset format's own files; it proposes `<folder>-1.0.0.obpk` in the `exports` folder), **File ▸ Quit** (Ctrl+Q; saves first, and asks only when that fails) |
+| File | **File ▸ New map mod…** (Ctrl+N; Studio's File menu says **New mod…**: its dialog asks a name, its folder and the region), **File ▸ Open map mod…** (Ctrl+O; Studio picks the mod with its Mod menu, Home and the Browser instead), the five most recent mods (Studio's Home lists them), **File ▸ Save** (Ctrl+S), **File ▸ Mod details…** (name, author, description), **File ▸ Import…** (a mod folder, a `map.obmap` or a `.zip`), **File ▸ Export…** (a `.zip` or a folder: the map and the mod's textures, `looks.toml` and `textures/`, never `work/` or `.editor/`; textures from the original game's pixels are warned about first; it proposes `<folder>.zip` in the `exports` folder of Overbright's data folder, made on the first export, and the status line says where the file went), **File ▸ Export as mod pack…** (a `.obpk` file for the launcher's Mods page: the placements, races and textures as the asset format's own files; it proposes `<folder>-1.0.0.obpk` in the `exports` folder), **File ▸ Quit** (Ctrl+Q; saves first, and asks only when that fails) |
 | Edit | **Edit ▸ Undo** and **Edit ▸ Redo**, named by the step they undo or redo (256 steps), **Edit ▸ Duplicate**, **Edit ▸ Delete**, **Edit ▸ Select all of this solid**, **Edit ▸ Drop to ground**, **Edit ▸ Revert look**, **Edit ▸ Rotate 90°**, **Edit ▸ Face camera**, **Edit ▸ Select street** (see Select street), **Edit ▸ Snap ▸ To surface**, **Edit ▸ Snap ▸ Keep height**, **Edit ▸ Snap ▸ Free** (see Snap modes), **Edit ▸ Collision ▸ Draw wall**, **Edit ▸ Collision ▸ Draw ground** and **Edit ▸ Collision ▸ Remove wall** (see Removed and drawn collision) |
 | View | **View ▸ Roads** (the road network over the top view), **View ▸ Show nearest road**, **View ▸ Frame selection** (F), **View ▸ Reset camera** (the region's overview), **View ▸ Top view** (T), **View ▸ Isometric view**, **View ▸ Go to…**, **View ▸ Views ▸ Save view…** and the Views menu's **Delete view** submenu (see Hiding props, views and Go to), **View ▸ Collision ▸ Off**, **View ▸ Collision ▸ Invisible barriers** and **View ▸ Collision ▸ All collision**, **View ▸ Collision ▸ By kind** and **View ▸ Collision ▸ By surface** (see Collision), the Kinds submenu of View ▸ Collision (**View ▸ Collision ▸ Kinds ▸ Invisible walls**, **View ▸ Collision ▸ Kinds ▸ Barriers**, **View ▸ Collision ▸ Kinds ▸ Walls behind scenery**, **View ▸ Collision ▸ Kinds ▸ Road floors**, **View ▸ Collision ▸ Kinds ▸ Floors that are not ground**, **View ▸ Collision ▸ Kinds ▸ Added props'**, **View ▸ Collision ▸ Kinds ▸ Moved props'**, **View ▸ Collision ▸ Kinds ▸ Drawn by this mod**, **View ▸ Collision ▸ Kinds ▸ Show every kind**), the Opacity submenu (**View ▸ Collision ▸ Opacity ▸ 25 %**, **View ▸ Collision ▸ Opacity ▸ 50 %**, **View ▸ Collision ▸ Opacity ▸ 75 %**, **View ▸ Collision ▸ Opacity ▸ 100 %**), **View ▸ Collision ▸ Wireframe** and **View ▸ Collision ▸ Full-height walls** (see Collision), **View ▸ Collision ▸ Show race barriers** (only in Studio's World: the other races' barriers, off by default), **View ▸ Hide selected** (H), **View ▸ Isolate selected** (Shift+H), **View ▸ Show all** (Alt+H), **View ▸ This mod's changes only** (see Hiding props), **View ▸ Hint line** |
 | Race | **Race ▸ New race**, **Race ▸ Test race**, **Race ▸ Test again** (F5), **Race ▸ Drive here** (Shift+F5), **Race ▸ Restart race** (Ctrl+F5), **Race ▸ Drive to record**, **Race ▸ Test without selected props**, **Race ▸ What the game loaded**, **Race ▸ Open game log**, **Race ▸ Save game support file**, **Race ▸ Test car and clock…** |
@@ -115,6 +116,13 @@ A menu item that cannot act now is greyed out and says why when hovered (Duplica
 **Help ▸ Controls** lists the same keys as this table; both are made from the editor's key table (a test checks
 that this table matches it). Tab is not the editor's: it moves the keyboard focus between fields. Single keys
 do nothing while a text field has the keyboard.
+
+In Studio most of these keys can be changed: Settings ▸ Keys and pads lists the tools, Frame the selection, the top
+view and its fit, Hide, Isolate and Show all, the collision layer, the snap mode, Draw wall and Draw ground, Drop to the
+ground, Delete, the previous and next checkpoint and Play / pause, with the same change, clear, reset and clash rules as
+the other commands (docs/modding/studio.md, "Keys and pads"). The keys that hold the mouse, Esc, Enter, Backspace, the
+arrows, the file keys, undo and redo, the test keys and Ctrl+D stay as they are. **Help ▸ Controls**, the menus, the
+tools' tooltips and the hint line show the keys as set; the table below is the defaults.
 
 | Keys | Does |
 |---|---|
@@ -270,6 +278,7 @@ copy. The same edit is `props swap`, `props tint` and `props look reset` in the 
   into that leg, in the middle of its road (one undo step, the same edit as `race point add --index`). Under the
   name stands the race's badge: can't race, not tested or tested. Tab and the arrows move between the stops and the
   buttons, Enter takes one (A on the pad).
+- **Streaming** (bottom tab, World): what loads and draws from the camera's spot, and whether the props the mod added or moved pop in, leave a collision gap or push a spot past the original's streaming pool, with **Show** and, for an addition, **Stream with section N** (one undo step); see [Studio, Streaming check](studio.md#streaming-check).
 - **Validation** (bottom tab): every problem of every race, each with **Show** and, where one exists, a
   one-click fix (**Try base track N**, **Snap grid to road**, **Snap start to road**, **Snap finish to route**,
   **Turn start along route**, **Set laps to N**, **Rename to …**). A start line facing more than 45° off the
@@ -568,10 +577,8 @@ lists them for one or several runs with the same code and the same words (withou
 the base track's roads). They do not depend on the frame rate the runs were recorded at: a stream written at 30,
 60, 120 or 200 updates a second gives the same findings, with places within one frame's travel.
 
-For pictures of these screens without a window, `overbright-editor --shot` also takes `--hover
-simulate|drive-here|test-race` (the button's tooltip), `--dialog how-to-test|controls` (a help page) and `--run
-test-race|drive-here` (starts the run in the first frame; only with `OB_GAME_EXE` naming a stand-in game, so a
-shot never opens the real one).
+For pictures of these screens without a window, `overbright-studio --shot` also takes `--hover
+simulate|drive-here|test-race` (the button's tooltip) and `--dialog how-to-test|controls` (a help page).
 
 ### Simulation stream
 
@@ -820,8 +827,8 @@ Open: the original's own pack build is not traced (the cell rule is read from th
 - Shops, event markers, traffic lanes and AI lanes cannot be edited yet. Drag races are not offered (their lanes
   are fixed to the drag tracks).
 - Copy and paste in text fields use the system's clipboard through the system's own tools (see Studio's
-  "Settings and accessibility"); if none is installed they work only inside the editor. Studio's window is read by screen
-  readers; this stand-alone editor window is not connected to the system.
+  "Settings and accessibility"); if none is installed they work only inside the editor. The editor's window is Studio's, which is read by screen
+  readers.
 - Tested on Linux; on Windows only under Wine.
 
 ## Where map mods live
@@ -857,7 +864,7 @@ Header: `name`, `author`, `description` (optional, at most 200 characters each).
 |---|---|
 | `[prop.move]` | `region`, `section`, `solid`, `at`, `nth` — the original placement; `position` (x y z), `rotation` (9 numbers: the local x, y, z axes as rows) |
 | `[prop.delete]` | `region`, `section`, `solid`, `at`, `nth` |
-| `[prop.add]` | `id`, `region`, `solid`, `position`, `rotation` |
+| `[prop.add]` | `id`, `region`, `solid`, `position`, `rotation`, optional `section` (the stream section it loads and draws with) |
 | `[look]` | `region`; the prop: `section`, `solid`, `at`, `nth` (an original placement, as `[prop.move]` names it) or `id` (a prop this mod added, with no other key but `region`); `swap` (two texture names: the texture the model has, the texture it gets; repeated, at most 8, each `from` once), `tint` (three numbers, 0 to 2: red, green, blue). At least one of `swap` and `tint`; one `[look]` per prop |
 | `[collision.remove]` | `region`, `corner` (x y z, 3 or 4 times: an original face's corners as its pack stores them) |
 | `[collision.wall]` | `id` (a-z 0-9 - _, unique among the drawn walls and ground), `region`, `from`, `to` (x y z: the wall's ends on the ground, 0.5 to 500 m apart), `height` (0.5 to 50 m), `surface` (0 to 255) |
@@ -895,15 +902,15 @@ the region does not have is skipped and counted in the log (the tree marks it: "
 
 ## Shots without a window
 
-`overbright-editor --shot out.png` draws the whole window off-screen into a PNG and exits; no window opens. It
-takes `--size WxH` (default 1600x900), `--scale F` (the display scale), `--mod`, `--region`, `--maps`, `--mode
-props|races` (which side of the selection is in front), `--tool <name>` (a toolbar tool), `--view
-3d|map|street|whole|top`, `--light work|game`, `--tab browser|validation|simulate|log`, `--select N,M`
-(placements by number; the 3D view is framed on them) and `--sim <stream file>[,<stream file>…][@seconds[:car[:chase]]]` (a saved
+`overbright-studio --shot out.png --workspace world|races --mod <folder>` draws the whole window off-screen into a PNG
+and exits; no window opens ([Studio](studio.md) lists every option). It takes `--size WxH` (default 1600x900),
+`--scale F` (the display scale), `--region`, `--maps`, `--tool <name>` (a toolbar tool), `--view
+3d|street|whole|top`, `--light work|game`, `--tab browser|validation|race|simulate|log`, `--select N` (a placement by
+number), `--sim <stream file>[,<stream file>…][@seconds[:car[:chase]]]` (a saved
 simulation at that time, following that car, with `:chase` on the game's chase camera; several files are several runs, What went wrong over all of them, the
 last one shown), `--collision off|invisible|all` (the collision layer) and `--camera x,y,z[,yaw,pitch]`
 (the 3D camera, metres and degrees). A shot runs on a fixed clock, so the same arguments draw the same
-picture. scripts/checks/editor_shots.sh runs it at every size of the resolution matrix (docs/developing/checks.md).
+picture. scripts/checks/studio_shots.sh runs it at every size of the resolution matrix (docs/developing/checks.md).
 
 ## How it works (for developers)
 
@@ -938,19 +945,19 @@ picture. scripts/checks/editor_shots.sh runs it at every size of the resolution 
   session and its tests, so a new op is handled there at once.
 - `src/world/map_overlay.rs`: applies the edits to a loaded world. The game loads worlds through
   `tools::map::load_world` (`World::load`, then the mods for the region).
-- `crates/ob-studio-gui/`: the desktop editor, a crate of its own on the game library, so the game's dependency tree
-  has no egui. `src/editor/` there is its library: `app.rs` (the window's panels, dialogs, `--shot`), `menu.rs`
+- `crates/ob-studio-gui/`: Studio's window with the map editor, a crate of its own on the game library, so the game's dependency tree
+  has no egui. `src/editor/` there is its library: `app.rs` (the editor's panels, dialogs, shot options), `menu.rs`
   (menus, toolbar, the key table `KEYS`, `Command::ALL`), `tree*.rs`, `props.rs`, `browser.rs`, `thumbs.rs` (the
   browser's pictures), `races.rs`, `validate.rs`, `viewport.rs` and `worklight.rs`, `mapview.rs`, `sim/`, and `testplay.rs` (the test hand-off:
   it writes the run copy, starts the game — `game` beside the editor, `OB_GAME_EXE` names another — polls it,
-  reads the result line and keeps the tested marks). `src/bin/overbright-editor.rs` is the window. Its tests run
+  reads the result line and keeps the tested marks). `src/bin/overbright-studio.rs` is the window that hosts it (`src/studio/world.rs`). Its tests run
   with the workspace's (`cargo test -p ob-studio-gui` alone); `docs_tests.rs` checks this page against the key
   table and the menus.
 - The game: `src/bin/game/shell/cli.rs` (`MapTest`: the flags, the end watch, the result line),
   `flow/race_setup.rs` (`start_map_test`, `map_race_event`), `Game::map_race_route`, which `drive_to_grid` asks
   before reading a track's own route, and `enh/sim_stream.rs` (the simulation runs).
-- The launcher: the Mods page's Map mods section (`launcher/screens.rs`), `Env::start_editor` and
-  `dirs::editor_exe` (docs/launcher.md).
+- The launcher: the Mods page's Map mods section (`launcher/screens.rs`), `Env::start_studio` with the World
+  workspace (`--workspace world`) and `dirs::studio_exe` (docs/launcher.md).
 - Tests: `crates/ob-menus/src/tools/map/tests.rs` (round trip, refusals, store, the run copy and `.editor/`, world and route with
   the game's files), `crates/ob-studio/src/session_tests.rs` (every op through JSON, step names, all-or-nothing groups,
   replay), `crates/ob-studio/tests/map_overlay.rs` (the live re-apply after every op is a full apply), `crates/ob-studio-gui/src/editor/` (every menu command taken, every key in the key table, the toolbar at

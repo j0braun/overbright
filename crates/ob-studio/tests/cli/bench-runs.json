@@ -1,0 +1,84 @@
+{
+  "a": "slow",
+  "b": "fast",
+  "changed_in_play": [
+    "run_time",
+    "run_top_mph",
+    "avg_mph",
+    "apart_max"
+  ],
+  "command": "bench.runs",
+  "exit": 0,
+  "format": 1,
+  "laps": [],
+  "ok": true,
+  "parts_at_tick": 0,
+  "rows": [
+    {
+      "a": 9.0,
+      "b": 7.2,
+      "delta": -1.8,
+      "row": "run_time",
+      "tone": "better"
+    },
+    {
+      "a": 44.739,
+      "b": 55.923,
+      "delta": 11.185,
+      "row": "run_top_mph",
+      "tone": "better"
+    },
+    {
+      "a": 44.741,
+      "b": 56.574,
+      "delta": 11.833,
+      "row": "avg_mph",
+      "tone": "better"
+    },
+    {
+      "a": 179.67,
+      "b": 227.189,
+      "delta": 47.519,
+      "row": "distance_m",
+      "tone": "same"
+    },
+    {
+      "a": 0.0,
+      "b": 0.0,
+      "delta": 0.0,
+      "row": "crashes",
+      "tone": "same"
+    },
+    {
+      "a": 0.0,
+      "b": 45.01,
+      "delta": 45.01,
+      "row": "apart_max",
+      "tone": "same"
+    },
+    {
+      "a": 0.0,
+      "b": 5.662,
+      "delta": 5.662,
+      "row": "apart_mean",
+      "tone": "same"
+    }
+  ],
+  "sectors": [
+    {
+      "a": 3.0,
+      "b": 2.4,
+      "sector": 1
+    },
+    {
+      "a": 3.0,
+      "b": 2.4,
+      "sector": 2
+    },
+    {
+      "a": 3.0,
+      "b": 2.4,
+      "sector": 3
+    }
+  ]
+}

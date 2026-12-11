@@ -160,7 +160,7 @@ mod tests {
         let grade = |d: &mut super::Drivetrain, shown: f32| {
             let mut d = d.clone();
             d.shown_rpm = Some(shown);
-            d.shift(&h, true);
+            d.shift(&h, d.target_gear, true);
             d.shift_bonus
         };
         // The engine leads the shown rpm while revving: the light follows
@@ -476,6 +476,28 @@ pub struct LaunchTimes {
 /// type index past the tables reads 0 (the game reads on into the next
 /// table), gears past the car's read ratio 0.
 pub fn launch_times(h: &Handling, type_index: usize) -> LaunchTimes {
+    launch_run(h, type_index, |_| {})
+}
+
+/// One step of the standing start [`launch_run`] walks, after the step's push is applied.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LaunchStep {
+    /// Seconds since the start (the sum of the 1/60 s steps, before the type factors).
+    pub t: f32,
+    /// Speed, m/s, and distance, m.
+    pub v: f32,
+    pub x: f32,
+    /// The gear in the game's own numbering (0 reverse, 1 neutral, 2 first).
+    pub gear: usize,
+    /// The engine's rpm this step was worked out at.
+    pub rpm: f32,
+    /// The step was a shift step (no push).
+    pub shifting: bool,
+}
+
+/// [`launch_times`] with a look at every step: `visit` is called once per 1/60 s step, after it, in the order the
+/// game's loop walks them. The loop and its figures are the ones `launch_times` returns.
+pub fn launch_run(h: &Handling, type_index: usize, mut visit: impl FnMut(&LaunchStep)) -> LaunchTimes {
     const H: f32 = 1.0 / 60.0;
     let g = &h.gearbox;
     let split = g.rear_split;
@@ -492,11 +514,14 @@ pub fn launch_times(h: &Handling, type_index: usize) -> LaunchTimes {
         let ratio = g.ratios.get(gear).copied().unwrap_or(0.0);
         let inverse_radius = 1.0 / radius;
         let rpm = inverse_radius * v * ratio * final_drive * 9.549_304;
+        let step_gear = gear;
+        let mut shift_step = false;
         let push = if shifting || -100.0 + up.get(gear).copied().unwrap_or(0.0) > rpm {
             shifting = false;
             h.engine.torque.at(rpm) * ratio * final_drive * inverse_radius / h.mass
         } else {
             shifting = true;
+            shift_step = true;
             clutch += if out_stroke { -3.0 } else { 1.5 } * H;
             if clutch > 0.0 {
                 if clutch >= 1.0 {
@@ -515,6 +540,7 @@ pub fn launch_times(h: &Handling, type_index: usize) -> LaunchTimes {
         let dv = (push - v * h.drag * v / h.mass) * H;
         x += (0.5 * dv + v) * H;
         v += dv;
+        visit(&LaunchStep { t, v, x, gear: step_gear, rpm, shifting: shift_step });
         if out.zero_60 == 0.0 && v * 2.237 >= 60.0 {
             out.zero_60 = t * f60;
         }

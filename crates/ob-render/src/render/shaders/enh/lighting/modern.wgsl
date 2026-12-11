@@ -273,8 +273,14 @@ fn ml_relight(p: vec3<f32>, bake: vec3<f32>, ng_in: vec3<f32>, n_in: vec3<f32>, 
     if dot(ng, v) < 0.0 { ng = -ng; }
     var n = n_in * inverseSqrt(max(dot(n_in, n_in), 1e-20));
     if dot(n, v) < 0.0 { n = -n; }
-    let wet = frame.wet.x > 0.5;
-    var rough = select(mix(ML_ROUGH_DRY, ML_ROUGH_BOLD, P.s), ML_ROUGH_WET, wet);
+    // (Not wet under the game's cover zones, as the road: `wet_cover`.)
+    var wet_open = 0.0;
+    if frame.wet.x > 0.5 {
+        wet_open = 1.0 - wet_cover(p);
+    }
+    let wet = wet_open > 0.0;
+    let rough_dry = mix(ML_ROUGH_DRY, ML_ROUGH_BOLD, P.s);
+    var rough = mix(rough_dry, ML_ROUGH_WET, wet_open);
     var f0 = 0.04;
     if g_surface.on > 0.5 {
         rough = g_surface.rough;

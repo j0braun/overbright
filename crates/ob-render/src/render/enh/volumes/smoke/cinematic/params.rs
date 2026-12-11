@@ -9,7 +9,11 @@ pub fn active(tier: u8) -> bool {
 }
 
 /// The Cinematic tier's constants (inferred, by eye against the clone's
-/// Original and Ultra frames; no native reference exists).
+/// Original and Ultra frames). The timing follows the native road smoke
+/// (docs/notes/graphics/smoke.md "Cinematic smoke timing against the
+/// original"): a billow's opacity runs the native colour curve over the
+/// native life (visible within 0.3 s, gone 3–4 s after its birth), only
+/// a short tail beyond it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Params {
     /// Billows per native smoke birth (plus one haze puff).
@@ -36,18 +40,27 @@ pub struct Params {
 
 pub const CINEMATIC: Params = Params {
     billows: 3,
-    size: 0.8,
-    linger: 1.9,
+    size: 0.6,
+    linger: 1.15,
     alpha: 1.5,
-    growth: 0.22,
-    haze_size: 1.3,
-    haze_life: 3.2,
+    growth: 0.12,
+    haze_size: 1.0,
+    haze_life: 1.6,
     haze_alpha: 0.18,
-    haze_growth: 0.45,
+    haze_growth: 0.25,
     pool: 32768,
     lamps: 16,
     turbulence: 2.2,
 };
+
+/// The far-field billboards' light and opacity gains (the smoke outside
+/// the volume's grid): about as bright and as dense as the volumetric
+/// smoke, so the hand-over shows no step (the same puffs drawn both ways
+/// on the drift bench: the smoke's mean lift over the bare scene 33.7 vs
+/// 30.8, ungained 67; docs/notes/graphics/smoke.md "Cinematic smoke timing
+/// against the original").
+pub const FAR_LIGHT: f32 = 0.75;
+pub const FAR_OPACITY: f32 = 0.55;
 
 /// What the shared [`Feeder`] needs (its `linger` bounds how long the
 /// last puff lives: the haze's life).

@@ -101,6 +101,8 @@ fn every_chord_the_studio_page_names_exists_in_the_code() {
     known.push_str(" Shift+↑ Shift+← Shift+→ Ctrl+A Ctrl+C Ctrl+V");
     // The Strings tab's Add language and Add string (`shell.rs`, `keymap::LOCAL`).
     known.push_str(" Ctrl+Shift+L Ctrl+Shift+N");
+    // World's Streaming tab (`shell.rs`, `keymap::LOCAL`).
+    known.push_str(" Ctrl+Shift+J");
     // Copy, cut and paste in every text field (`clip.rs`).
     known.push_str(" Ctrl+X Shift+Insert");
     // Looks' Repaint from blank and Pick in the 3D view (`shell.rs`).
@@ -153,4 +155,43 @@ fn every_studio_flag_and_workspace_is_in_the_usage_block_both_ways() {
         let n = w.name().to_ascii_lowercase();
         assert!(line.contains(&n), "the --workspace list does not name `{n}`");
     }
+}
+
+/// The page says how the keys are set and where they are kept, and every Settings row is in its table.
+#[test]
+fn the_settings_section_for_keys_and_pads_is_documented() {
+    let doc = doc();
+    assert!(doc.contains("Settings ▸ Keys and pads"));
+    assert!(doc.contains("`[keys]` and `[pads]`"));
+    assert!(doc.contains("| Keys and pads | Change… |"));
+    // The map editor's commands and the page commands' pad buttons are in the section, and the docs say where the
+    // keys as set show up.
+    let flat = doc.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(!flat.contains("not rebindable yet"));
+    for what in ["the map editor's (the tools", "A page's command can have a pad button too", "Help ▸ Controls, the legend row"] {
+        assert!(flat.contains(what), "studio.md says: {what}");
+    }
+    for c in crate::studio::keymap::EDITOR {
+        assert!(doc_mentions_editor_command(&flat, c.id), "{} is described in the section", c.id);
+    }
+    let editor_doc = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/modding/map-editor.md")).unwrap();
+    assert!(editor_doc.contains("Settings ▸ Keys and pads") && editor_doc.contains("show the keys as set"));
+}
+
+/// The section's words for each editor command (its list of what can change).
+fn doc_mentions_editor_command(doc: &str, id: &str) -> bool {
+    let words: &[&str] = match id {
+        "editor.frame" => &["Frame the selection"],
+        "editor.top" | "editor.fit" => &["the top view and its fit"],
+        "editor.hide" | "editor.isolate" | "editor.show_all" => &["Hide, Isolate and Show all"],
+        "editor.collision" => &["the collision layer"],
+        "editor.snap" => &["the snap mode"],
+        "editor.wall" | "editor.ground" => &["Draw wall and Draw ground"],
+        "editor.drop" => &["Drop to the ground"],
+        "editor.delete" => &["Delete"],
+        "editor.prev_checkpoint" | "editor.next_checkpoint" => &["the previous and next checkpoint"],
+        "editor.play" => &["Play / pause"],
+        _ => &[],
+    };
+    !words.is_empty() && words.iter().all(|w| doc.contains(w))
 }

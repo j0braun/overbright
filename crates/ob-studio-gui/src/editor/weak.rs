@@ -175,7 +175,12 @@ pub fn save(p: Pref) {
     }
     if let Err(e) = std::fs::write(
         &f,
-        format!("{}{}", to_text(p), crate::studio::access::to_text(&crate::studio::access::current())),
+        format!(
+            "{}{}{}",
+            to_text(p),
+            crate::studio::access::to_text(&crate::studio::access::current()),
+            crate::studio::bindings::save_text()
+        ),
     ) {
         log::warn!("studio: could not save {}: {e}", f.display());
     }

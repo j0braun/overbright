@@ -153,9 +153,12 @@ pub static MODEL: &[RowModel] = &[
     m(RowId::PadSaturation, Controller, Enhanced, Live),
     m(RowId::PadSteerCurve, Controller, Enhanced, Live),
     m(RowId::PadRumble, Controller, Enhanced, Live),
+    m(RowId::PadKbSteer, Controller, Enhanced, Live),
     m(RowId::PadPauseOnDisconnect, Controller, Enhanced, Live),
     m(RowId::PadSafeBind, Controller, Utility, Live),
     m(RowId::PadSticksQuit, Controller, Utility, Live),
+    m(RowId::PadPauseControls, Controller, Utility, Live),
+    m(RowId::PadStickShift, Controller, Enhanced, Live),
     m(RowId::ListsOpenInstalled, GameplayAccessibility, Enhanced, Live),
     m(RowId::OutrunVariety, GameplayAccessibility, Enhanced, Live),
     m(RowId::TrafficDensity, GameplayAccessibility, Enhanced, NextLoad("free roam")),
@@ -170,6 +173,7 @@ pub static MODEL: &[RowModel] = &[
     // Packs.
     m(RowId::HdUi, Packs, Enhanced, Restart),
     m(RowId::ReloadPacks, Packs, Utility, Live),
+    m(RowId::OwnMusic, Packs, Enhanced, Live),
     m(RowId::TexturePack, Packs, Enhanced, NextLoad("the city or a car")),
     m(RowId::GenerateTexturePack, Packs, Utility, Live),
 ];

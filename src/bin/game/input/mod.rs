@@ -6,10 +6,12 @@ mod hydraulics;
 mod keys;
 pub(crate) mod mouse;
 mod pads;
+mod pairs;
 mod queue;
 mod replay_keys;
 
 pub(crate) use keys::*;
+pub(crate) use pairs::{Edge, Pairs};
 pub(crate) use queue::{InputEvent, InputQueue};
 
 /// Whether a force-feedback device is attached (0x5B8250 asks the input

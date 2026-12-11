@@ -420,7 +420,21 @@ impl Game {
     /// The parts browsers (and UI_ICEMAIN's custom gauge preview).
     fn parts_quads(&self, b: &PartsBrowser, now: f32) -> Vec<Quad> {
         let profile = self.profile.as_ref();
-        let mut quads = b.quads(&self.game_data.assets, profile, now);
+        let mut quads = match b.leaving() {
+            // A Back's FORWARD on the Event Handler: its broadcast fades the
+            // screen's objects and the strip's clones (the list's overlay
+            // runs its own, `PartsBrowser::quads`).
+            Some(start) => ob_menus::frontend::with_dim_scripts(
+                b.package,
+                &[ob_menus::frontend::EVENT_HANDLER],
+                &[],
+                (ob_menus::frontend::screens::FORWARD_SCRIPT, 0),
+                now - start,
+                None,
+                || b.quads(&self.game_data.assets, profile, now),
+            ),
+            None => b.quads(&self.game_data.assets, profile, now),
+        };
         // The Custom Gauges overlay's UI_ChooseCustomHUD: the
         // selected gauge's preview (0x548D30 sets 0x839BF0 to its
         // HUDINDEX; 0x5644E0 on 0xC98356BA → 0x549010).

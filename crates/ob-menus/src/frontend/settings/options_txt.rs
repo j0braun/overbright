@@ -36,6 +36,7 @@ impl Settings {
             custom: all.custom,
             custom_raised: all.custom_raised,
             keys: all.keys,
+            key_labels: all.key_labels,
             enh: all.enh,
             overlay: all.overlay,
             ..Settings::default()
@@ -118,6 +119,12 @@ impl Settings {
                         && c < 2
                     {
                         s.keys[r][c] = value.to_string();
+                    }
+                }
+                // "key_label <name> <what the layout prints>"
+                "key_label" => {
+                    if let Some((k, label)) = value.split_once(' ') {
+                        s.key_labels.insert(k.to_string(), label.to_string());
                     }
                 }
                 k if k.starts_with("qr.") => {
@@ -249,6 +256,9 @@ impl Settings {
             for (c, k) in pair.iter().enumerate() {
                 out += &format!("key.{r}.{c} {k}\n");
             }
+        }
+        for (k, label) in self.key_labels.iter().filter(|(k, _)| self.keys.iter().flatten().any(|b| b == *k)) {
+            out += &format!("key_label {k} {label}\n");
         }
         // The Enhancements page's values that are not native.
         self.enh.write(&mut out);

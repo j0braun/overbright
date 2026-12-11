@@ -65,6 +65,7 @@ pub fn request(name: &str, a: &BTreeMap<String, Value>, map: &MapMod, dir: &Path
         "props.delete" => op("delete", a, &["key"]),
         "props.reset" => op("reset", a, &["key"]),
         "props.drop" => op("drop_to_ground", a, &["key"]),
+        "props.stream" => op("stream_with", a, &["key", "section"]),
         "props.swap" => op("swap_texture", a, &["key", "from", "to"]),
         "props.tint" => op("tint_prop", a, &["key", "tint"]),
         "props.look.reset" => op("revert_look", a, &["key"]),

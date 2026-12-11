@@ -2160,7 +2160,14 @@ drivetrain at +0x4C and the tuning block at +0x54.
     back to automatic (vt+0x30) and the gas is the pedal, clamped to 0..1.
   * Pedal conflicts (0x5ABC00): gas over brake (with the handbrake under
     the gas) clears a brake and a handbrake under 0.5; otherwise a gas
-    under 0.5 is cleared.
+    under 0.5 is cleared, and the cleared value is written back to the
+    input block (0x5EB900 / 0x5EB910 / 0x5EB920). The check is skipped
+    when the car is in neutral (car +0x434 = 1, 0x5ABC17) and in URL
+    events (0x89E7E2, 0x890100, 0x890110), so on the start line, in
+    neutral under the hold's full brake, a gas under half travel still
+    reaches the engine, and in the frames after the green until first gear
+    is in a resting brake of 1/255 is not cleared (**traced**; **observed**
+    under Wine, see "Drag gas in neutral" in career-2.md).
   * The engine's throttle (+0x78): 0 up to 0.15; a pedal under 0.5 in a
     forward gear under 3000 rpm gives 0.5; else the pedal.
   * An e-brake timer (+0x2BC) forces gas 0 and handbrake 1 above 20 mph

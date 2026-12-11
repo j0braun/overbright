@@ -213,7 +213,7 @@ mod tests {
             position: was.w_axis.truncate() + Vec3::new(dx, 0.0, 0.0),
             rotation: Mat3::from_rotation_z(0.3),
         };
-        let added = PropEdit::Add {
+        let added = PropEdit::Add { section: None,
             id: "a1".into(),
             region: region.clone(),
             solid,
@@ -378,7 +378,7 @@ mod tests {
             (d.region.clone(), solid, Vec3::new(spot.x, spot.y, z))
         };
         let added = MapMod {
-            props: vec![PropEdit::Add { id: "p1".into(), region, solid: solid.clone(), position: spot, rotation: Mat3::IDENTITY }],
+            props: vec![PropEdit::Add { section: None, id: "p1".into(), region, solid: solid.clone(), position: spot, rotation: Mat3::IDENTITY }],
             ..base.clone()
         };
         let knocked = |game: &mut Game| {

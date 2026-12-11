@@ -250,8 +250,11 @@ pub struct CarState {
     /// 0x5A5C30 runs at the end of every force pass while mover +0x84 is
     /// set): see [`CarState::set_hold`].
     pub(super) hold: Option<Hold>,
-    /// A gear the player's input asks for once (+0x1E4 written by the
-    /// input's vt+0x30, 0x407310: first gear, 2, with a manual gearbox).
+    /// The player's gear request with a manual gearbox (+0x1E4: the shift
+    /// keys', or first gear, 2, from the input's vt+0x30, 0x407310). It
+    /// stays, and the gearbox gets it every frame (0x5ABDC0): 0x5AA970
+    /// leaves out one for the gear the car is still in, so it counts once
+    /// the change under way is done. None: the gearbox's target gear.
     pub gear_request: Option<usize>,
     /// Yaw-torque limit this frame, kN·m; 0 = none (rigid body +0x200).
     pub yaw_limit: f32,
@@ -664,7 +667,18 @@ impl CarState {
         let shown = self.shown_rpm;
         let drivetrain = self.drivetrain.get_or_insert_with(|| Drivetrain::new(h));
         drivetrain.shown_rpm = Some(shown);
-        drivetrain.shift(h, up);
+        // The pedals' reverse is request 0 (the shift keys do nothing), the
+        // race start's hold neutral (0x41E38F, every frame).
+        let request = if self.held {
+            ob_assets::handling::NEUTRAL
+        } else if self.reverse_requested {
+            0
+        } else {
+            self.gear_request.unwrap_or(drivetrain.target_gear)
+        };
+        if let Some(gear) = drivetrain.shift(h, request, up) {
+            self.gear_request = Some(gear);
+        }
     }
 
     pub fn forward(&self) -> Vec3 {
@@ -684,6 +698,7 @@ impl CarState {
         {
             d.gear = m.gear;
             d.target_gear = m.gear;
+            self.gear_request = None;
             d.engine_w = m.rpm / ob_assets::handling::RPM_PER_RAD_S;
         }
     }

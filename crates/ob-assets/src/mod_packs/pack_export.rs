@@ -203,6 +203,11 @@ pub fn export_dir(
     if let Some(t) = &hud {
         files.push((crate::hud_layout::FILE.to_string(), t.clone().into_bytes()));
     }
+    // The engine sounds the mod carries (Studio's Browser, Engine sounds): its recordings with their GINs and its
+    // assignment, the format's own files, kept when they read (audio.md §3.3).
+    let audio = engine_sound_files(dir);
+    let has_audio = !audio.is_empty();
+    files.extend(audio);
     let textures = files.iter().filter(|f| f.0.contains("/textures/images/")).count();
     let mut contents = Vec::new();
     if !map.props.is_empty() || !map.collision.is_empty() {
@@ -216,6 +221,9 @@ pub fn export_dir(
     }
     if hud.is_some() {
         contents.push("ui");
+    }
+    if has_audio {
+        contents.push("audio");
     }
     let (origin, share_as) = if !derived.is_empty() {
         ("from-game-files", "local-only")
@@ -234,7 +242,7 @@ pub fn export_dir(
             origin,
             share: share_as,
             contents,
-            affects_play: !map.props.is_empty() || !map.races.is_empty() || !map.collision.is_empty(),
+            affects_play: !map.props.is_empty() || !map.races.is_empty() || !map.collision.is_empty() || has_audio,
             files,
             provenance,
         },
@@ -242,4 +250,24 @@ pub fn export_dir(
         base,
         o,
     )
+}
+
+/// The mod folder's engine-sound files that read (`ob_asset_format::engine_sounds`): each recording's TOML and GIN
+/// and the assignment, by logical path. A file that does not read is left out (Studio's checks name it).
+fn engine_sound_files(dir: &Path) -> Vec<(String, Vec<u8>)> {
+    use ob_asset_format::engine_sounds as es;
+    let (loaded, _) = es::load(&[(String::new(), dir.to_path_buf())]);
+    let mut out = Vec::new();
+    for (_, r, gin) in &loaded.recordings {
+        if let (Ok(t), Ok(g)) = (std::fs::read(dir.join(es::RECORDINGS_DIR).join(format!("{}.toml", r.name))), std::fs::read(gin)) {
+            out.push((format!("{}/{}.toml", es::RECORDINGS_DIR, r.name), t));
+            out.push((format!("{}/{}", es::RECORDINGS_DIR, r.file), g));
+        }
+    }
+    if !loaded.assignments.is_empty()
+        && let Ok(t) = std::fs::read(dir.join(es::ASSIGNMENT_FILE))
+    {
+        out.push((es::ASSIGNMENT_FILE.to_string(), t));
+    }
+    out
 }

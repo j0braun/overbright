@@ -3,9 +3,13 @@
 //! pads of Steam Input, 28DE:11FF) are read through XInput slots 0–3, the
 //! path such virtual pads are made for; Windows.Gaming.Input (gilrs) keeps
 //! every other device (wheels, PlayStation and Switch pads, generic pads).
-//! A device both list is attached once, through XInput: a Windows.Gaming.Input
-//! pad with the vendor / product id of a connected XInput slot is left out,
-//! one for each such slot (Steam's virtual pads all share 28DE:11FF).
+//! A device both list is attached once, through XInput: for each connected
+//! XInput slot one Windows.Gaming.Input pad is left out ([`same_pads`]). The
+//! ids alone cannot tell: they agree for Xbox 360 pads and Steam's virtual
+//! pads, but Windows gives every Xbox One / Series pad the driver's own id
+//! (045E:02FF) on its HID side while Windows.Gaming.Input names the real one
+//! (SDL says so; **observed** on Windows 11: one wired pad of another maker
+//! is 045E:02FF in its XInput slot, 20D6:2035 in Windows.Gaming.Input).
 //!
 //! An empty slot is asked again only every [`RECHECK`] (XInputGetState is
 //! slow on an empty slot). A slot's ids come from XInputGetCapabilitiesEx
@@ -214,30 +218,66 @@ impl SlotReader {
         true
     }
 
-    /// The other backend's pads (id, vendor, product) the connected slots
-    /// stand for ([`hidden`]).
-    pub fn hidden(&self, others: &[(usize, u16, u16)]) -> Vec<usize> {
+    /// The other backend's pads the connected slots stand for, each with
+    /// its slot's pad id ([`same_pads`]).
+    pub fn same_pads(&self, others: &[OtherPad]) -> Vec<(usize, usize)> {
         let slots: Vec<_> = self.pads().map(|s| (s.info.vid, s.info.pid, s.known_ids)).collect();
-        hidden(others, &slots)
+        let ids: Vec<_> = self.pads().map(|s| s.info.id).collect();
+        same_pads(others, &slots).into_iter().map(|(id, slot)| (id, ids[slot])).collect()
+    }
+
+    /// The other backend's pads left out ([`SlotReader::same_pads`]).
+    pub fn hidden(&self, others: &[OtherPad]) -> Vec<usize> {
+        self.same_pads(others).into_iter().map(|p| p.0).collect()
     }
 }
 
-/// The Windows.Gaming.Input pads (id, vendor, product) left out because an
-/// XInput slot (vendor, product, ids known) reads the same device: one per
-/// slot with the same ids (a slot with assumed ids takes an Xbox-class
-/// pad, vendor 045E or Steam's virtual pad).
-pub fn hidden(wgi: &[(usize, u16, u16)], slots: &[(u16, u16, bool)]) -> Vec<usize> {
-    let mut out = Vec::new();
-    for &(vid, pid, known) in slots {
-        let free = |p: &&(usize, u16, u16)| !out.contains(&p.0);
-        let xbox = |p: &&(usize, u16, u16)| p.1 == 0x045E || (p.1, p.2) == STEAM_VIRTUAL;
-        let pick = wgi
-            .iter()
-            .filter(free)
-            .find(|p| (p.1, p.2) == (vid, pid))
-            .or_else(|| if known { None } else { wgi.iter().filter(free).find(xbox) });
-        if let Some(p) = pick {
-            out.push(p.0);
+/// A pad of the other backend (Windows.Gaming.Input through gilrs).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OtherPad {
+    pub id: usize,
+    pub vid: u16,
+    pub pid: u16,
+    /// Windows.Gaming.Input has it as a Gamepad, as it has every XInput
+    /// device (gilrs gives exactly these the nil GUID).
+    pub gamepad: bool,
+}
+
+impl OtherPad {
+    pub fn new(id: usize, vid: u16, pid: u16, uuid: [u8; 16]) -> OtherPad {
+        OtherPad { id, vid, pid, gamepad: uuid == [0; 16] }
+    }
+}
+
+/// The Windows.Gaming.Input pads that are the same device as an XInput
+/// slot (vendor, product, ids known), each with the slot's place in
+/// `slots`: at most one per slot. The surest matches of all slots go
+/// first, so that a looser one never takes another slot's pad:
+/// 1. the same ids;
+/// 2. a Gamepad of the same vendor (an Xbox One / Series pad under the
+///    driver's id on one side and its own on the other);
+/// 3. an Xbox-class pad (vendor 045E, or Steam's virtual pad for a slot
+///    with assumed ids);
+/// 4. any other Gamepad (another maker's Xbox pad under the driver's id),
+///    but none of a vendor whose pads are no XInput devices themselves
+///    (Sony, Nintendo): such a pad is another player's.
+pub fn same_pads(wgi: &[OtherPad], slots: &[(u16, u16, bool)]) -> Vec<(usize, usize)> {
+    type Rule = fn(&OtherPad, (u16, u16, bool)) -> bool;
+    const RULES: [Rule; 4] = [
+        |p, s| (p.vid, p.pid) == (s.0, s.1),
+        |p, s| p.gamepad && p.vid == s.0,
+        |p, s| (p.vid == 0x045E && (p.gamepad || !s.2)) || (!s.2 && (p.vid, p.pid) == STEAM_VIRTUAL),
+        |p, _| p.gamepad && !matches!(p.vid, 0x054C | 0x057E),
+    ];
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    for rule in RULES {
+        for (n, &slot) in slots.iter().enumerate() {
+            if out.iter().any(|o| o.1 == n) {
+                continue;
+            }
+            if let Some(p) = wgi.iter().find(|p| !out.iter().any(|o| o.0 == p.id) && rule(p, slot)) {
+                out.push((p.id, n));
+            }
         }
     }
     out
@@ -274,6 +314,8 @@ pub struct Merged {
     wgi_pads: Vec<PadInfo>,
     /// The pads reported connected.
     reported: Vec<usize>,
+    /// The device list as last logged ([`Merged::list`]).
+    listed: String,
     buf: Vec<Note>,
     read_buf: Vec<(usize, PadInputs)>,
 }
@@ -285,14 +327,37 @@ impl Merged {
             reader: SlotReader::new(slots),
             wgi_pads: Vec::new(),
             reported: Vec::new(),
+            listed: String::new(),
             buf: Vec::new(),
             read_buf: Vec::new(),
         }
     }
 
+    fn same(&self) -> Vec<(usize, usize)> {
+        let others: Vec<_> = self.wgi_pads.iter().map(|p| OtherPad::new(p.id, p.vid, p.pid, p.uuid)).collect();
+        self.reader.same_pads(&others)
+    }
+
+    /// Every device the two list and which are left out as a copy of
+    /// which (the log's line, also in the support file).
+    fn list(&self) -> String {
+        let same = self.same();
+        let mut out: Vec<String> = Vec::new();
+        for s in self.reader.pads() {
+            out.push(format!("{} {:04x}:{:04x}", s.info.path, s.info.vid, s.info.pid));
+        }
+        for p in &self.wgi_pads {
+            let class = if p.uuid == [0; 16] { "Gamepad" } else { "other class" };
+            let copy = same.iter().find(|s| s.0 == p.id).map_or(String::new(), |s| {
+                format!(", left out: the same controller as XInput slot {}", s.1 - ID_BASE)
+            });
+            out.push(format!("{} {:?} {:04x}:{:04x} ({class}{copy})", p.path, p.name, p.vid, p.pid));
+        }
+        if out.is_empty() { "none".into() } else { out.join("; ") }
+    }
+
     fn visible(&self) -> Vec<PadInfo> {
-        let others: Vec<_> = self.wgi_pads.iter().map(|p| (p.id, p.vid, p.pid)).collect();
-        let hidden = self.reader.hidden(&others);
+        let hidden: Vec<usize> = self.same().into_iter().map(|s| s.0).collect();
         let mut v: Vec<PadInfo> = self.reader.pads().map(|s| s.info.clone()).collect();
         v.extend(self.wgi_pads.iter().filter(|p| !hidden.contains(&p.id)).cloned());
         v
@@ -306,6 +371,7 @@ impl Backend for Merged {
         } else {
             std::thread::sleep(wait);
         }
+        let mut changed = !self.buf.is_empty();
         for n in self.buf.drain(..) {
             match n {
                 Note::Connected(p) => {
@@ -315,10 +381,23 @@ impl Backend for Merged {
                 Note::Disconnected(id) => self.wgi_pads.retain(|e| e.id != id),
             }
         }
-        self.reader.poll(Instant::now());
+        changed |= !self.reader.poll(Instant::now()).is_empty();
+        if changed {
+            let list = self.list();
+            if list != self.listed {
+                log::warn!("pads: devices: {list}");
+                self.listed = list;
+            }
+        }
         let now = self.visible();
         for id in self.reported.clone() {
             if !now.iter().any(|p| p.id == id) {
+                // A pad that stops being reported (unplugged, or left out
+                // as the copy of an XInput slot) is no longer asked for
+                // rumble: its motors must not keep the last value.
+                if let Some(w) = self.wgi.as_mut() {
+                    w.rumble(id, 0.0, 0.0);
+                }
                 notes.push(Note::Disconnected(id));
                 self.reported.retain(|e| *e != id);
             }
@@ -506,6 +585,95 @@ mod tests {
         }
     }
 
+    /// A fake Windows.Gaming.Input that also records the rumble it is asked.
+    struct RecWgi {
+        inner: Wgi,
+        rumble: Arc<Mutex<Vec<(usize, f32, f32)>>>,
+    }
+
+    impl Backend for RecWgi {
+        fn step(&mut self, w: Duration, notes: &mut Vec<Note>) {
+            self.inner.step(w, notes);
+        }
+        fn read(&mut self, out: &mut Vec<(usize, PadInputs)>) {
+            self.inner.read(out);
+        }
+        fn rumble(&mut self, id: usize, strong: f32, weak: f32) {
+            self.rumble.lock().unwrap().push((id, strong, weak));
+        }
+    }
+
+    /// Rumble through the whole host on Windows' two backends: a controller
+    /// both list is rumbled through its XInput slot only (never the hidden
+    /// Windows.Gaming.Input copy), a Windows.Gaming.Input pad of its own
+    /// (a PlayStation pad) through that, and a copy that gets hidden after
+    /// it was rumbled is stopped.
+    #[test]
+    fn rumble_reaches_the_shown_pad_not_the_hidden_copy() {
+        use crate::pad::host::Host;
+        let slots = Fake::default();
+        let (pads, xrumble) = (slots.pads.clone(), slots.rumble.clone());
+        let wrumble = Arc::new(Mutex::new(Vec::new()));
+        let list = Arc::new(Mutex::new(vec![wgi_pad(0, 0x045E, 0x02FF), wgi_pad(1, 0x054C, 0x09CC)]));
+        let (l2, w2) = (list.clone(), wrumble.clone());
+        let make: crate::pad::worker::Make = Box::new(move || {
+            Some(Box::new(Merged::new(
+                Some(Box::new(RecWgi { inner: Wgi { pads: l2, shown: Vec::new() }, rumble: w2 })),
+                Box::new(slots),
+            )) as Box<dyn Backend>)
+        });
+        let mut h = Host::with_backend(make, Arc::new(|_| None), Duration::from_secs(3));
+        h.set_options(ob_settings::pad::extras::PadOptions { rumble: 100, ..Default::default() });
+        let wait = |h: &mut Host, n: usize| {
+            let t = Instant::now();
+            while h.devices.len() != n && t.elapsed() < Duration::from_secs(5) {
+                h.poll(0.0);
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            assert_eq!(h.devices.len(), n);
+        };
+        // The Xbox pad is only in Windows.Gaming.Input so far: it is shown
+        // and rumbled there.
+        wait(&mut h, 2);
+        h.set_rumble(1.0, 0.5);
+        let t = Instant::now();
+        while wrumble.lock().unwrap().len() < 2 && t.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let mut got = wrumble.lock().unwrap().clone();
+        got.sort_by_key(|g| g.0);
+        assert_eq!(got, [(0, 1.0, 0.5), (1, 1.0, 0.5)]);
+        // Its XInput slot appears: the copy is left out, and stopped.
+        wrumble.lock().unwrap().clear();
+        pads.lock().unwrap()[0] = Some((XPad::default(), Some((0x045E, 0x02FF))));
+        let t = Instant::now();
+        while !wrumble.lock().unwrap().contains(&(0, 0.0, 0.0)) && t.elapsed() < Duration::from_secs(5) {
+            h.poll(0.0);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert!(wrumble.lock().unwrap().contains(&(0, 0.0, 0.0)), "the left-out copy is stopped");
+        // From now on the slot gets the motors and the copy nothing.
+        let t = Instant::now();
+        while !h.devices.iter().any(|d| matches!(d.source, crate::pad::host::Source::Gilrs(id) if id == ID_BASE))
+            && t.elapsed() < Duration::from_secs(5)
+        {
+            h.poll(0.0);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        wrumble.lock().unwrap().clear();
+        h.set_rumble(0.25, 1.0);
+        let t = Instant::now();
+        while xrumble.lock().unwrap().is_empty() && t.elapsed() < Duration::from_secs(5) {
+            h.poll(0.0);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(xrumble.lock().unwrap().contains(&(0, 16384, 65535)), "{:?}", xrumble.lock().unwrap());
+        let w = wrumble.lock().unwrap().clone();
+        assert!(w.iter().all(|g| g.0 == 1), "only the PlayStation pad besides the slot: {w:?}");
+        assert!(w.contains(&(1, 0.25, 1.0)));
+    }
+
     fn connected(notes: &[Note]) -> Vec<usize> {
         notes.iter().filter_map(|n| if let Note::Connected(p) = n { Some(p.id) } else { None }).collect()
     }
@@ -622,6 +790,58 @@ mod tests {
             panic!()
         };
         assert_eq!((p.vid, p.pid), FALLBACK_IDS);
+    }
+
+    /// A pad whose ids differ between XInput and Windows.Gaming.Input (an
+    /// Xbox One / Series pad under the driver's 045E:02FF, a pad of another
+    /// maker) is attached once; the log's list names the copy.
+    #[test]
+    fn a_pad_with_two_ids_is_attached_once() {
+        for (slot, wgi) in [
+            ((0x045E, 0x02FF), (0x045E, 0x0B12)),
+            ((0x045E, 0x0B12), (0x045E, 0x02FF)),
+            ((0x045E, 0x0000), (0x045E, 0x02A1)),
+            // The pad of #536, as its log names it.
+            ((0x045E, 0x02FF), (0x20D6, 0x2035)),
+            ((0x2DC8, 0x310B), (0x045E, 0x028E)),
+        ] {
+            let slots = Fake::default();
+            slots.pads.lock().unwrap()[0] = Some((XPad::default(), Some(slot)));
+            let list = Arc::new(Mutex::new(vec![wgi_pad(0, wgi.0, wgi.1)]));
+            let mut m = Merged::new(Some(Box::new(Wgi { pads: list, shown: Vec::new() })), Box::new(slots));
+            let mut notes = Vec::new();
+            m.step(Duration::ZERO, &mut notes);
+            assert_eq!(connected(&notes), [ID_BASE], "slot {slot:04x?}, WGI {wgi:04x?}");
+            assert!(m.listed.contains("XInput slot 0 (Xbox-class pad)"), "{}", m.listed);
+            assert!(m.listed.contains("(Gamepad, left out: the same controller as XInput slot 0)"), "{}", m.listed);
+        }
+    }
+
+    /// One pad is left out per slot, the surest matches first; another
+    /// player's pads stay.
+    #[test]
+    fn other_players_pads_stay() {
+        let pad = |id, vid, pid| OtherPad::new(id, vid, pid, [0; 16]);
+        let other = |id, vid, pid| OtherPad::new(id, vid, pid, [1; 16]);
+        // Two Xbox pads are two slots and two copies, whatever their ids
+        // and order: the first slot's loose match leaves the second its own.
+        let wgi = [pad(0, 0x045E, 0x0B12), pad(1, 0x045E, 0x028E)];
+        assert_eq!(same_pads(&wgi, &[(0x045E, 0x02FF, true), (0x045E, 0x0B12, true)]), [(0, 1), (1, 0)]);
+        assert_eq!(same_pads(&wgi, &[(0x045E, 0x028E, false), (0x045E, 0x0B12, true)]), [(1, 0), (0, 1)]);
+        // One slot hides one pad only.
+        assert_eq!(same_pads(&wgi, &[(0x045E, 0x02FF, true)]).len(), 1);
+        // Pads that are no XInput devices: Sony's and Nintendo's, even as a
+        // Gamepad, and whatever is not one (a wheel, a generic pad).
+        let wgi = [
+            pad(0, 0x054C, 0x0CE6),
+            pad(1, 0x057E, 0x2009),
+            other(2, 0x046D, 0xC24F),
+            other(3, 0x0079, 0x0006),
+            other(4, 0x2DC8, 0x3106),
+        ];
+        assert!(same_pads(&wgi, &[(0x28DE, 0x11FF, true), (0x045E, 0x02FF, true), (0x2DC8, 0x310B, true)]).is_empty());
+        // No slot: nothing is left out.
+        assert!(same_pads(&[pad(0, 0x045E, 0x0B12)], &[]).is_empty());
     }
 
     /// A WGI pad first, its XInput slot a step later: the WGI copy is

@@ -1425,7 +1425,9 @@ The menus are FEng packages: FRONTEND/FrontB.lzc (137), GLOBAL/GlobalB.lzc
   (0x5AC1FB59). The clone draws the selected car turning on black behind the
   screen; the game's lot scene is not built.
 * **World Map** (UI_CareerWorldMap, screen 0x4EE690): a top scroller of
-  the unlocked stages, "Stage %d" (0x0A96B270, 0x4CBF80) on the
+  the finished stages (Stage n while stage records 1..n have +0xFC set,
+  0x500C00; the crib offers the screen from stage 2 on), "Stage %d"
+  (0x0A96B270, 0x4CBF80) on the
   0xC8E97C9C label; a vertical event scroller (MINI_MASTER / EVENT_ICONS, a
   U2_MINI_ICON per event, 0x4E0CE0); five info rows, labels 0x4D2F5C61+
   and data 0x23EAE8B9+; and a map widget (screen +0x1F4; **verified**,

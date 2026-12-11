@@ -1,4 +1,4 @@
-//! The desktop map editor (`overbright-editor`, docs/modding/map-editor.md), a
+//! The map editor (Studio's World and Races workspaces, docs/modding/map-editor.md), a
 //! leaf crate over the lower crates (no dependency on the game library:
 //! scripts/checks/crate_layers.sh refuses it).
 

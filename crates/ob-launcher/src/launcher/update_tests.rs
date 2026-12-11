@@ -164,9 +164,16 @@ fn server(version: &str, bad_sums: bool) -> Arc<FakeHttp> {
 
 /// An old install folder with a program, in a scratch parent.
 fn old_install(s: &Scratch, portable: bool) -> PathBuf {
-    let own = s.path().join("overbright-0.6.2-linux-x86_64");
+    install_in(s, "overbright-0.6.2-linux-x86_64", portable)
+}
+
+/// An old install in a folder called `name`: a program, a file the release replaces, and optionally the portable
+/// marker and data.
+fn install_in(s: &Scratch, name: &str, portable: bool) -> PathBuf {
+    let own = s.path().join(name);
     std::fs::create_dir_all(&own).unwrap();
     std::fs::write(own.join("overbright"), "old").unwrap();
+    std::fs::write(own.join("README.txt"), "old readme").unwrap();
     if portable {
         std::fs::write(own.join("portable.txt"), "").unwrap();
         std::fs::create_dir_all(own.join("data/saves")).unwrap();
@@ -175,120 +182,196 @@ fn old_install(s: &Scratch, portable: bool) -> PathBuf {
     own
 }
 
+/// The game's files in `own`, as the player's own game folder holds them; returns every file with its bytes.
+fn game_files_in(own: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let files: [(&str, &[u8]); 6] = [
+        ("SPEED2.EXE", b"game exe"),
+        ("dinput8.dll", b"dll"),
+        ("_README.txt", b"the game's readme"),
+        ("GLOBAL/GlobalB.lzc", b"global"),
+        ("FRONTEND/FrontB.lzc", b"front"),
+        ("TRACKS/L2RA.bun", b"track"),
+    ];
+    files
+        .iter()
+        .map(|(n, b)| {
+            let p = own.join(n);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, b).unwrap();
+            (p, b.to_vec())
+        })
+        .collect()
+}
+
+fn assert_files(files: &[(PathBuf, Vec<u8>)]) {
+    for (p, b) in files {
+        assert_eq!(&std::fs::read(p).unwrap(), b, "{} changed", p.display());
+    }
+}
+
+/// The names in a folder, sorted.
+fn names(dir: &Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    v.sort();
+    v
+}
+
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod linux {
     use super::*;
+
+    fn staged(own: &Path) -> sw::Staged {
+        sw::stage(&*server("99.0.0", false), &fake_release("99.0.0"), own).unwrap()
+    }
 
     #[test]
     fn a_bad_checksum_installs_nothing() {
         let s = Scratch::new("badsum");
         let own = old_install(&s, false);
+        let before = names(&own);
         let e = sw::stage(&*server("99.0.0", true), &fake_release("99.0.0"), &own).unwrap_err();
         assert!(e.contains("does not match"), "{e}");
-        let left: Vec<_> = std::fs::read_dir(s.path()).unwrap().flatten().map(|e| e.file_name()).collect();
-        assert_eq!(left, [std::ffi::OsString::from("overbright-0.6.2-linux-x86_64")], "no new folder, no leftovers");
-        assert!(!own.join(sw::REPLACED).exists(), "the old folder is untouched");
+        assert_eq!(names(&own), before, "no staging folder, no note: the install is untouched");
+        assert_eq!(names(s.path()), ["overbright-0.6.2-linux-x86_64"], "no new folder anywhere");
     }
 
+    /// The reported case: the install shares its folder with the game, and the folder has any name at all (here the
+    /// game's, with spaces, in a parent folder that also holds other things). The update replaces the program's files
+    /// there; no second install folder appears, and the game's files, the portable data and the player's own files stay.
     #[test]
-    fn the_old_version_stays_until_the_new_one_has_started() {
-        let s = Scratch::new("swap");
-        let own = old_install(&s, true);
-        let staged = sw::stage(&*server("99.0.0", false), &fake_release("99.0.0"), &own).unwrap();
-        let new = staged.dir.clone();
-        assert_eq!(new.parent(), own.parent(), "a sibling");
-        assert!(new.join("overbright").is_file() && own.join("overbright").is_file());
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            assert_eq!(std::fs::metadata(new.join("overbright")).unwrap().permissions().mode() & 0o111, 0o111);
-        }
-        // The portable marker and the data folder come along, the old ones stay.
-        assert!(new.join("portable.txt").is_file());
-        assert_eq!(std::fs::read(new.join("data/saves/profile.sav")).unwrap(), b"my save");
-        assert!(own.join("data/saves/profile.sav").is_file());
+    fn the_update_replaces_the_files_in_place_whatever_the_folder_is_called() {
+        for name in ["Need For Speed Underground 2", "overbright-0.6.2-linux-x86_64", "my install (copy) 1"] {
+            let s = Scratch::new("inplace");
+            std::fs::create_dir_all(s.path().join("Other Games")).unwrap();
+            let own = install_in(&s, name, true);
+            let game = game_files_in(&own);
+            std::fs::write(own.join("my-notes.txt"), "mine").unwrap();
+            let parent_before = names(s.path());
 
-        // The new one's first start, not yet past: nothing is removed.
-        assert_eq!(sw::plan(&new, false), Plan::Nothing);
-        assert_eq!(sw::plan(&own, false), Plan::Nothing, "the old one sees nothing to do");
-        // The game's start was past: the next start removes the old folder, keeping its data.
-        sw::note_started(&new);
-        assert_eq!(sw::plan(&new, false), Plan::RemoveOld { old: own.clone() });
-        sw::finish_remove_old(&new, &[]).unwrap();
-        assert!(!own.join("overbright").exists() && !own.join(sw::REPLACED).exists());
-        assert!(own.join("data/saves/profile.sav").is_file(), "the old data folder is never removed");
-        assert!(new.join("overbright").is_file() && !new.join(sw::PENDING).exists(), "the swap is over");
-        assert_eq!(sw::plan(&new, false), Plan::Nothing);
+            let st = staged(&own);
+            assert!(st.dir.starts_with(own.join(sw::STAGING)), "unpacked inside the install, not beside it");
+            assert_eq!(std::fs::read(own.join("overbright")).unwrap(), b"old", "staging changes nothing yet");
+            let exe = sw::apply(&own, &st).unwrap();
+
+            assert_eq!(exe, own.join("overbright"), "the program to start is the install's own");
+            assert_eq!(std::fs::read(own.join("overbright")).unwrap(), b"#!/bin/sh\n", "the new program");
+            assert_eq!(std::fs::read(own.join("README.txt")).unwrap(), b"hello", "the new file");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                assert_eq!(std::fs::metadata(own.join("overbright")).unwrap().permissions().mode() & 0o111, 0o111);
+            }
+            assert_eq!(names(s.path()), parent_before, "no sibling folder, whatever the archive's folder is called");
+            assert_files(&game);
+            assert_eq!(std::fs::read(own.join("my-notes.txt")).unwrap(), b"mine");
+            assert_eq!(std::fs::read(own.join("data/saves/profile.sav")).unwrap(), b"my save");
+            assert!(own.join("portable.txt").is_file());
+            assert!(!own.join(sw::STAGING).exists(), "the unpacked copy is gone");
+
+            // The new version's first start is not past: the old files wait. After a game started, the next start removes them.
+            assert_eq!(sw::plan(&own, false), Plan::Nothing);
+            sw::note_started(&own);
+            assert_eq!(sw::plan(&own, false), Plan::RemoveBackup);
+            sw::finish_remove_backup(&own).unwrap();
+            assert!(!own.join(sw::BACKUP).exists() && !own.join(sw::NOTE).exists());
+            assert_eq!(sw::plan(&own, false), Plan::Nothing);
+            assert_files(&game);
+            assert_eq!(std::fs::read(own.join("overbright")).unwrap(), b"#!/bin/sh\n");
+        }
     }
 
     #[test]
     fn a_new_version_that_does_not_start_goes_back() {
         let s = Scratch::new("rollback");
-        let own = old_install(&s, false);
-        let staged = sw::stage(&*server("99.0.0", false), &fake_release("99.0.0"), &own).unwrap();
-        let new = staged.dir;
-        // Its first start did not finish: the way back is offered, with the old version's program.
-        assert_eq!(sw::plan(&new, true), Plan::OfferRollback { old: own.clone(), old_version: env!("CARGO_PKG_VERSION").into() });
-        assert_eq!(sw::roll_back(&new).unwrap(), own.join("overbright"));
-        // The old version, started again, removes the new folder.
-        assert_eq!(sw::plan(&own, false), Plan::RemoveNew { new: new.clone() });
-        assert_eq!(sw::plan(&new, true), Plan::Nothing, "a rolled-back folder offers nothing");
-        sw::finish_remove_new(&own, &[]).unwrap();
-        assert!(!new.exists() && !own.join(sw::REPLACED).exists());
-        assert!(own.join("overbright").is_file());
+        let own = install_in(&s, "Need For Speed Underground 2", true);
+        let game = game_files_in(&own);
+        let st = staged(&own);
+        sw::apply(&own, &st).unwrap();
+        // Its first start did not finish: the way back is offered.
+        assert_eq!(sw::plan(&own, true), Plan::OfferRollback { old_version: env!("CARGO_PKG_VERSION").into() });
+        assert_eq!(sw::roll_back(&own).unwrap(), own.join("overbright"));
+        assert_eq!(std::fs::read(own.join("overbright")).unwrap(), b"old");
+        assert_eq!(std::fs::read(own.join("README.txt")).unwrap(), b"old readme");
+        assert!(!own.join(sw::BACKUP).exists() && !own.join(sw::NOTE).exists());
+        assert_eq!(sw::plan(&own, true), Plan::Nothing);
+        assert_files(&game);
+        assert_eq!(std::fs::read(own.join("data/saves/profile.sav")).unwrap(), b"my save");
     }
 
     #[test]
-    fn a_stale_note_is_forgotten() {
-        let s = Scratch::new("stale");
-        let own = old_install(&s, false);
-        let staged = sw::stage(&*server("99.0.0", false), &fake_release("99.0.0"), &own).unwrap();
-        std::fs::remove_dir_all(&staged.dir).unwrap();
-        assert_eq!(sw::plan(&own, false), Plan::Forget);
-        sw::forget(&own);
-        assert_eq!(sw::plan(&own, false), Plan::Nothing);
+    fn a_swap_that_fails_puts_everything_back() {
+        let s = Scratch::new("failswap");
+        let own = old_install(&s, true);
+        let game = game_files_in(&own);
+        // README.txt is swapped first (sorted), then `overbright` meets a folder of that name: the swap stops.
+        std::fs::remove_file(own.join("overbright")).unwrap();
+        std::fs::create_dir(own.join("overbright")).unwrap();
+        std::fs::write(own.join("overbright/inner.txt"), "x").unwrap();
+        let st = staged(&own);
+        let e = sw::apply(&own, &st).unwrap_err();
+        assert!(e.contains("Everything is as it was"), "{e}");
+        assert_eq!(std::fs::read(own.join("README.txt")).unwrap(), b"old readme", "the replaced file is back");
+        assert!(own.join("overbright/inner.txt").is_file());
+        assert!(!own.join(sw::BACKUP).exists() && !own.join(sw::NOTE).exists(), "no state left");
+        assert_files(&game);
+        assert_eq!(std::fs::read(own.join("data/saves/profile.sav")).unwrap(), b"my save");
     }
 
     #[test]
-    fn only_the_folder_the_notes_name_is_ever_removed() {
-        let s = Scratch::new("guard");
+    fn a_swap_cut_short_is_undone_at_the_next_start() {
+        let s = Scratch::new("crash");
         let own = old_install(&s, false);
-        let staged = sw::stage(&*server("99.0.0", false), &fake_release("99.0.0"), &own).unwrap();
-        let new = staged.dir;
-        sw::note_started(&new);
-        let pending = std::fs::read_to_string(new.join(sw::PENDING)).unwrap();
-        let mine = sw::Pending::parse(&pending).unwrap();
-        let user = s.path().join("my-saves");
-        std::fs::create_dir_all(&user).unwrap();
-        std::fs::write(user.join("keep.txt"), "x").unwrap();
-        // A note that names a folder of the player's: the old folder's own note does not match, so nothing goes.
-        for old in [user.file_name().unwrap().to_str().unwrap(), "..", "../x", "/", "a/b"] {
-            let p = sw::Pending { old: old.into(), ..mine.clone() };
-            std::fs::write(new.join(sw::PENDING), p.text()).unwrap();
-            assert!(sw::finish_remove_old(&new, &[]).is_err(), "{old}");
-            assert!(user.join("keep.txt").is_file() && own.join("overbright").is_file());
+        let game = game_files_in(&own);
+        sw::apply(&own, &staged(&own)).unwrap();
+        // The process died while swapping: the note still says so.
+        let mut n = sw::Note::parse(&std::fs::read_to_string(own.join(sw::NOTE)).unwrap()).unwrap();
+        n.state = State::Swapping;
+        std::fs::write(own.join(sw::NOTE), n.text()).unwrap();
+        assert_eq!(sw::plan(&own, false), Plan::Recover);
+        sw::finish_recover(&own).unwrap();
+        assert_eq!(std::fs::read(own.join("overbright")).unwrap(), b"old");
+        assert_eq!(std::fs::read(own.join("README.txt")).unwrap(), b"old readme");
+        assert!(!own.join(sw::BACKUP).exists() && !own.join(sw::NOTE).exists());
+        assert_files(&game);
+    }
+
+    /// The game folder setting and the other settings are not files of the release: after the swap they are the very
+    /// same files in the same place, and a path kept relative to the install (the game in the install's own folder is
+    /// `.`) still names the game folder.
+    #[test]
+    fn settings_and_the_game_folder_setting_carry_over() {
+        let s = Scratch::new("settings");
+        let own = install_in(&s, "Need For Speed Underground 2", true);
+        let game = game_files_in(&own);
+        let settings = [("data/game-root.txt", "."), ("data/options.txt", "enh.ssao 25\n"), ("data/launcher.txt", "updates on\n")];
+        for (f, t) in settings {
+            std::fs::write(own.join(f), t).unwrap();
         }
-        // A wrong token.
-        let p = sw::Pending { token: "other".into(), ..mine.clone() };
-        std::fs::write(new.join(sw::PENDING), p.text()).unwrap();
-        assert!(sw::finish_remove_old(&new, &[]).is_err());
-        assert!(own.join("overbright").is_file());
-        // A folder that holds something protected.
-        std::fs::write(new.join(sw::PENDING), mine.text()).unwrap();
-        std::fs::create_dir_all(own.join("games")).unwrap();
-        assert!(sw::finish_remove_old(&new, &[own.join("games")]).is_err(), "protected folders inside refuse");
-        assert!(own.join("games").is_dir() && own.join("overbright").is_file());
-        // A symlinked old folder is not followed.
-        #[cfg(unix)]
-        {
-            let link = s.path().join("link-old");
-            std::os::unix::fs::symlink(&user, &link).unwrap();
-            let p = sw::Pending { old: "link-old".into(), ..mine.clone() };
-            std::fs::write(new.join(sw::PENDING), p.text()).unwrap();
-            assert!(sw::finish_remove_old(&new, &[]).is_err());
-            assert!(user.join("keep.txt").is_file());
+        sw::apply(&own, &staged(&own)).unwrap();
+        for (f, t) in settings {
+            assert_eq!(std::fs::read_to_string(own.join(f)).unwrap(), t, "{f}");
         }
-        assert_eq!(mine.state, State::Started);
+        let kept = std::fs::read_to_string(own.join("data/game-root.txt")).unwrap();
+        let root = ob_core::platform::dirs::join_relative(&own, Path::new(kept.trim()));
+        assert!(ob_assets::qol::setup::looks_like_game(&root), "{} is still the game folder", root.display());
+        assert_files(&game);
+    }
+
+    /// A copy an older updater unpacked beside the old install (its note names the old folder) looks in the old
+    /// folder, in the game folder the old install kept, and beside it.
+    #[test]
+    fn a_copy_an_older_updater_made_finds_the_old_installs_game_folder() {
+        let s = Scratch::new("legacy");
+        let old = install_in(&s, "Need For Speed Underground 2", true);
+        let new = install_in(&s, "overbright-0.8.1-windows-x86_64", true);
+        std::fs::write(new.join("update-pending.txt"), "token t\nold Need For Speed Underground 2\nold_version 0.8.0\nstate fresh\n").unwrap();
+        std::fs::write(old.join("data/game-root.txt"), "../Elsewhere\n").unwrap();
+        let c = ob_assets::qol::setup::previous_install_candidates(Some(&new));
+        assert_eq!(c, [old.clone(), s.path().join("Elsewhere"), s.path().to_path_buf()]);
+        // A note that names a path, not a folder, is ignored.
+        std::fs::write(new.join("update-pending.txt"), "old ../x\n").unwrap();
+        assert!(ob_assets::qol::setup::previous_install_candidates(Some(&new)).is_empty());
+        assert!(ob_assets::qol::setup::previous_install_candidates(Some(&old)).is_empty());
     }
 
     #[test]
@@ -408,7 +491,7 @@ mod linux {
     }
 
     #[test]
-    fn download_and_install_stages_beside_this_install() {
+    fn download_and_install_swaps_in_place() {
         let fonts = Fonts::new();
         let env = FakeEnv;
         let s = Scratch::new("app-install");
@@ -423,10 +506,13 @@ mod linux {
         wait_update(&mut a, &fonts);
         let UpdateState::Installed(staged) = a.model.update.state.clone() else { panic!("{:?}", a.model.update.state) };
         assert!(staged.dir.join("overbright").is_file() && own.join("overbright").is_file());
+        assert_eq!(std::fs::read(own.join("overbright")).unwrap(), b"old", "nothing is swapped before Start");
         a.rebuild(&fonts);
         assert!(a.ui.get("update_start").is_some());
         a.event(&Event::Activate("update_start"));
-        assert_eq!(FakeEnv::started(), [staged.dir.join("overbright")]);
+        assert_eq!(FakeEnv::started(), [own.join("overbright")], "the install's own program is started");
+        assert_eq!(std::fs::read(own.join("overbright")).unwrap(), b"#!/bin/sh\n", "swapped in place");
+        assert_eq!(names(s.path()), ["overbright-0.6.2-linux-x86_64"]);
         // A bad download shows the message and keeps the release offered.
         let bad = server("99.0.0", true);
         let mut a = app_with(&env, &fonts, Some(true), &bad, InstallKind::Portable, Some(own));

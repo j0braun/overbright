@@ -234,9 +234,14 @@ pub fn change(id: RowId, s: &mut Settings, player: usize, right: bool, has_profi
         RowId::PadRumble => {
             s.enh.pad.rumble = ob_settings::pad::extras::cycle(&ob_settings::pad::extras::RUMBLE_STEPS, s.enh.pad.rumble, right)
         }
+        RowId::PadKbSteer => {
+            s.enh.pad.kb_steer = ob_settings::pad::extras::cycle(&ob_settings::pad::extras::KB_STEER_STEPS, s.enh.pad.kb_steer, right)
+        }
         RowId::PadPauseOnDisconnect => s.enh.pad.pause_on_disconnect = !s.enh.pad.pause_on_disconnect,
         RowId::PadSafeBind => s.enh.pad.safe_bind = !s.enh.pad.safe_bind,
         RowId::PadSticksQuit => s.enh.pad.sticks_quit = !s.enh.pad.sticks_quit,
+        RowId::PadPauseControls => s.enh.pad.pause_controls = !s.enh.pad.pause_controls,
+        RowId::PadStickShift => s.enh.pad.stick_shift = !s.enh.pad.stick_shift,
         RowId::PerfOverlay => {
             s.overlay.layout = if right { (s.overlay.layout + 1) % 4 } else { (s.overlay.layout + 3) % 4 }
         }
@@ -247,6 +252,7 @@ pub fn change(id: RowId, s: &mut Settings, player: usize, right: bool, has_profi
         RowId::OverlayLog => s.overlay.csv = !s.overlay.csv,
         RowId::HdUi => s.enh.hd_ui = !s.enh.hd_ui,
         RowId::ReloadPacks => s.enh.reload_packs = !s.enh.reload_packs,
+        RowId::OwnMusic => s.enh.own_music = !s.enh.own_music,
         // The Graphics group rows: one tier left or right among the
         // offered ones, wrapping (`graphics_table::step`).
         RowId::RenderScale

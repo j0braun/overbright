@@ -55,15 +55,9 @@ pub fn original_saves() -> Option<PathBuf> {
 }
 
 // The home folder and the game's executable beside this program: the
-// library's (`platform::dirs`), as the map editor and the support file
+// library's (`platform::dirs`), as Studio and the support file
 // need them too.
 pub use ob_core::platform::dirs::{game_exe, home};
-
-/// The map editor's executable beside the launcher's (`overbright-editor`,
-/// `overbright-editor.exe`); `OB_EDITOR_EXE` names another (tests).
-pub fn editor_exe() -> PathBuf {
-    beside("overbright-editor", "OB_EDITOR_EXE")
-}
 
 /// Studio's executable beside the launcher's (`overbright-studio`,
 /// `overbright-studio.exe`); `OB_STUDIO_EXE` names another (tests).

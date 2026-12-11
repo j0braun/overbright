@@ -130,6 +130,10 @@ pub struct Settings {
     /// The keyboard map (input map 0x874C40: per action a primary and a
     /// secondary key), by Controls row, as DirectInput key names.
     pub keys: [[String; 2]; 18],
+    /// What the keyboard layout prints on a key, by its name in `keys`,
+    /// where the two differ, kept when the key is bound (the Controls page
+    /// shows it). options.txt keeps the bound keys'.
+    pub key_labels: std::collections::BTreeMap<String, String>,
     /// The Enhancements page (QoL, clone deviations; the defaults native),
     /// kept in options.txt.
     pub enh: ob_settings::qol::Enhancements,

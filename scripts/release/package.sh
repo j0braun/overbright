@@ -74,8 +74,8 @@ if [ $BUILD = 1 ]; then
     say "build: rc=$rc $(( $(date +%s) - t )) s (build.log)"
     [ $rc = 0 ] || die "build (build.log)"
 fi
-for f in linux/game linux/overbright linux/overbright-editor linux/overbright-studio linux/overbright-studio-cli \
-    windows/game.exe windows/overbright.exe windows/overbright-editor.exe windows/overbright-studio.exe windows/overbright-studio-cli.exe; do
+for f in linux/game linux/overbright linux/overbright-studio linux/overbright-studio-cli \
+    windows/game.exe windows/overbright.exe windows/overbright-studio.exe windows/overbright-studio-cli.exe; do
     [ -f "$B/dist/$f" ] || die "no $B/dist/$f"
 done
 IMAGE=${IMAGE:-overbright-build:$(sha256sum "$HERE/container/Containerfile" | cut -c1-12)}
@@ -111,15 +111,15 @@ for t in x86_64-unknown-linux-gnu x86_64-pc-windows-gnu; do
     fi
 done
 
-# The map editor's own crates (its UI: egui and its winit / wgpu parts; the game does not use them) are listed as
-# linked in both files: the list covers the editor's package, not only the game's.
+# Studio's own crates (its UI: egui and its winit / wgpu parts; the game does not use them) are listed as
+# linked in both files: the list covers Studio's package, not only the game's.
 for t in x86_64-unknown-linux-gnu x86_64-pc-windows-gnu; do
     miss=""
     for c in egui egui-winit egui-wgpu; do
         grep -qE "^$c [0-9][^ ]* +linked " "$W/LICENSES-$t.txt" 2> /dev/null || miss="$miss $c"
     done
-    [ -z "$miss" ] && ok "third-party licences $t: the map editor's crates (egui, egui-winit, egui-wgpu) listed" \
-        || bad "third-party licences $t: the map editor's crates missing:$miss"
+    [ -z "$miss" ] && ok "third-party licences $t: Studio's crates (egui, egui-winit, egui-wgpu) listed" \
+        || bad "third-party licences $t: Studio's crates missing:$miss"
 done
 
 # ---- the icon (build_support/icon_art.rs of the commit) -------------------------------------------------------
@@ -147,21 +147,25 @@ open(dest, "w", encoding="utf-8", newline="\n").write(text)
 EOF
 }
 crlf() { python3 -I -c 'import sys; d=open(sys.argv[1],"rb").read().replace(b"\r\n",b"\n"); open(sys.argv[2],"wb").write(d.replace(b"\n",b"\r\n"))' "$1" "$2"; }
-install -m 755 "$B/dist/linux/overbright" "$B/dist/linux/game" "$B/dist/linux/overbright-editor" \
+install -m 755 "$B/dist/linux/overbright" "$B/dist/linux/game" \
     "$B/dist/linux/overbright-studio" "$B/dist/linux/overbright-studio-cli" "$S/$LIN/"
 install -m 644 "$B/src/LICENSE" "$B/src/THIRD-PARTY-NOTICES.md" "$W/overbright.png" \
     "$B/src/scripts/release/player/overbright.desktop" "$S/$LIN/"
 install -m 644 "$W/LICENSES-x86_64-unknown-linux-gnu.txt" "$S/$LIN/THIRD-PARTY-LICENSES.txt"
+# RecompLauncher reads this file at the top of the archive's folder, next to the programs (docs/playing/recomplauncher.md).
+[ -f "$B/src/recomplauncher.json" ] || die "no recomplauncher.json in the commit"
+install -m 644 "$B/src/recomplauncher.json" "$S/$LIN/"
 readme linux LICENSE THIRD-PARTY-LICENSES.txt "$S/$LIN/README.txt"
-install -m 755 "$B/dist/windows/overbright.exe" "$B/dist/windows/game.exe" "$B/dist/windows/overbright-editor.exe" \
+install -m 755 "$B/dist/windows/overbright.exe" "$B/dist/windows/game.exe" \
     "$B/dist/windows/overbright-studio.exe" "$B/dist/windows/overbright-studio-cli.exe" "$S/$WIN/"
 readme windows LICENSE.txt THIRD-PARTY-LICENSES.txt "$W/README-win.txt"
 crlf "$W/README-win.txt" "$S/$WIN/README.txt"
+install -m 644 "$B/src/recomplauncher.json" "$S/$WIN/"
 crlf "$B/src/LICENSE" "$S/$WIN/LICENSE.txt"
 crlf "$B/src/THIRD-PARTY-NOTICES.md" "$S/$WIN/THIRD-PARTY-NOTICES.md"
 crlf "$W/LICENSES-x86_64-pc-windows-gnu.txt" "$S/$WIN/THIRD-PARTY-LICENSES.txt"
-LIN_FILES="LICENSE README.txt THIRD-PARTY-LICENSES.txt THIRD-PARTY-NOTICES.md game overbright overbright-editor overbright-studio overbright-studio-cli overbright.desktop overbright.png"
-WIN_FILES="LICENSE.txt README.txt THIRD-PARTY-LICENSES.txt THIRD-PARTY-NOTICES.md game.exe overbright-editor.exe overbright-studio-cli.exe overbright-studio.exe overbright.exe"
+LIN_FILES="LICENSE README.txt THIRD-PARTY-LICENSES.txt THIRD-PARTY-NOTICES.md game overbright overbright-studio overbright-studio-cli overbright.desktop overbright.png recomplauncher.json"
+WIN_FILES="LICENSE.txt README.txt THIRD-PARTY-LICENSES.txt THIRD-PARTY-NOTICES.md game.exe overbright-studio-cli.exe overbright-studio.exe overbright.exe recomplauncher.json"
 if [ -n "${DXC_DIR:-}" ]; then
     case $(cd "$DXC_DIR" && pwd)/ in "$REPO"/*) die "DXC_DIR must be outside the repository" ;; esac
     for f in dxcompiler.dll dxil.dll LICENSE-DXC.txt; do
@@ -207,9 +211,16 @@ lf=$(python3 -I -c 'import sys, pathlib; print(" ".join(p.name for p in sorted(p
     if p.suffix in (".txt", ".md") and b"\n" in p.read_bytes().replace(b"\r\n", b"")))' "$WD")
 [ -z "$lf" ] && ok "zip text files: CRLF line ends" || bad "zip text files with LF-only lines: $lf"
 
+# 1b. recomplauncher.json: in both archives, the commit's file byte for byte, JSON with format 1 and a start program
+for f in "$L/recomplauncher.json" "$WD/recomplauncher.json"; do
+    if cmp -s "$f" "$B/src/recomplauncher.json" && python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1], encoding="utf-8"))
+assert d["format"] == 1 and d["start"]["program"]' "$f"; then ok "recomplauncher.json in $(basename "$(dirname "$f")"): the commit's file, format 1, a start program"
+    else bad "recomplauncher.json in $(basename "$(dirname "$f")"): differs from the commit's file or is not a valid launcher file"; fi
+done
+
 # 2. the version stamp: in all ten binaries, equal to the archive name's
-for b in "$L/game" "$L/overbright" "$L/overbright-editor" "$L/overbright-studio" "$L/overbright-studio-cli" \
-    "$WD/game.exe" "$WD/overbright.exe" "$WD/overbright-editor.exe" "$WD/overbright-studio.exe" "$WD/overbright-studio-cli.exe"; do
+for b in "$L/game" "$L/overbright" "$L/overbright-studio" "$L/overbright-studio-cli" \
+    "$WD/game.exe" "$WD/overbright.exe" "$WD/overbright-studio.exe" "$WD/overbright-studio-cli.exe"; do
     n=$(basename "$(dirname "$b")")/$(basename "$b")
     if grep -aqF "$VERSION" "$b" && grep -aqF "$COMMIT" "$b"; then ok "version stamp $n: $VERSION ($COMMIT)"
     else bad "version stamp $n: '$VERSION' / '$COMMIT' not in the binary"; fi
@@ -220,7 +231,7 @@ case "$(basename "$TAR")/$(basename "$ZIP")" in
 esac
 
 # 3. portability and Windows resources
-for b in game overbright overbright-editor overbright-studio overbright-studio-cli; do
+for b in game overbright overbright-studio overbright-studio-cli; do
     # Studio's command-line tool is a console program; the others are windowed (GUI subsystem).
     gui=--gui; [ $b = overbright-studio-cli ] && gui=""
     if "$HERE/check_linux.sh" "$L/$b" > "$W/cl-$b.txt" 2>&1; then ok "check_linux.sh $b: $(grep -c '^ok' "$W/cl-$b.txt") ok"
@@ -292,9 +303,6 @@ if [ -d "${NFSU2_ROOT:-/nonexistent}" ]; then
 else
     say "SKIP  game --check-game: NFSU2_ROOT is not set (scripts/local.env)"
 fi
-out=$(run_lin "$L/overbright-editor" --version 2>&1); rc=$?
-want="Overbright $VERSION (commit $COMMIT, linux-x86_64) map editor (preview)"
-[ $rc = 0 ] && [ "$(echo "$out" | head -1)" = "$want" ] && ok "overbright-editor --version: $out" || bad "overbright-editor --version: rc $rc '$out' (want '$want')"
 for b in "overbright-studio:studio (preview)" "overbright-studio-cli:studio command line (preview)"; do
     out=$(run_lin "$L/${b%%:*}" --version 2>&1); rc=$?
     want="Overbright $VERSION (commit $COMMIT, linux-x86_64) ${b#*:}"
@@ -343,10 +351,6 @@ else
         want="Overbright $VERSION (commit $COMMIT, windows-x86_64)"
         [ $rc = 0 ] && [ "$out" = "$want" ] && ok "wine game.exe --version: $out" \
             || bad "wine game.exe --version: rc $rc '$out' (want '$want')"
-        out=$(Wn timeout 120 wine "$WD/overbright-editor.exe" --version 2> "$OUT/wine/editor-version.err" | tr -d '\r'); rc=$?
-        want="Overbright $VERSION (commit $COMMIT, windows-x86_64) map editor (preview)"
-        [ $rc = 0 ] && [ "$(echo "$out" | head -1)" = "$want" ] && ok "wine overbright-editor.exe --version: $out" \
-            || bad "wine overbright-editor.exe --version: rc $rc '$out' (want '$want')"
         for b in "overbright-studio:studio (preview)" "overbright-studio-cli:studio command line (preview)"; do
             out=$(Wn timeout 120 wine "$WD/${b%%:*}.exe" --version 2> "$OUT/wine/${b%%:*}-version.err" | tr -d '\r'); rc=$?
             want="Overbright $VERSION (commit $COMMIT, windows-x86_64) ${b#*:}"

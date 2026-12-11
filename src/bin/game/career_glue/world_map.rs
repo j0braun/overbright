@@ -15,13 +15,10 @@ impl Game {
     /// sets +0x22C at the real-time clock).
     pub(crate) fn world_map_stage(&mut self, stage: u8, widget: Option<screens::MapWidget>) -> Mode {
         let profile = self.profile.as_ref().expect("career");
-        // The top scroller lists Stage 1… while 0x500C00 finds the stage
-        // record latched (0x4CBF80); there are five career stages, so a
-        // finished career (the clone's stage past 5) stops at Stage 5 (Wine,
-        // the finished-career save: no right arrow on Stage 5).
-        let last = self.game_data.career.stages.iter().map(|d| d.stage).max().unwrap_or(5).max(1);
-        let unlocked = profile.stage.clamp(1, last);
-        let events: Vec<usize> = if stage <= unlocked {
+        let unlocked = profile.world_map_stages();
+        // 0x4B1360 lists the stage's events only while 0x500C00 finds its
+        // record set (+0xFC).
+        let events: Vec<usize> = if profile.stage_done.contains(&stage) {
             self.game_data.career.stage_events(&self.game_data.root, stage).iter().map(|e| e.index).collect()
         } else {
             Vec::new()

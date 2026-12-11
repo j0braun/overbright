@@ -17,8 +17,9 @@
 //! * current car: career +0x8740 (`CURRENT_SLOT`) names a slot by its
 //!   +4 id; that slot's record's car type hash (`REC_CAR`, the bin hash of
 //!   the type's name) is looked up in the game folder's car types
-//!   (`car::parse_car_types`). The internal type name is shown (the game's
-//!   localized label needs a table: open).
+//!   (`car::parse_car_types`) and shown as the game names it: make and
+//!   model from the language table, as the car lot does
+//!   (`car::shown_name`).
 //! * last played: the profile file's modification time (the payload has no
 //!   date; imports and restores keep the source's time).
 //! * problem: the file fails the checks the original's reader makes on the
@@ -213,21 +214,7 @@ pub struct CarNames(pub HashMap<u32, String>);
 
 impl CarNames {
     pub fn load(game: &Path) -> Option<CarNames> {
-        let globalb = ob_core::game_fs::read(game, "GLOBAL/GLOBALB.BUN").ok()?;
-        let types = ob_assets::car::parse_car_types(&globalb).ok()?;
-        Some(CarNames(
-            types
-                .into_iter()
-                .map(|t| {
-                    let label = if t.manufacturer.is_empty() || t.name.starts_with(&t.manufacturer) {
-                        t.name.clone()
-                    } else {
-                        format!("{} {}", t.manufacturer, t.name)
-                    };
-                    (ob_formats::formats::hash::bin_hash(&t.name), label)
-                })
-                .collect(),
-        ))
+        ob_assets::car::shown_names(game, ob_assets::game_assets::text_language()).map(CarNames)
     }
 
     /// The car's line: "No car yet", the type's name, or "Car not known"

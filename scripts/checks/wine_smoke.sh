@@ -51,18 +51,16 @@
 #               (in the launcher's data folder) reaches the title screen, no panic line in either log
 # A program the checks' scoped build left out (WINE_UNBUILT from checks.sh: a crate outside the affected test set) is not
 # built in this run: a step that needs it is SKIP ("not built in this scope"), never FAIL; a full run names none.
-# The map editor (overbright-editor.exe beside the build's game: $WINE_EDITOR, else dist/windows/overbright-editor.exe;
-# when the build is made here it must be there, with WINE_EXE given and none found it is skipped; LINUX_EDITOR,
-# default $CARGO_TARGET_DIR/<profile>/overbright-editor, draws the references with the same arguments):
-#   e_start     `overbright-editor.exe --shot` (no map mod open, 1280x720) on Vulkan: exits 0, a PNG of that size,
-#               the image matches the Linux editor's within the tolerance
-#   e_props     the same with a map mod made here open on the city (Props mode, the 3D view: the world loaded and drawn
+# Studio (overbright-studio.exe beside the build's game: $WINE_STUDIO, else dist/windows/overbright-studio.exe; when the
+# build is made here it must be there, with WINE_EXE given and none found it is skipped; LINUX_STUDIO, default
+# $CARGO_TARGET_DIR/<profile>/overbright-studio, draws the references with the same arguments). Its World and Races
+# workspaces are the map editor:
+#   s_start     `overbright-studio.exe --shot` (Home, no map mod open, 1280x720) on Vulkan: exits 0, a PNG of that size,
+#               the image matches the Linux Studio's within the tolerance
+#   s_props     the same with a map mod made here open on the city in World (the 3D view: the world loaded and drawn
 #               by the game's renderer under Wine), 1280x720; the view is not the same run to run even on Linux, so
 #               the comparison is reported and the view must not be one flat colour
-#   e_races     the same mod in Races mode on the 2D road-network map at 1600x960 and display scale 1.5
-# Studio (overbright-studio.exe beside the editor: $WINE_STUDIO, else dist/windows/overbright-studio.exe; skipped when
-# there is none; LINUX_STUDIO, default $CARGO_TARGET_DIR/<profile>/overbright-studio, draws the reference):
-#   s_start     `overbright-studio.exe --shot` (Home, the same maps folder, 1280x720) on Vulkan: as e_start
+#   s_races     the same mod in Races on the 2D road-network map at 1600x960 and display scale 1.5
 # Every log is grepped for panic / validation-error lines (any one fails its step).
 # rc 137 from Wine after the program's own exit (wine_exit_note.c, "Wine's end of a finished program" below) counts
 # as the status the program exited with; the line "wine_exit_kills:" lists those runs.
@@ -119,6 +117,12 @@ cleanup() {
   [ "${WINE_KEEP_PREFIX:-0}" = 1 ] || rm -rf "$PFX" "$TMPD"
   [ -z "$FASTWS" ] || rm -rf "$FASTWS"
   ck_fast_close
+}
+# Every Wine process of this run, the env-check's stand-in included: our prefix, and Wine's own sound drivers off
+# (ALSA, PulseAudio, OSS, CoreAudio: Wine plays through none of them, whatever the program asks for; the prefix's
+# Drivers\Audio is emptied too once it exists). The env-check reads this list from every run's environment.
+wine_env() {
+  export WINEPREFIX="$PFX" WINEDEBUG=${WINEDEBUG:--all} WINEDLLOVERRIDES="mscoree=;mshtml=;winealsa.drv=;winepulse.drv=;wineoss.drv=;winecoreaudio.drv="
 }
 # Every Wine process: our Xvfb only, with a runtime folder of our own (winex11 would take Wayland first if it
 # were set, and without an X display Wine looks for the desktop's Wayland socket in XDG_RUNTIME_DIR).
@@ -260,22 +264,24 @@ missing_step() { if not_built "$2"; then skip_step "$1" "$2"; else result "$1" n
 # The launcher is the developer-harness one ($WINE_LAUNCHER_DEV, else overbright.exe beside the build's game.exe):
 # `--update-test <step>` runs the updater's own code step by step, and only that build takes its release list from
 # OVERBRIGHT_UPDATE_TEST_URL (a loopback address; the shipping launcher has no such hook).
-#   find / install   the check finds 99.0.0; the zip is downloaded, its checksum verified, unpacked beside the OLD folder
-#                    (which keeps running: `hold`), only the two update notes are written, the portable marker and data are copied
-#   housekeeping     before the new version has started once: the old folder stays; after `started`: removed while the old program
-#                    still runs (Windows refuses, or Wine allows: said in the line), and when it has ended, the old program's
-#                    files are gone, its portable data stays
-#   rollback         a second install, then the way back: the old version removes the new version's files (its portable data folder stays)
-#   mismatch         a wrong checksum is refused: nothing is installed, no note, no leftover work folder
+# The install folder is named like the game's own and holds a game file (SPEED2.EXE) and a portable data folder.
+#   find / apply     the check finds 99.0.0; the zip is downloaded, its checksum verified, unpacked into the install's own staging
+#                    folder and swapped into the install IN PLACE while the old program runs (a running program is renamed, not
+#                    deleted); no second folder appears; the game file and the data stay
+#   housekeeping     before the new version has started once: the replaced files stay; after `started`: removed (Windows refuses
+#                    while the old program runs: said in the line; the next start removes them)
+#   rollback         a second install, then the way back: the old files are back, the new ones gone (also the running program's)
+#   mismatch         a wrong checksum is refused: nothing is installed, the install folder is as it was
 upd_exe() { # upd_exe NAME DIR ARGS...: the launcher in DIR, one step
   local n=$1 d=$2; shift 2
   WENV=(OVERBRIGHT_UPDATE_TEST_URL="http://127.0.0.1:$UPORT/${UREL:-good}/releases" NFSU2_NO_PADS=1)
   wrun "$n" 120 "$(wp "$d")\\overbright.exe" --update-test "$@"
 }
-upd_tree() { # upd_tree DIR: an old portable install with a player file in its data folder
+upd_tree() { # upd_tree DIR EXE: an old portable install that shares its folder with a game file
   mkdir -p "$1/data"; cp -f "$2" "$1/overbright.exe"
-  echo "marker" > "$1/portable.txt"; echo "player" > "$1/data/keep.txt"
+  echo "marker" > "$1/portable.txt"; echo "player" > "$1/data/keep.txt"; echo "game" > "$1/SPEED2.EXE"
 }
+upd_ls() { LC_ALL=C ls -A "$1" | tr '\n' ' '; }
 check_update() { # check_update EXE
   local exe=$1 U="$TMPD/upd" why="" SPID UPORT n
   rm -rf "$U"; mkdir -p "$U"
@@ -284,60 +290,58 @@ check_update() { # check_update EXE
   for _ in $(seq 100); do [ -s "$U/port" ] && break; sleep 0.1; done
   UPORT=$(cat "$U/port" 2> /dev/null)
   [ -n "$UPORT" ] || { kill "$SPID" 2> /dev/null; result l_update no "the fake release server did not start"; return; }
-  # --- A: find, install while the old program runs, the old stays until the new has started once, then goes
-  local A="$U/a"; mkdir -p "$A"; upd_tree "$A/overbright-old" "$exe"
-  local old_sum; old_sum=$(md5sum < "$A/overbright-old/overbright.exe")
-  UREL=good upd_exe l_update_find "$A/overbright-old" find
+  local own="Need For Speed Underground 2"
+  # --- A: find, swap in place while the old program runs, the replaced files stay until the new has started once, then go
+  local A="$U/a"; mkdir -p "$A"; upd_tree "$A/$own" "$exe"
+  UREL=good upd_exe l_update_find "$A/$own" find
   grep -q '^found: 99.0.0' "$O/l_update_find.log" || why="$why find(rc=$RC);"
   WENV=(NFSU2_NO_PADS=1)
-  W "${WENV[@]}" OB_PRIVATE="$PRIV_W" NFSU2_HEADLESS_ONLY=1 XDG_DATA_HOME="$(wp "$TMPD")" TMP="$(wp "$TMPD")" timeout 300 wine "$(wp "$A/overbright-old")\\overbright.exe" --update-test hold "$(wp "$U")\\release-hold" > "$O/l_update_hold.log" 2>&1 &
+  W "${WENV[@]}" OB_PRIVATE="$PRIV_W" NFSU2_HEADLESS_ONLY=1 XDG_DATA_HOME="$(wp "$TMPD")" TMP="$(wp "$TMPD")" timeout 300 wine "$(wp "$A/$own")\\overbright.exe" --update-test hold "$(wp "$U")\\release-hold" > "$O/l_update_hold.log" 2>&1 &
   local HPID=$!
   for _ in $(seq 150); do grep -q '^holding' "$O/l_update_hold.log" 2> /dev/null && break; sleep 0.2; done
   grep -q '^holding' "$O/l_update_hold.log" || why="$why hold-not-running;"
-  UREL=good upd_exe l_update_install "$A/overbright-old" install
-  grep -q '^staged: .* 99.0.0' "$O/l_update_install.log" || why="$why install(rc=$RC: $(grep -m1 -i 'error' "$O/l_update_install.log" | cut -c1-80));"
-  local NEW="$A/overbright-99.0.0-windows-x86_64"
-  { [ -f "$NEW/overbright.exe" ] && [ -f "$NEW/NEW-VERSION.txt" ] && [ -f "$NEW/update-pending.txt" ] && grep -q fresh "$NEW/update-pending.txt" \
-    && [ -f "$A/overbright-old/update-replaced-by.txt" ] && [ "$(cat "$NEW/data/keep.txt" 2> /dev/null)" = player ] && [ -f "$NEW/portable.txt" ]; } \
-    || why="$why new-folder-wrong;"
-  # only Overbright's own files: the old folder holds its files plus the one note; the parent holds the two folders and no work folder
-  [ "$(md5sum < "$A/overbright-old/overbright.exe")" = "$old_sum" ] || why="$why old-exe-changed;"
-  [ "$(ls -A "$A/overbright-old" | sort | tr '\n' ' ')" = "data overbright.exe portable.txt update-replaced-by.txt " ] || why="$why old-folder-changed;"
-  [ "$(ls -A "$A" | sort | tr '\n' ' ')" = "overbright-99.0.0-windows-x86_64 overbright-old " ] || why="$why parent-folder: $(ls -A "$A" | tr '\n' ' ');"
-  # the new version has not started once: the old stays
-  upd_exe l_update_hk1 "$NEW" housekeeping
-  grep -q '^plan: nothing' "$O/l_update_hk1.log" && [ -f "$A/overbright-old/overbright.exe" ] || why="$why old-removed-too-early;"
-  upd_exe l_update_started "$NEW" started
-  grep -q '^noted' "$O/l_update_started.log" && grep -q started "$NEW/update-pending.txt" || why="$why not-noted;"
-  # the old program still runs: the removal is tried (Windows refuses; Wine may allow it)
-  upd_exe l_update_hk2 "$NEW" housekeeping
-  grep -q '^plan: remove-old' "$O/l_update_hk2.log" || why="$why hk2-plan;"
+  UREL=good upd_exe l_update_apply "$A/$own" apply
+  grep -q '^applied: ' "$O/l_update_apply.log" || why="$why apply(rc=$RC: $(grep -m1 -i 'error' "$O/l_update_apply.log" | cut -c1-80));"
+  { [ -f "$A/$own/overbright.exe" ] && [ -f "$A/$own/NEW-VERSION.txt" ] && grep -q fresh "$A/$own/update-swap.txt" \
+    && [ "$(cat "$A/$own/data/keep.txt" 2> /dev/null)" = player ] && [ -f "$A/$own/portable.txt" ] && [ "$(cat "$A/$own/SPEED2.EXE")" = game ]; } \
+    || why="$why swap-wrong;"
+  # in place: no second folder, no staging folder, the game file untouched, the old program's file moved into the backup
+  [ "$(upd_ls "$A")" = "$own " ] || why="$why parent-folder: $(upd_ls "$A");"
+  [ "$(upd_ls "$A/$own")" = ".overbright-update-backup NEW-VERSION.txt SPEED2.EXE data overbright.exe portable.txt update-swap.txt " ] || why="$why install-folder: $(upd_ls "$A/$own");"
+  [ -f "$A/$own/.overbright-update-backup/overbright.exe" ] || why="$why no-backup;"
+  # the new version has not started once: the replaced files stay
+  upd_exe l_update_hk1 "$A/$own" housekeeping
+  grep -q '^plan: nothing' "$O/l_update_hk1.log" && [ -d "$A/$own/.overbright-update-backup" ] || why="$why backup-removed-too-early;"
+  upd_exe l_update_started "$A/$own" started
+  grep -q '^noted' "$O/l_update_started.log" && grep -q started "$A/$own/update-swap.txt" || why="$why not-noted;"
+  # the old program still runs from the backup: the removal is tried (Windows refuses; Wine may allow it)
+  upd_exe l_update_hk2 "$A/$own" housekeeping
+  grep -q '^plan: remove-backup' "$O/l_update_hk2.log" || why="$why hk2-plan;"
   local while_running; while_running=$(grep -m1 '^result:' "$O/l_update_hk2.log" | cut -c1-60)
   kill -0 "$HPID" 2> /dev/null || why="$why old-program-died;"
   touch "$U/release-hold"; wait "$HPID" 2> /dev/null
-  upd_exe l_update_hk3 "$NEW" housekeeping
+  upd_exe l_update_hk3 "$A/$own" housekeeping
   case $while_running in 'result: removed'*) grep -q '^plan: nothing' "$O/l_update_hk3.log" || why="$why hk3-after-removal;" ;;
     *) grep -q '^result: removed' "$O/l_update_hk3.log" || why="$why hk3-not-removed;" ;; esac
-  { [ ! -f "$A/overbright-old/overbright.exe" ] && [ ! -f "$A/overbright-old/update-replaced-by.txt" ] && [ ! -f "$NEW/update-pending.txt" ] \
-    && [ "$(cat "$A/overbright-old/data/keep.txt" 2> /dev/null)" = player ] && [ -f "$NEW/overbright.exe" ]; } || why="$why old-not-gone-or-data-lost;"
-  # --- B: the way back
-  local Bd="$U/b"; mkdir -p "$Bd"; upd_tree "$Bd/overbright-old" "$exe"
-  UREL=good upd_exe l_update_install2 "$Bd/overbright-old" install
-  local NEWB="$Bd/overbright-99.0.0-windows-x86_64"
-  upd_exe l_update_back "$NEWB" rollback
-  grep -q '^rollback: .*overbright-old.overbright.exe' "$O/l_update_back.log" && grep -q rolledback "$NEWB/update-pending.txt" || why="$why rollback;"
-  upd_exe l_update_back2 "$Bd/overbright-old" housekeeping
-  grep -q '^plan: remove-new' "$O/l_update_back2.log" && [ ! -e "$NEWB/overbright.exe" ] && [ ! -e "$NEWB/update-pending.txt" ] && [ -f "$Bd/overbright-old/overbright.exe" ] \
-    && [ ! -f "$Bd/overbright-old/update-replaced-by.txt" ] && [ "$(cat "$Bd/overbright-old/data/keep.txt")" = player ] || why="$why back-not-clean;"
+  [ "$(upd_ls "$A/$own")" = "NEW-VERSION.txt SPEED2.EXE data overbright.exe portable.txt " ] || why="$why not-clean: $(upd_ls "$A/$own");"
+  # --- B: the way back (the program that runs is the new one: its file is moved out of the way, not deleted)
+  local Bd="$U/b"; mkdir -p "$Bd"; upd_tree "$Bd/$own" "$exe"
+  UREL=good upd_exe l_update_apply2 "$Bd/$own" apply
+  upd_exe l_update_back "$Bd/$own" rollback
+  grep -q '^rollback: .*overbright.exe' "$O/l_update_back.log" || why="$why rollback(rc=$RC);"
+  [ "$(upd_ls "$Bd/$own")" = ".overbright-update-trash SPEED2.EXE data overbright.exe portable.txt " ] \
+    || [ "$(upd_ls "$Bd/$own")" = "SPEED2.EXE data overbright.exe portable.txt " ] || why="$why back-not-clean: $(upd_ls "$Bd/$own");"
+  [ "$(cat "$Bd/$own/data/keep.txt")" = player ] && [ ! -e "$Bd/$own/NEW-VERSION.txt" ] || why="$why back-lost-data;"
   # --- C: a mismatching checksum is refused
-  local C="$U/c"; mkdir -p "$C"; upd_tree "$C/overbright-old" "$exe"
-  UREL=bad upd_exe l_update_bad "$C/overbright-old" install
+  local C="$U/c"; mkdir -p "$C"; upd_tree "$C/$own" "$exe"
+  local before; before=$(upd_ls "$C/$own")
+  UREL=bad upd_exe l_update_bad "$C/$own" install
   { [ "$RC" != 0 ] && grep -q "does not match the release's checksum" "$O/l_update_bad.log"; } || why="$why mismatch-not-refused(rc=$RC);"
-  [ "$(ls -A "$C" | tr '\n' ' ')" = "overbright-old " ] && [ ! -e "$C/overbright-old/update-replaced-by.txt" ] || why="$why mismatch-left-files: $(ls -A "$C" | tr '\n' ' ');"
+  [ "$(upd_ls "$C/$own")" = "$before" ] && [ "$(upd_ls "$C")" = "$own " ] || why="$why mismatch-left-files: $(upd_ls "$C/$own");"
   # the server is ours: stopped by its PID after the same-command check
   ps -o args= -p "$SPID" 2> /dev/null | grep -q update_fake_release && kill "$SPID" 2> /dev/null; wait "$SPID" 2> /dev/null
   local ok=ok; [ -z "$why" ] || ok=no
-  result l_update $ok "find, install beside the running old, old kept until started (while running: ${while_running:-?}), back, mismatch refused${why:+: $why}"
+  result l_update $ok "find, swap in place beside a game file while the old runs, replaced files kept until started (while running: ${while_running:-?}), back, mismatch refused${why:+: $why}"
 }
 
 finish() {
@@ -542,9 +546,9 @@ check_dx12() { # EXE REF
   fi
 }
 
-# The map editor. Each side (Linux, Wine) runs in a folder of its own holding `maps/` with a map mod for the shots,
+# Studio. Each side (Linux, Wine) runs in a folder of its own holding `maps/` with a map mod for the shots,
 # and names it relatively (`--maps maps`): the opening screen prints the maps folder as given, so both draw the same
-# text (the editor also keeps its recent list there).
+# text (Studio also keeps its recent list there).
 editor_side() { # DIR: the side's folder, made once
   [ -d "$1/maps/smoke" ] && return 0
   mkdir -p "$1/maps/smoke"; printf 'overbright-map 1\nname = Wine smoke\n' > "$1/maps/smoke/map.obmap"
@@ -552,25 +556,23 @@ editor_side() { # DIR: the side's folder, made once
 # editor_args NAME: the shot's arguments after --shot/--maps.
 editor_args() {
   case $1 in
-    e_start) echo "--size 1280x720" ;;
-    e_props) echo "--size 1280x720 --mod smoke --mode props --view 3d --tab browser" ;;
-    e_races) echo "--size 1600x960 --scale 1.5 --mod smoke --mode races --view top --tab validation" ;;
     s_start) echo "--size 1280x720" ;;
+    s_props) echo "--size 1280x720 --mod smoke --workspace world" ;;
+    s_races) echo "--size 1600x960 --scale 1.5 --mod smoke --workspace races" ;;
   esac
 }
-# editor_reference NAME: the Linux editor's shot (headless: no display variable at all), its path on stdout; with
-# REF_BIN set, that program's (Studio's s_start).
+# editor_reference NAME: the Linux Studio's shot (headless: no display variable at all), its path on stdout.
 editor_reference() {
   local name=$1; mkdir -p "$O/linux" "$TMPD/linux-$name/data" "$TMPD/linux-$name/cache"
   editor_side "$O/editor-linux"
   # shellcheck disable=SC2046
   ( cd "$O/editor-linux" && env -u DISPLAY -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE XDG_DATA_HOME="$TMPD/linux-$name/data" \
     XDG_CACHE_HOME="$TMPD/linux-$name/cache" NFSU2_HEADLESS_ONLY=1 RADV_DEBUG=${RADV_DEBUG-nodcc} \
-    timeout 900 "${REF_BIN:-$LED}" --shot "$O/linux/$name.png" --maps maps $(editor_args "$name") > "$O/linux/$name.log" 2>&1 )
+    timeout 900 "$LST" --shot "$O/linux/$name.png" --maps maps $(editor_args "$name") > "$O/linux/$name.log" 2>&1 )
   echo "$O/linux/$name.png"
 }
-# check_editor NAME EXE REF: the Windows editor's shot on Vulkan. Exit 0, no panic / validation line, a PNG of the
-# asked size; e_start and e_races must match the Linux shot within the tolerance. The 3D view (e_props) is not the
+# check_editor NAME EXE REF: the Windows Studio's shot on Vulkan. Exit 0, no panic / validation line, a PNG of the
+# asked size; s_start and s_races must match the Linux shot within the tolerance. The 3D view (s_props) is not the
 # same run to run even on Linux (the world's streaming; hundreds to a few thousand pixels): there the comparison is
 # reported, and the view in the middle of the window must not be one flat colour (ImageMagick, when installed).
 check_editor() {
@@ -597,7 +599,7 @@ check_editor() {
     magick "$O/$name.png" -fill black -draw "$box" "$O/masked/$name-wine.png" && magick "$ref" -fill black -draw "$box" "$O/masked/$name-linux.png" \
       && a="$O/masked/$name-wine.png" b="$O/masked/$name-linux.png"
   fi
-  if [ "$name" = e_props ]; then
+  if [ "$name" = s_props ]; then
     compare "$name" "$a" "$b"; CMP="$CMP (reported only: the 3D view differs run to run)"
     if [ "$got" = "$want" ] && command -v magick > /dev/null; then
       cstd=$(magick "$O/$name.png" -alpha off -colorspace gray -gravity center -crop 30%x30%+0+0 +repage \
@@ -619,6 +621,10 @@ check_editor() {
 # WAYLAND_DISPLAY, our XDG_RUNTIME_DIR), the headless run carries NFSU2_HEADLESS_ONLY itself.
 if [ "$ENVCHECK" = 1 ]; then
   export NFSU2_HEADLESS_ONLY=1 WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland DISPLAY=:0
+  # No sound host inherited (checks.sh exports NFSU2_AUDIO_HOST=none, a run of its own or the desktop does not):
+  # the windowed runs must name it themselves, else this check would pass on the caller's value.
+  unset NFSU2_AUDIO_HOST WINEDLLOVERRIDES
+  wine_env
   SB="$O/stand-in"; rm -rf "$SB" "$TMPD"; mkdir -p "$SB" "$O/exe" "$TMPD" "$O/xdg"
   cat > "$SB/wine" << 'EOF'
 #!/bin/sh
@@ -641,6 +647,7 @@ esac
   echo "env: XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR-<unset>}"
   echo "env: NFSU2_HEADLESS_ONLY=${NFSU2_HEADLESS_ONLY-<unset>}"
   echo "env: NFSU2_AUDIO_HOST=${NFSU2_AUDIO_HOST-<unset>}"
+  echo "env: WINEDLLOVERRIDES=${WINEDLLOVERRIDES-<unset>}"
   if [ $# = 0 ]; then
     if [ -n "${NFSU2_HEADLESS_ONLY+set}" ]; then echo "Error: NFSU2_HEADLESS_ONLY is set: not opening a window (args [])"; exit 1; fi
     # As the game does: a sound device is opened unless the run names no sound host.
@@ -676,6 +683,14 @@ EOF
     ok=ok; grep -qx 'env: NFSU2_AUDIO_HOST=none' "$f" 2> /dev/null || ok=no
     result "env_sound_$(basename "$f" .log)" $ok "$(grep -m1 -o 'NFSU2_AUDIO_HOST=.*' "$f" 2> /dev/null)"
   done
+  # Every run plays through none of Wine's sound drivers (each one disabled in WINEDLLOVERRIDES).
+  for f in "$O/w_window.log" "${glog:-$O/no-game-log}" "$O/env_headless.log"; do
+    ok=ok why=""; ov=$(grep -m1 '^env: WINEDLLOVERRIDES=' "$f" 2> /dev/null | cut -d= -f2-)
+    for drv in winealsa winepulse wineoss winecoreaudio; do
+      printf '%s\n' "$ov" | tr ';' '\n' | grep -qx "$drv.drv=" || { ok=no; why="$why $drv.drv not off;"; }
+    done
+    result "env_wine_sound_$(basename "$f" .log)" $ok "${why:-every Wine sound driver off}"
+  done
   ok=ok; grep -qx 'env: NFSU2_HEADLESS_ONLY=1' "$O/env_headless.log" || ok=no
   result env_headless $ok "$(grep -m1 -o 'NFSU2_HEADLESS_ONLY=.*' "$O/env_headless.log")"
   # rc 137 after the program's own exit (its note) is its exit status; rc 137 before it (no note) stays a failure.
@@ -690,8 +705,8 @@ EOF
     ok=ok; [ "$(exit_note "$O/tmp/note-probe" bash)" = 3 ] || ok=no
     result env_exit_note $ok "exit 3 under the preload: note $(cat "$O/tmp/note-probe"/* 2> /dev/null | head -1)"
   fi
-  # Self-test of the missing-program rule (selfcheck.sh): a step that needs the editor, missing; SKIP when the scope left it out.
-  if [ -n "${WINE_SKIP_FAKE:-}" ]; then missing_step fake_missing overbright-editor "faked missing editor"; fi
+  # Self-test of the missing-program rule (selfcheck.sh): a step that needs Studio, missing; SKIP when the scope left it out.
+  if [ -n "${WINE_SKIP_FAKE:-}" ]; then missing_step fake_missing overbright-studio "faked missing Studio"; fi
   # Self-test of the evidence copy (selfcheck.sh): a faked failed step with a log and a work folder.
   if [ -n "${WINE_EVIDENCE_FAKE:-}" ]; then
     mkdir -p "$O/fake_step"; echo "fake log" > "$O/fake_step.log"; echo "fake screen" > "$O/fake_step/screen.txt"; : > "$O/fake_step/a.png"
@@ -736,8 +751,6 @@ if [ -z "$EXE" ]; then
   EXE=$B/dist/windows-dev/game.exe
 fi
 [ -f "$EXE" ] || ck_die "no exe $EXE"
-EEXE=${WINE_EDITOR:-$(dirname "$EXE")/../windows/overbright-editor.exe}
-LED=${LINUX_EDITOR:-$TGT/$CK_PDIR/overbright-editor}
 SEXE=${WINE_STUDIO:-$(dirname "$EXE")/../windows/overbright-studio.exe}
 LST=${LINUX_STUDIO:-$TGT/$CK_PDIR/overbright-studio}
 # The exe in a folder of its own (the DXC goes next to it); the asset cache, profiles and temp under OUTDIR.
@@ -749,7 +762,7 @@ fi
 say "exe $EXE md5 $(md5sum < "$EXE" | cut -c1-12)${WINE_DXC_DIR:+ dxc from $WINE_DXC_DIR}"
 
 # ---- Xvfb and the prefix -------------------------------------------------------------------------------------
-export WINEPREFIX="$PFX" WINEDEBUG=${WINEDEBUG:--all} WINEDLLOVERRIDES="mscoree=;mshtml=;winealsa.drv=;winepulse.drv=;wineoss.drv=;winecoreaudio.drv="
+wine_env
 if [ -n "${WINE_DISPLAY:-}" ]; then   # a display of your own (else Xvfb picks a free one)
   echo "${WINE_DISPLAY#:}" > "$O/xvfb.display"
   Xvfb ":${WINE_DISPLAY#:}" -screen 0 1280x960x24 -nolisten tcp > "$O/xvfb.log" 2>&1 &
@@ -825,18 +838,14 @@ else
   cp "$O/vk_wrong_ref.log" "$O/panic_probe.log"; echo "thread 'main' panicked at src/x.rs:1:1:" >> "$O/panic_probe.log"
   [ "$(ck_bad "$O/panic_probe.log")" != 0 ] && result panic_grep no "a planted panic line is found" || result panic_grep ok "planted panic line missed"
   check_dx12 "$O/exe/broken.exe" "$(reference main main)"
-  # The editor: a cut exe, and a good one compared with another screen's Linux image.
-  if [ -f "$EEXE" ] && [ -x "$LED" ]; then
-    cp -f "$EEXE" "$O/exe/overbright-editor.exe"
-    head -c 65536 "$EEXE" > "$O/exe/broken-editor.exe"
-    check_editor e_start "$O/exe/broken-editor.exe" "$(editor_reference e_start)"
-    check_editor e_start "$O/exe/overbright-editor.exe" "$(editor_reference e_races)"
-    if [ -f "$SEXE" ] && [ -x "$LST" ]; then
-      head -c 65536 "$SEXE" > "$O/exe/broken-studio.exe"
-      check_editor s_start "$O/exe/broken-studio.exe" "$(REF_BIN=$LST editor_reference s_start)"
-    fi
+  # Studio: a cut exe, and a good one compared with another screen's Linux image.
+  if [ -f "$SEXE" ] && [ -x "$LST" ]; then
+    cp -f "$SEXE" "$O/exe/overbright-studio.exe"
+    head -c 65536 "$SEXE" > "$O/exe/broken-studio.exe"
+    check_editor s_start "$O/exe/broken-studio.exe" "$(editor_reference s_start)"
+    check_editor s_start "$O/exe/overbright-studio.exe" "$(editor_reference s_races)"
   else
-    result e_missing no "(no editor exe $EEXE or no Linux editor $LED: its checks cannot be tested)"
+    result s_missing no "(no Studio exe $SEXE or no Linux Studio $LST: its checks cannot be tested)"
   fi
   # The updater step on a cut launcher: it cannot find, install or go back.
   if [ -f "${LDEV:-}" ]; then head -c 65536 "$LDEV" > "$O/exe/broken-updater.exe"; check_update "$O/exe/broken-updater.exe"; fi
@@ -850,23 +859,15 @@ else
   exit 1
 fi
 
-# ---- the map editor ---------------------------------------------------------------------------------------------
+# ---- Studio (its World and Races workspaces are the map editor) ----------------------------------------------------
 if [ "$SELFCHECK" = 0 ]; then
-  if not_built overbright-editor; then skip_step editor overbright-editor
-  elif [ -f "$EEXE" ] && [ -x "$LED" ]; then
-    cp -f "$EEXE" "$O/exe/overbright-editor.exe"
-    say "editor $EEXE md5 $(md5sum < "$EEXE" | cut -c1-12)"
-    for e in e_start e_props e_races; do check_editor "$e" "$O/exe/overbright-editor.exe" "$(editor_reference "$e")"; done
-  elif [ -z "${WINE_EXE:-}" ]; then
-    result editor no "(the build made here has no $EEXE, or no Linux editor $LED)"
-  else
-    say "editor: SKIP (no $EEXE or no Linux editor $LED)"
-  fi
   if not_built overbright-studio; then skip_step studio overbright-studio
   elif [ -f "$SEXE" ] && [ -x "$LST" ]; then
     cp -f "$SEXE" "$O/exe/overbright-studio.exe"
     say "studio $SEXE md5 $(md5sum < "$SEXE" | cut -c1-12)"
-    check_editor s_start "$O/exe/overbright-studio.exe" "$(REF_BIN=$LST editor_reference s_start)"
+    for e in s_start s_props s_races; do check_editor "$e" "$O/exe/overbright-studio.exe" "$(editor_reference "$e")"; done
+  elif [ -z "${WINE_EXE:-}" ]; then
+    result studio no "(the build made here has no $SEXE, or no Linux Studio $LST)"
   else
     say "studio: SKIP (no $SEXE or no Linux Studio $LST)"
   fi

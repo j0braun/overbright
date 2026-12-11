@@ -382,6 +382,85 @@ pub mod evdev {
         }
     }
 
+    const FF_RUMBLE: u16 = 0x50;
+
+    /// `struct ff_effect` for a rumble effect: the kernel's union is
+    /// padded to its largest member, which `Params` already is.
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct RumbleParams {
+        strong: u16,
+        weak: u16,
+    }
+
+    /// A pad's two motors played as one FF_RUMBLE effect, for pads whose
+    /// driver offers rumble but not the wave forms gilrs asks for before it
+    /// calls a pad force-feedback capable (some virtual pads).
+    #[derive(Debug)]
+    pub struct Rumble {
+        file: File,
+        id: i16,
+    }
+
+    impl Rumble {
+        pub fn open(path: &std::path::Path) -> Option<Rumble> {
+            let file = std::fs::OpenOptions::new().read(true).write(true).open(path).ok()?;
+            let mut bits = [0u8; 16];
+            let req = ioc(2, 0x20 + u64::from(EV_FF), bits.len());
+            // SAFETY: the buffer is 16 bytes, as the request says.
+            let r = unsafe { libc::ioctl(file.as_raw_fd(), req as _, bits.as_mut_ptr()) };
+            if r < 0 || !bit(&bits, FF_RUMBLE) {
+                return None;
+            }
+            Some(Rumble { file, id: -1 })
+        }
+
+        /// Both motors, 0..1; 0, 0 stops the effect.
+        pub fn set(&mut self, strong: f32, weak: f32) {
+            use std::io::Write;
+            let m = |v: f32| (v.clamp(0.0, 1.0) * 65535.0).round() as u16;
+            let mut fx = FfEffect {
+                kind: FF_RUMBLE,
+                id: self.id,
+                direction: 0,
+                trigger_button: 0,
+                trigger_interval: 0,
+                replay_length: 0,
+                replay_delay: 0,
+                u: Params { condition: [Condition::default(); 2] },
+            };
+            // SAFETY: the union is at least as large as the two u16s; the
+            // kernel reads strong / weak magnitude from its start.
+            unsafe { std::ptr::write((&mut fx.u as *mut Params).cast::<RumbleParams>(), RumbleParams { strong: m(strong), weak: m(weak) }) };
+            // SAFETY: FfEffect is struct ff_effect's layout; the kernel writes the id back.
+            let r = unsafe { libc::ioctl(self.file.as_raw_fd(), EVIOCSFF as _, &mut fx as *mut FfEffect) };
+            if r < 0 {
+                return;
+            }
+            self.id = fx.id;
+            let ev = InputEvent {
+                time: libc::timeval { tv_sec: 0, tv_usec: 0 },
+                kind: EV_FF,
+                code: fx.id as u16,
+                value: i32::from(strong > 0.0 || weak > 0.0),
+            };
+            // SAFETY: InputEvent is repr(C) plain data.
+            let bytes = unsafe {
+                std::slice::from_raw_parts((&ev as *const InputEvent).cast::<u8>(), std::mem::size_of::<InputEvent>())
+            };
+            let _ = self.file.write_all(bytes);
+        }
+    }
+
+    impl Drop for Rumble {
+        fn drop(&mut self) {
+            if self.id >= 0 {
+                // SAFETY: an ioctl on our own open fd with an int arg.
+                unsafe { libc::ioctl(self.file.as_raw_fd(), EVIOCRMFF as _, libc::c_int::from(self.id)) };
+            }
+        }
+    }
+
     #[cfg(test)]
     mod tests {
         use super::*;
@@ -418,6 +497,12 @@ pub mod evdev {
                 d.call(c, 1);
             }
             assert!(d.ids.iter().all(|&id| id >= 0), "{:?}", d.ids);
+        }
+
+        #[test]
+        fn rumble_needs_a_force_feedback_node() {
+            assert!(Rumble::open(std::path::Path::new("/dev/null")).is_none());
+            assert!(Rumble::open(std::path::Path::new("/nonexistent/event0")).is_none());
         }
 
         #[test]

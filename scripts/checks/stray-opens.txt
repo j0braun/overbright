@@ -2,6 +2,7 @@
 # file	count	reason
 crates/ob-asset-format/src/bundle.rs	2	the import and the base set itself (the game folder is the import's source)
 crates/ob-asset-format/src/docs.rs	2	the import and the base set itself (the game folder is the import's source)
+crates/ob-asset-format/src/engine_sounds.rs	4	the player's packs, mods and importers (user-chosen paths)
 crates/ob-asset-format/src/engine_tables.rs	2	the player's packs, mods and importers (user-chosen paths)
 crates/ob-asset-format/src/import.rs	10	the import and the base set itself (the game folder is the import's source)
 crates/ob-asset-format/src/modpack.rs	5	the player's packs, mods and importers (user-chosen paths)
@@ -15,7 +16,7 @@ crates/ob-core/src/cache/prune.rs	5	the asset cache, shader cache and cache veri
 crates/ob-core/src/cache/read_ahead.rs	1	the layer's own folder side or its stamp/cache files
 crates/ob-core/src/cache/temp.rs	4	the asset cache, shader cache and cache verification (own data)
 crates/ob-core/src/fingerprint.rs	2	the game-folder check (size and hash of key files before an import)
-crates/ob-core/src/log_file.rs	2	the program's own data: settings, saves, logs, launcher state, the player's folders
+crates/ob-core/src/log_file.rs	3	the program's own data: settings, saves, logs, launcher state, the player's folders
 crates/ob-core/src/platform/dirs.rs	3	the program's own data: settings, saves, logs, launcher state, the player's folders
 crates/ob-core/src/platform/vulkan.rs	2	system files (/proc, /sys, /dev, /etc)
 crates/ob-core/src/prof/mod.rs	6	system files (/proc, /sys, /dev, /etc) and the program's own files
@@ -56,17 +57,17 @@ crates/ob-assets/src/mod_packs/content.rs	3	the player's packs, mods and importe
 crates/ob-assets/src/mod_packs/convert.rs	5	the player's packs, mods and importers (user-chosen paths)
 crates/ob-assets/src/mod_packs/credits.rs	1	the player's mod credits file (a user-chosen folder)
 crates/ob-assets/src/mod_packs/inside.rs	2	the player's packs, mods and importers (user-chosen paths)
-crates/ob-assets/src/mod_packs/pack_export.rs	3	the player's packs, mods and importers (user-chosen paths)
+crates/ob-assets/src/mod_packs/pack_export.rs	6	the player's packs, mods and importers (user-chosen paths)
 crates/ob-assets/src/mod_packs/sidecar.rs	1	the program's own data: the save sidecar beside the profiles (Overbright's own small file, never a game file)
 crates/ob-assets/src/mod_packs/strings.rs	4	the player's mod packs' strings and language files (user-chosen paths)
 crates/ob-assets/src/mod_packs/ui_art.rs	3	the player's mod packs' UI art files (user-chosen paths)
 crates/ob-assets/src/obpack/index.rs	1	the player's packs, mods and importers (user-chosen paths)
 crates/ob-menus/src/overlay/system/sources.rs	13	system files (/proc, /sys, /dev, /etc) and the program's own files
-crates/ob-sim/src/pad/ff_out.rs	1	system files (/proc, /sys, /dev, /etc) and the program's own files
+crates/ob-sim/src/pad/ff_out.rs	2	system files (/proc, /sys, /dev, /etc) and the program's own files
 crates/ob-sim/src/pad/host.rs	1	a developer tool or an override folder from the environment
 crates/ob-settings/src/qol/crash.rs	1	system files (/proc, /sys, /dev, /etc) and the program's own files
 crates/ob-settings/src/qol/saves.rs	2	the program's own data: settings, saves, logs, launcher state, the player's folders
-crates/ob-assets/src/qol/setup.rs	10	the game-folder check (size and hash of key files before an import); and the saved folder/pack/language choices
+crates/ob-assets/src/qol/setup.rs	12	the game-folder check (size and hash of key files before an import); the saved folder/pack/language choices; and the update note and portable settings of the install an older updater left (read to find its game folder)
 crates/ob-settings/src/qol/waits.rs	3	system files (/proc, /sys, /dev, /etc) and the program's own files
 crates/ob-render/src/render/core/pipeline_cache.rs	1	the asset cache, shader cache and cache verification (own data)
 crates/ob-assets/src/render/enh/assets/hd_ui.rs	4	the player's packs, mods and importers (user-chosen paths)
@@ -83,6 +84,8 @@ crates/ob-assets/src/tpf_import.rs	4	the player's packs, mods and importers (use
 crates/ob-assets/src/upscale_pack.rs	5	the player's packs, mods and importers (user-chosen paths)
 src/bin/game/shell/studio_link.rs	2	system files (/proc: the run's own resident memory for its memory cap) and the mod's own texture folders (the opt-in what-did-the-game-load count)
 crates/ob-launcher/src/launcher/update_check.rs	1	the program's own files: the downloaded archive is read to check its checksum
-crates/ob-launcher/src/launcher/update_swap.rs	6	the program's own install folders: the update notes beside the program, the copy of a portable install's data, the unpacked release
+crates/ob-launcher/src/launcher/update_swap.rs	7	the program's own install folder: the update note, the swap journal and the backup, and the files of the unpacked release moved into place (only names in the release)
 src/bin/game/enh/ghost.rs	1	the run file named on the command line (--ghost): the player's own recording, not a game file
 src/bin/game/enh/replay.rs	2	the run file named on the command line (--replay): the player's own recording, not a game file
+crates/ob-assets/src/engine_sounds.rs	2	the player's packs, mods and importers (user-chosen paths)
+crates/ob-audio/src/audio/trax/own.rs	6	the program's own data: settings, saves, logs, launcher state, the player's folders (the own-music folder)

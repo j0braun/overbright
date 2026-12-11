@@ -75,3 +75,17 @@ fn wake(r: vec3<f32>, cv: vec3<f32>) -> vec4<f32> {
     return vec4(w, cv * 0.35 + roll);
 }
 
+
+// The haze puff's colour curve runs over its life × this (Params::haze_life
+// 1.6 / 1.25: over 1.25 native lives).
+const HAZE_COLOUR: f32 = 1.28;
+
+// How far inside the volumetric grid's box a point is (0 outside or at its
+// faces, 1 from `lo.w` metres inside): the volumetric smoke takes this
+// share, the far-field billboards the rest (smoke_volume.rs `inside_weight`).
+fn inside_weight(p: vec3<f32>, lo: vec4<f32>, hi: vec3<f32>) -> f32 {
+    // (The floor's band is 1 m: the road smoke sits a few metres above it.)
+    let d = min(p.xy - lo.xy, hi.xy - p.xy);
+    let m = min(min(d.x, d.y), min(hi.z - p.z, (p.z - lo.z) * lo.w));
+    return smoothstep(0.0, 1.0, clamp(m / max(lo.w, 1e-3), 0.0, 1.0));
+}

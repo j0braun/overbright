@@ -514,7 +514,8 @@ impl Game {
         Ok(true)
     }
 
-    /// Back to the paused race or free roam (0x5F4250(1)).
+    /// Back to the paused race or free roam (0x5F4250(1)), as it was: no
+    /// load, so the song goes on (observed).
     pub(crate) fn resume_from_pause(&mut self, race: bool) -> Result<()> {
         if race {
             self.mode = match self.sim.paused_race.take() {
@@ -522,7 +523,7 @@ impl Game {
                 None => self.icon_menu(MenuKind::Main),
             };
         } else {
-            self.explore(self.here())?;
+            self.back_to_city()?;
         }
         Ok(())
     }

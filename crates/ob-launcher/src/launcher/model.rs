@@ -401,6 +401,8 @@ pub struct Choices {
     pub skip_title: bool,
     /// Car sounds from a Car Sound Tuner install in the game folder (`enh.car_sound_tuner`; off = the 2004 game's).
     pub car_sound_tuner: bool,
+    /// The player's own songs in place of EA Trax (`enh.own_music`; off = EA Trax, as the original).
+    pub own_music: bool,
     /// The HUD mod's folder ("" = none; `texture-pack-root.txt`).
     pub texture_pack: String,
     /// Use the HUD mod: the game's HD UI + Maps setting (`enh.hd_ui`).
@@ -492,8 +494,6 @@ pub struct Model {
     pub locations: Vec<LocRow>,
     /// Portable mode's state.
     pub portable: PortableInfo,
-    /// The desktop map editor is beside the launcher (`dirs::editor_exe`).
-    pub editor_here: bool,
     /// Studio is beside the launcher (`dirs::studio_exe`).
     pub studio_here: bool,
     /// Studio's command-line tool is beside the launcher (`dirs::studio_cli_exe`).
@@ -669,7 +669,7 @@ pub struct Mods {
     pub show_order: bool,
     /// Two packs that are on change the same textures.
     pub conflict: Option<Conflict>,
-    /// The map mod chosen for Export and Open in map editor (its folder).
+    /// The map mod chosen for Export (its folder).
     pub map_sel: Option<String>,
     /// Mod packs (`<app>/mods`), in `order.txt`'s order: the strongest first.
     pub packs: Vec<PackRow>,
@@ -683,8 +683,6 @@ pub struct Mods {
     pub try_pack: Option<String>,
     /// A trial run ended and its saves copy waits for Keep or Discard.
     pub tried: Option<(String, super::trial::Trial)>,
-    /// The map editor started from this page.
-    pub editor: EditorRun,
     /// The list shows only this kind of mod (None: all).
     pub filter: Option<ListKind>,
     /// The row last chosen in the list (its widget id): the actions under
@@ -776,7 +774,7 @@ pub struct MapRow {
     pub new_from_studio: bool,
 }
 
-/// The map editor as the Mods page shows it.
+/// Studio as the launcher shows it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum EditorRun {
     #[default]
@@ -787,7 +785,7 @@ pub enum EditorRun {
     Failed(String),
 }
 
-/// A map editor the launcher started (its end polled by the window).
+/// A program (Studio) the launcher started (its end polled by the window).
 pub trait EditorJob {
     /// None while it runs; then Ok, or the words for how it ended.
     fn poll(&mut self) -> Option<Result<(), String>>;
@@ -810,7 +808,7 @@ thread_local! {
     pub static COPIED: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
 }
 
-/// The real editor process: a started program (the map editor or Studio) and its name for the
+/// The real process: a started program (Studio) and its name for the
 /// words of a bad end.
 struct EditorProcess(std::process::Child, &'static str, EditorExit);
 
@@ -836,7 +834,7 @@ impl EditorJob for EditorProcess {
     }
 }
 
-/// The fake data's editor: open until the test ends it.
+/// The fake data's Studio: open until the test ends it.
 #[derive(Default)]
 pub struct FakeEditor(pub std::rc::Rc<std::cell::Cell<Option<Result<(), String>>>>);
 
@@ -844,6 +842,12 @@ impl EditorJob for FakeEditor {
     fn poll(&mut self) -> Option<Result<(), String>> {
         self.0.take()
     }
+}
+
+thread_local! {
+    /// The starts of Studio the fake data saw: the mod and the workspace asked for (tests).
+    pub static STUDIO_STARTS: std::cell::RefCell<Vec<(Option<String>, Option<String>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
 }
 
 thread_local! {
@@ -1112,14 +1116,14 @@ pub struct Failure {
     /// The crash report window's part: set when the game ran and ended
     /// badly (None: it could not be started).
     pub report: Option<CrashReport>,
-    /// Set when it was Studio or the map editor that ended badly (None: the game).
+    /// Set when it was Studio that ended badly (None: the game).
     pub studio: Option<StudioRun>,
 }
 
-/// What the report window says of a Studio (or map editor) run that ended badly.
+/// What the report window says of a Studio run that ended badly.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StudioRun {
-    /// "Overbright Studio" or "Overbright map editor".
+    /// "Overbright Studio".
     pub program: String,
     /// Its program's file name without the extension (the system's records are asked for by it).
     pub exe: String,
@@ -1134,7 +1138,7 @@ pub struct StudioRun {
 /// that process, the logs written during the run.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CrashReport {
-    /// Who ended: "the game", "Studio", "the map editor".
+    /// Who ended: "the game", "Studio".
     pub program: String,
     /// "it tried to use memory it must not (a segmentation fault, signal 11)".
     pub reason: String,
@@ -1486,17 +1490,6 @@ pub trait Env {
     fn unmake_portable(&self) -> Result<(), String> {
         Ok(())
     }
-    /// The map editor's program is there (`overbright-editor` beside the
-    /// launcher, [`super::dirs::editor_exe`]).
-    fn editor_present(&self) -> bool {
-        super::dirs::editor_exe().is_file()
-    }
-    /// Starts the map editor (`overbright-editor`, [`super::dirs::editor_exe`])
-    /// on the mod in `folder`, or on its own Open / New; `root`: the game
-    /// folder shown, given as `NFSU2_ROOT`.
-    fn start_editor(&self, _folder: Option<&str>, _root: Option<&Path>) -> Result<Box<dyn EditorJob>, String> {
-        Err("no map editor here".into())
-    }
     /// Studio's program is there (`overbright-studio` beside the launcher,
     /// [`super::dirs::studio_exe`]).
     fn studio_present(&self) -> bool {
@@ -1507,9 +1500,10 @@ pub trait Env {
         super::dirs::studio_cli_exe().is_file()
     }
     /// Starts Studio (`overbright-studio`, [`super::dirs::studio_exe`]) on
-    /// its Home, or with the mod in `folder` open (`--mod`); `root`: the
-    /// game folder shown, given as `NFSU2_ROOT`.
-    fn start_studio(&self, _folder: Option<&str>, _root: Option<&Path>) -> Result<Box<dyn EditorJob>, String> {
+    /// its Home, or with the mod in `folder` open (`--mod`) in the workspace
+    /// `workspace` (`--workspace`, e.g. "world"); `root`: the game folder
+    /// shown, given as `NFSU2_ROOT`.
+    fn start_studio(&self, _folder: Option<&str>, _workspace: Option<&str>, _root: Option<&Path>) -> Result<Box<dyn EditorJob>, String> {
         Err("no Studio here".into())
     }
     /// Overbright's own copy of the game ([`super::game_data`]): where it is kept (`<app>/base`).
@@ -1541,7 +1535,7 @@ pub trait Env {
         false
     }
     fn set_game_data_later(&self) {}
-    /// Studio and map editor runs that ended without a clean end, taken (each is told once):
+    /// Studio runs that ended without a clean end, taken (each is told once):
     /// the notes they left ([`ob_core::studio_run`]). The fake data's are the tests' own.
     fn studio_bad_exits(&self) -> Vec<ob_core::studio_run::BadExit> {
         Vec::new()
@@ -2120,7 +2114,6 @@ impl Env for RealEnv {
             support_busy: false,
             locations: self.locations(),
             portable: self.portable(),
-            editor_here: self.editor_present(),
             studio_here: self.studio_present(),
             studio_cli_here: self.studio_cli_present(),
             studio: EditorRun::Closed,
@@ -2524,21 +2517,6 @@ impl Env for RealEnv {
         ob_map::tools::map::share::import(&ob_map::tools::map::store::maps_dir(), from)
     }
 
-    fn start_editor(&self, folder: Option<&str>, root: Option<&Path>) -> Result<Box<dyn EditorJob>, String> {
-        let exe = super::dirs::editor_exe();
-        let mut cmd = std::process::Command::new(&exe);
-        if let Some(f) = folder {
-            cmd.args(["--mod", f]);
-        }
-        if let Some(r) = root {
-            cmd.env("NFSU2_ROOT", r);
-        }
-        cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-        let child = cmd.spawn().map_err(|e| format!("the map editor could not be started ({}): {e}", exe.display()))?;
-        log::info!("map editor started (pid {}) on {}", child.id(), folder.unwrap_or("its own choice"));
-        Ok(Box::new(EditorProcess(child, "the map editor", EditorExit::default())))
-    }
-
     fn game_data_base(&self) -> PathBuf {
         ob_core::platform::dirs::app().join("base")
     }
@@ -2575,11 +2553,14 @@ impl Env for RealEnv {
         super::studio_seen::read(&ob_map::tools::map::store::maps_dir(), folders, &recent)
     }
 
-    fn start_studio(&self, folder: Option<&str>, root: Option<&Path>) -> Result<Box<dyn EditorJob>, String> {
+    fn start_studio(&self, folder: Option<&str>, workspace: Option<&str>, root: Option<&Path>) -> Result<Box<dyn EditorJob>, String> {
         let exe = super::dirs::studio_exe();
         let mut cmd = std::process::Command::new(&exe);
         if let Some(f) = folder {
             cmd.args(["--mod", f]);
+        }
+        if let Some(w) = workspace {
+            cmd.args(["--workspace", w]);
         }
         if let Some(r) = root {
             cmd.env("NFSU2_ROOT", r);
@@ -2706,6 +2687,7 @@ pub fn choices_of(s: &Settings) -> Choices {
         skip_movies: s.enh.skips_movies(),
         skip_title: s.enh.skips_title(),
         car_sound_tuner: s.enh.car_sound_tuner,
+        own_music: s.enh.own_music,
         texture_pack: ob_assets::qol::setup::saved_texture_pack().map(|p| p.display().to_string()).unwrap_or_default(),
         hud_mod: s.enh.hd_ui,
         language: ob_assets::qol::setup::saved_language().unwrap_or_default(),
@@ -2744,6 +2726,7 @@ pub fn apply_choices(s: &mut Settings, c: &Choices) {
     s.enh.launcher_skip = c.skip;
     s.enh.set_skips(c.skip_movies, c.skip_title);
     s.enh.car_sound_tuner = c.car_sound_tuner;
+    s.enh.own_music = c.own_music;
     s.enh.hd_ui = c.hud_mod;
     if Graphics::of(&s.enh) == c.graphics {
         return;
@@ -2879,6 +2862,7 @@ impl Env for FakeEnv {
             skip_movies: false,
             skip_title: false,
             car_sound_tuner: false,
+            own_music: false,
             texture_pack: String::new(),
             hud_mod: false,
             language: String::new(),
@@ -2897,7 +2881,6 @@ impl Env for FakeEnv {
             support_busy: false,
             locations: self.locations(),
             portable: self.portable(),
-            editor_here: self.editor_present(),
             studio_here: self.studio_present(),
             studio_cli_here: self.studio_cli_present(),
             studio: EditorRun::Closed,
@@ -3279,14 +3262,6 @@ impl Env for FakeEnv {
         if folder == "open-docks" { 5 } else { 0 }
     }
 
-    fn editor_present(&self) -> bool {
-        true
-    }
-
-    fn start_editor(&self, _folder: Option<&str>, _root: Option<&Path>) -> Result<Box<dyn EditorJob>, String> {
-        Ok(Box::new(FakeEditor::default()))
-    }
-
     fn studio_present(&self) -> bool {
         true
     }
@@ -3295,7 +3270,8 @@ impl Env for FakeEnv {
         true
     }
 
-    fn start_studio(&self, _folder: Option<&str>, _root: Option<&Path>) -> Result<Box<dyn EditorJob>, String> {
+    fn start_studio(&self, folder: Option<&str>, workspace: Option<&str>, _root: Option<&Path>) -> Result<Box<dyn EditorJob>, String> {
+        STUDIO_STARTS.with(|s| s.borrow_mut().push((folder.map(str::to_string), workspace.map(str::to_string))));
         Ok(Box::new(FakeEditor::default()))
     }
 
