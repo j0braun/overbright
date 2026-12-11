@@ -95,8 +95,12 @@ All under **Enhancements → Controller**. Each is off, or at the original's val
   gravel), in puddles, on a nitrous shot and on a gear change. Every hit — a wall, another car, a sign or other
   knock-over prop — gives a clear pulse, light touches included, and harder hits a harder one. The original has no rumble for XInput pads (Xbox and most
   modern pads); it gives force feedback only to DirectInput devices that report force-feedback actuators. On
-  Windows it uses the pad's motors through Windows.Gaming.Input (XInput pads); this was not yet tried on a real
-  Windows PC.
+  Windows it uses XInput's motors for pads read through XInput (Xbox pads, Steam Input's virtual pad) and
+  Windows.Gaming.Input's for the others; a controller both list gets the rumble once, on its XInput slot, and a
+  copy that is left out is stopped. On Linux it uses gilrs's force feedback, and for a pad whose driver offers
+  rumble but not the wave forms gilrs asks for (some virtual pads) the device node's own FF_RUMBLE effect; the
+  node must be writable by the player. It is **Off by default** as the original has nothing here: turn it on
+  under Enhancements, Controller, Rumble. Not yet tried on a real pad.
 - **Keyboard Steering** ramps the steering keys and the d-pad in instead of full lock at once, so a short tap
   gives a small correction and a held key a gentler line. In the original a held steer key (and the d-pad,
   which uses the same digital input) is full lock in one step, and the car's own steering model (response
