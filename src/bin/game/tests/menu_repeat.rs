@@ -102,3 +102,41 @@ fn a_held_d_pad_repeats_like_the_arrows() {
     let at144 = moves(144.0, Hold::Pad, 30);
     assert_eq!(at144.len(), key.len(), "144 Hz: as many moves");
 }
+
+/// #536: one controller seen as two devices whose reports come a few ms
+/// apart: a tap of the d-pad or the stick moves the selection one step, at
+/// 30, 60, 144 and 200 fps.
+#[test]
+#[cfg_attr(not(ob_game), ignore = "needs NFSU2_ROOT (the player's own game files)")]
+fn one_tap_on_a_pad_seen_twice_moves_once() {
+    super::test_isolation::exclusive();
+    crate::tests::testkit::game();
+    for fps in [30.0f32, 60.0, 144.0, 200.0] {
+        let mut game = Game::new().unwrap();
+        game.mode = game.icon_menu(MenuKind::Main);
+        game.advance_for(0.5).unwrap();
+        let t0 = game.seconds();
+        let mut script = String::from("0 connect 1 045e 02ff\n0 connect 2 045e 0b12\n");
+        for (k, (input, lag)) in
+            [("button right", 0.008f32), ("axis lx", 0.016), ("button right", 0.016)].into_iter().enumerate()
+        {
+            let (kind, name) = input.split_once(' ').unwrap();
+            let at = t0 + 0.2 + 0.5 * k as f32;
+            for (pad, t) in [(1, at), (2, at + lag)] {
+                script += &format!("{t} {kind} {pad} {name} 1\n{} {kind} {pad} {name} 0\n", t + 0.1);
+            }
+        }
+        game.platform.pads = ob_sim::pad::host::Host::scripted(&script);
+        let selected = |g: &Game| match &g.mode {
+            Mode::Menu(Menu::Icons(m, MenuKind::Main)) => m.selected,
+            _ => panic!("{fps} fps: the main menu"),
+        };
+        let start = selected(&game);
+        for k in 0..3 {
+            while game.seconds() < t0 + 0.6 + 0.5 * k as f32 {
+                game.advance(1.0 / fps).unwrap();
+            }
+            assert_eq!(selected(&game), start + k + 1, "{fps} fps, tap {k}");
+        }
+    }
+}

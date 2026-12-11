@@ -615,7 +615,8 @@ mod tests {
         let p = x.pads().next().expect("the pad");
         assert_eq!((p.info.vid, p.info.pid), ob_sim::pad::xinput::STEAM_VIRTUAL);
         // The gilrs (Windows.Gaming.Input) copy of the same pad is left out.
-        assert_eq!(x.hidden(&[(0, 0x28DE, 0x11FF), (1, 0x054C, 0x09CC)]), [0]);
+        let other = |id, vid, pid| ob_sim::pad::xinput::OtherPad::new(id, vid, pid, [0; 16]);
+        assert_eq!(x.hidden(&[other(0, 0x28DE, 0x11FF), other(1, 0x054C, 0x09CC)]), [0]);
     }
 
     /// A button held while the pad is plugged in is no press; let go and
