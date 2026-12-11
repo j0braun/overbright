@@ -727,4 +727,29 @@ mod tests {
         f.hit = 0.1;
         assert_eq!(r.step(&f).0, 1.0);
     }
+
+    /// Which events shake which motor: a gear change and a nitrous shot
+    /// only the weak one, a hit only the strong one, rough ground (a
+    /// puddle) the weak one by speed; nothing when the player does not
+    /// drive.
+    #[test]
+    fn rumble_events_by_motor() {
+        let run = |f: RumbleFeed| {
+            let mut r = Rumble::default();
+            let base = RumbleFeed { speed: 20.0, driving: true, ..Default::default() };
+            r.step(&base);
+            r.step(&RumbleFeed { ..f })
+        };
+        let base = RumbleFeed { speed: 20.0, driving: true, ..Default::default() };
+        assert_eq!(run(base), (0.0, 0.0));
+        let (s, w) = run(RumbleFeed { shifted: true, ..base });
+        assert_eq!((s, w), (0.0, 0.5));
+        let (s, w) = run(RumbleFeed { nitrous: true, ..base });
+        assert_eq!((s, w), (0.0, 0.2));
+        let (s, w) = run(RumbleFeed { hit: 10.0, ..base });
+        assert!(s > HIT_FLOOR && w == 0.0);
+        let (s, w) = run(RumbleFeed { rough: true, ..base });
+        assert!(s == 0.0 && w > 0.2);
+        assert_eq!(run(RumbleFeed { driving: false, shifted: true, hit: 30.0, ..base }), (0.0, 0.0));
+    }
 }

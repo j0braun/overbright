@@ -392,6 +392,12 @@ impl Backend for Merged {
         let now = self.visible();
         for id in self.reported.clone() {
             if !now.iter().any(|p| p.id == id) {
+                // A pad that stops being reported (unplugged, or left out
+                // as the copy of an XInput slot) is no longer asked for
+                // rumble: its motors must not keep the last value.
+                if let Some(w) = self.wgi.as_mut() {
+                    w.rumble(id, 0.0, 0.0);
+                }
                 notes.push(Note::Disconnected(id));
                 self.reported.retain(|e| *e != id);
             }
@@ -577,6 +583,95 @@ mod tests {
             ff: FfKey::VidPid(vid, pid),
             path: "Windows.Gaming.Input".into(),
         }
+    }
+
+    /// A fake Windows.Gaming.Input that also records the rumble it is asked.
+    struct RecWgi {
+        inner: Wgi,
+        rumble: Arc<Mutex<Vec<(usize, f32, f32)>>>,
+    }
+
+    impl Backend for RecWgi {
+        fn step(&mut self, w: Duration, notes: &mut Vec<Note>) {
+            self.inner.step(w, notes);
+        }
+        fn read(&mut self, out: &mut Vec<(usize, PadInputs)>) {
+            self.inner.read(out);
+        }
+        fn rumble(&mut self, id: usize, strong: f32, weak: f32) {
+            self.rumble.lock().unwrap().push((id, strong, weak));
+        }
+    }
+
+    /// Rumble through the whole host on Windows' two backends: a controller
+    /// both list is rumbled through its XInput slot only (never the hidden
+    /// Windows.Gaming.Input copy), a Windows.Gaming.Input pad of its own
+    /// (a PlayStation pad) through that, and a copy that gets hidden after
+    /// it was rumbled is stopped.
+    #[test]
+    fn rumble_reaches_the_shown_pad_not_the_hidden_copy() {
+        use crate::pad::host::Host;
+        let slots = Fake::default();
+        let (pads, xrumble) = (slots.pads.clone(), slots.rumble.clone());
+        let wrumble = Arc::new(Mutex::new(Vec::new()));
+        let list = Arc::new(Mutex::new(vec![wgi_pad(0, 0x045E, 0x02FF), wgi_pad(1, 0x054C, 0x09CC)]));
+        let (l2, w2) = (list.clone(), wrumble.clone());
+        let make: crate::pad::worker::Make = Box::new(move || {
+            Some(Box::new(Merged::new(
+                Some(Box::new(RecWgi { inner: Wgi { pads: l2, shown: Vec::new() }, rumble: w2 })),
+                Box::new(slots),
+            )) as Box<dyn Backend>)
+        });
+        let mut h = Host::with_backend(make, Arc::new(|_| None), Duration::from_secs(3));
+        h.set_options(ob_settings::pad::extras::PadOptions { rumble: 100, ..Default::default() });
+        let wait = |h: &mut Host, n: usize| {
+            let t = Instant::now();
+            while h.devices.len() != n && t.elapsed() < Duration::from_secs(5) {
+                h.poll(0.0);
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            assert_eq!(h.devices.len(), n);
+        };
+        // The Xbox pad is only in Windows.Gaming.Input so far: it is shown
+        // and rumbled there.
+        wait(&mut h, 2);
+        h.set_rumble(1.0, 0.5);
+        let t = Instant::now();
+        while wrumble.lock().unwrap().len() < 2 && t.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let mut got = wrumble.lock().unwrap().clone();
+        got.sort_by_key(|g| g.0);
+        assert_eq!(got, [(0, 1.0, 0.5), (1, 1.0, 0.5)]);
+        // Its XInput slot appears: the copy is left out, and stopped.
+        wrumble.lock().unwrap().clear();
+        pads.lock().unwrap()[0] = Some((XPad::default(), Some((0x045E, 0x02FF))));
+        let t = Instant::now();
+        while !wrumble.lock().unwrap().contains(&(0, 0.0, 0.0)) && t.elapsed() < Duration::from_secs(5) {
+            h.poll(0.0);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert!(wrumble.lock().unwrap().contains(&(0, 0.0, 0.0)), "the left-out copy is stopped");
+        // From now on the slot gets the motors and the copy nothing.
+        let t = Instant::now();
+        while !h.devices.iter().any(|d| matches!(d.source, crate::pad::host::Source::Gilrs(id) if id == ID_BASE))
+            && t.elapsed() < Duration::from_secs(5)
+        {
+            h.poll(0.0);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        wrumble.lock().unwrap().clear();
+        h.set_rumble(0.25, 1.0);
+        let t = Instant::now();
+        while xrumble.lock().unwrap().is_empty() && t.elapsed() < Duration::from_secs(5) {
+            h.poll(0.0);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(xrumble.lock().unwrap().contains(&(0, 16384, 65535)), "{:?}", xrumble.lock().unwrap());
+        let w = wrumble.lock().unwrap().clone();
+        assert!(w.iter().all(|g| g.0 == 1), "only the PlayStation pad besides the slot: {w:?}");
+        assert!(w.contains(&(1, 0.25, 1.0)));
     }
 
     fn connected(notes: &[Note]) -> Vec<usize> {
