@@ -135,6 +135,16 @@ pub const STEER_CURVE_STEPS: [u16; 5] = [100, 125, 150, 200, 75];
 /// Rumble strengths, percent (0 off, native).
 pub const RUMBLE_STEPS: [u8; 4] = [0, 35, 70, 100];
 pub const RUMBLE_NAMES: [&str; 4] = ["Off", "Low", "Medium", "High"];
+/// Keyboard steering levels: 0 Original (a held key is full lock at once),
+/// 1 Smooth, 2 Smoother (the key ramps the digital steer in and out,
+/// [`PadOptions::kb_steer_times`]).
+pub const KB_STEER_NAMES: [&str; 3] = ["Original", "Smooth", "Smoother"];
+/// The Keyboard Steering row's order.
+pub const KB_STEER_STEPS: [u8; 3] = [0, 1, 2];
+/// Seconds a digital steer takes from centre to full: Smooth, Smoother.
+pub const KB_STEER_UP: [f32; 2] = [0.12, 0.25];
+/// Seconds a digital steer takes from full back to centre: Smooth, Smoother.
+pub const KB_STEER_DOWN: [f32; 2] = [0.08, 0.15];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PadOptions {
@@ -155,6 +165,9 @@ pub struct PadOptions {
     pub steer_curve: u16,
     /// Rumble, percent ([`RUMBLE_STEPS`]).
     pub rumble: u8,
+    /// Keyboard Steering level ([`KB_STEER_NAMES`]): the steer keys and the
+    /// d-pad ramp the digital steer; sticks and wheels are not affected.
+    pub kb_steer: u8,
     /// Pause a race / free roam when the driving pad is unplugged.
     pub pause_on_disconnect: bool,
     /// Safe Axis Binding: a capture on the Controls page takes only the
@@ -170,7 +183,7 @@ pub struct PadOptions {
 
 impl Default for PadOptions {
     fn default() -> PadOptions {
-        PadOptions { layout: LAYOUT_AUTO, deadzone: 0, trigger_deadzone: 0, saturation: 100, steer_curve: 100, rumble: 0, pause_on_disconnect: false, safe_bind: false, sticks_quit: false }
+        PadOptions { layout: LAYOUT_AUTO, deadzone: 0, trigger_deadzone: 0, saturation: 100, steer_curve: 100, rumble: 0, kb_steer: 0, pause_on_disconnect: false, safe_bind: false, sticks_quit: false }
     }
 }
 
@@ -201,6 +214,13 @@ impl PadOptions {
         }
     }
 
+    /// The digital steer's ramp (seconds from centre to full, from full to
+    /// centre), None at Original (full lock at once, as the original).
+    pub fn kb_steer_times(&self) -> Option<(f32, f32)> {
+        let i = usize::from(self.kb_steer.checked_sub(1)?).min(KB_STEER_UP.len() - 1);
+        Some((KB_STEER_UP[i], KB_STEER_DOWN[i]))
+    }
+
     pub fn is_native(&self) -> bool {
         *self == PadOptions::default()
     }
@@ -229,6 +249,9 @@ impl PadOptions {
         }
         if self.rumble != 0 {
             v.push(format!("rumble {}%", self.rumble));
+        }
+        if self.kb_steer != 0 {
+            v.push(format!("keyboard steering {}", KB_STEER_NAMES[usize::from(self.kb_steer).min(2)].to_lowercase()));
         }
         if self.pause_on_disconnect {
             v.push("pause on controller disconnect".into());
@@ -261,6 +284,9 @@ impl PadOptions {
         if self.rumble != d.rumble {
             out.push_str(&format!("enh.pad_rumble {}\n", self.rumble));
         }
+        if self.kb_steer != d.kb_steer {
+            out.push_str(&format!("enh.kb_steer_smooth {}\n", self.kb_steer));
+        }
         if self.pause_on_disconnect != d.pause_on_disconnect {
             out.push_str("enh.pad_pause_on_disconnect 1\n");
         }
@@ -280,6 +306,7 @@ impl PadOptions {
             "enh.pad_saturation" => self.saturation = value.parse::<u8>().map_or(self.saturation, |v| if SATURATION_STEPS.contains(&v) { v } else { self.saturation }),
             "enh.pad_steer_curve" => self.steer_curve = value.parse::<u16>().map_or(self.steer_curve, |v| if STEER_CURVE_STEPS.contains(&v) { v } else { self.steer_curve }),
             "enh.pad_rumble" => self.rumble = value.parse::<u8>().map_or(self.rumble, |v| step_of(&RUMBLE_STEPS, v)),
+            "enh.kb_steer_smooth" => self.kb_steer = value.parse::<u8>().map_or(self.kb_steer, |v| v.min(2)),
             "enh.pad_pause_on_disconnect" => self.pause_on_disconnect = value != "0",
             "enh.pad_safe_bind" => self.safe_bind = value != "0",
             "enh.pad_sticks_quit" => self.sticks_quit = value != "0",
@@ -492,7 +519,7 @@ mod tests {
         set_resolved_on_this_thread(false, false);
         assert!(PadOptions::default().modern_for(true, false) && !PadOptions::default().modern_for(false, false) && !PadOptions::default().modern_for(true, true));
         assert!(PadOptions { layout: LAYOUT_MODERN, ..d }.modern_for(false, true) && !PadOptions { layout: LAYOUT_ORIGINAL, ..d }.modern_for(true, false));
-        let e = PadOptions { layout: 1, deadzone: 10, trigger_deadzone: 5, saturation: 90, steer_curve: 150, rumble: 70, pause_on_disconnect: true, safe_bind: true, sticks_quit: true };
+        let e = PadOptions { layout: 1, deadzone: 10, trigger_deadzone: 5, saturation: 90, steer_curve: 150, rumble: 70, kb_steer: 2, pause_on_disconnect: true, safe_bind: true, sticks_quit: true };
         e.write(&mut out);
         let mut back = PadOptions::default();
         for l in out.lines() {
@@ -502,10 +529,22 @@ mod tests {
         assert_eq!(back, e);
         let mut v = Vec::new();
         e.deviations(&mut v);
-        assert_eq!(v.len(), 9);
+        assert_eq!(v.len(), 10);
         // Odd values snap to the steps.
         assert!(back.parse("enh.pad_deadzone", "12") && back.deadzone == 10);
         assert!(back.parse("enh.pad_saturation", "93") && back.saturation == 90);
+        // Keyboard Steering: Original writes nothing and has no ramp; the
+        // levels have their times and a deviation line.
+        assert_eq!(PadOptions::default().kb_steer_times(), None);
+        let mut o = String::new();
+        PadOptions { kb_steer: 1, ..PadOptions::default() }.write(&mut o);
+        assert_eq!(o, "enh.kb_steer_smooth 1\n");
+        assert_eq!(PadOptions { kb_steer: 1, ..PadOptions::default() }.kb_steer_times(), Some((0.12, 0.08)));
+        assert_eq!(PadOptions { kb_steer: 2, ..PadOptions::default() }.kb_steer_times(), Some((0.25, 0.15)));
+        assert!(back.parse("enh.kb_steer_smooth", "9") && back.kb_steer == 2, "clamped to the top level");
+        let mut v = Vec::new();
+        PadOptions { kb_steer: 1, ..PadOptions::default() }.deviations(&mut v);
+        assert_eq!(v, ["keyboard steering smooth"]);
     }
 
     #[test]

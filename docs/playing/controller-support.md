@@ -84,6 +84,7 @@ All under **Enhancements → Controller**. Each is off, or at the original's val
 | Stick Saturation | 100 / 95 / 90 / 85 / 80 % | 100 % |
 | Steering Linearity | 1.00 / 1.25 / 1.50 / 2.00 / 0.75 | 1.00 (linear, as the original; inferred: docs/formats/cars-1.md, Steering) |
 | Rumble | Off / Low / Medium / High | Off |
+| Keyboard Steering | Original / Smooth / Smoother | Original |
 | Pause on Disconnect | Off / On | Off |
 | Safe Axis Binding | Off / On | Off |
 | Quit with Both Sticks | Off / On | Off |
@@ -94,6 +95,16 @@ All under **Enhancements → Controller**. Each is off, or at the original's val
   modern pads); it gives force feedback only to DirectInput devices that report force-feedback actuators. On
   Windows it uses the pad's motors through Windows.Gaming.Input (XInput pads); this was not yet tried on a real
   Windows PC.
+- **Keyboard Steering** ramps the steering keys and the d-pad in instead of full lock at once, so a short tap
+  gives a small correction and a held key a gentler line. In the original a held steer key (and the d-pad,
+  which uses the same digital input) is full lock in one step, and the car's own steering model (response
+  curve, speed-dependent lock, rate limit) does the rest; Original keeps exactly that. Smooth takes 0.12 s up to
+  full and 0.08 s back to centre, Smoother 0.25 s and 0.15 s. Sticks, triggers and wheels are
+  not affected. The ramp moves on the game's fixed 1/60 s world tick, so it and the car's heading are the
+  same at any frame rate. The ramped value goes through the original's steering response curve, so the
+  first half of the travel steers gently; the times were picked by feel against the original's wheel-angle
+  curves at 6, 100 and 135 km/h (the original's own lock and rate limit already slow the wheel at speed, so
+  Smooth is mostly felt at low speed and on taps, Smoother at every speed).
 - **Pause on Disconnect** opens the pause menu when the pad you drive with is unplugged in a race or free
   roam. Without it, the car keeps rolling.
 - **Safe Axis Binding**: when you bind an axis on the Controls page, only the axis you moved most is bound;
@@ -251,7 +262,7 @@ pad's presses are never filtered, and a button one pad holds keeps no press from
 
 Options.txt keys `enh.pad_*`, written only when not at the original's value. Label ids: Controller Layout
 0xC104E033, Stick Dead Zone …34, Trigger Dead Zone …35, Stick Saturation …36, Steering Linearity …37 (1.00 is
-the original's 0x57C250 identity graph), Rumble …39, Pause on Disconnect …3A, Safe Axis Binding …3B, Quit with Both Sticks …3C (`enh.pad_sticks_quit 1`); the group
+the original's 0x57C250 identity graph), Rumble …39, Pause on Disconnect …3A, Safe Axis Binding …3B, Quit with Both Sticks …3C (`enh.pad_sticks_quit 1`), Keyboard Steering …3D (`enh.kb_steer_smooth 1|2`, 0 = Original is not written); the group
 label 0xC104E032 "Controller". The ids were checked unused in the tree.
 
 - The presets leave the group alone (quality-of-life settings).
@@ -303,7 +314,7 @@ every pad's sticks were let go; one stick or another pad's single stick never; b
 `both_sticks_quit_from_the_main_menu` (real assets: off does nothing, one stick does nothing, both open the
 quit question with Cancel focused, sticks held when the menu appears and other menus do nothing; Original and
 Modern), `pad_only_modern_layout_end_to_end` (real assets: the original's triggers do nothing, Modern
-drives, Start pauses, B resumes, d-pad name entry, unplugging pauses). End to end with a **uinput** virtual
+drives, Start pauses, B resumes, d-pad name entry, unplugging pauses), `pad::ramp::tests` (the ramp's times, a tap, a reversal, any grouping of ticks) and `tests::kb_steer` (real assets: Original is exactly ±1 and the ramp stays out of it; the ramp and the car's heading after a held key are the same at 30, 60, 144 and 200 fps; a tap gives partial lock). End to end with a **uinput** virtual
 Xbox 360 pad read by gilrs (a developer probe, not in the public repository): detection, the Original and
 Modern reports, the hat d-pad, unplugging, and the three-pad rescan.
 

@@ -258,6 +258,7 @@ fn every_ui_value_is_kept_by_the_table() {
         RowId::PadSaturation,
         RowId::PadSteerCurve,
         RowId::PadRumble,
+        RowId::PadKbSteer,
         RowId::PadPauseOnDisconnect,
         RowId::PadSafeBind,
         RowId::PadSticksQuit,

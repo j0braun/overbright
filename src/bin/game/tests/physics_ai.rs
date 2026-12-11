@@ -138,6 +138,7 @@ fn headless_drive(root: &std::path::Path, region: &str, car: &str) -> Drive {
         vis: Default::default(),
         flare_lights: Vec::new(),
         hydro: Default::default(),
+        steer_ramp: Default::default(),
         placed_stamp: None,
         roam: Default::default(),
         impact: Default::default(),

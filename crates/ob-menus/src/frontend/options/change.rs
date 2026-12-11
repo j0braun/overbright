@@ -234,6 +234,9 @@ pub fn change(id: RowId, s: &mut Settings, player: usize, right: bool, has_profi
         RowId::PadRumble => {
             s.enh.pad.rumble = ob_settings::pad::extras::cycle(&ob_settings::pad::extras::RUMBLE_STEPS, s.enh.pad.rumble, right)
         }
+        RowId::PadKbSteer => {
+            s.enh.pad.kb_steer = ob_settings::pad::extras::cycle(&ob_settings::pad::extras::KB_STEER_STEPS, s.enh.pad.kb_steer, right)
+        }
         RowId::PadPauseOnDisconnect => s.enh.pad.pause_on_disconnect = !s.enh.pad.pause_on_disconnect,
         RowId::PadSafeBind => s.enh.pad.safe_bind = !s.enh.pad.safe_bind,
         RowId::PadSticksQuit => s.enh.pad.sticks_quit = !s.enh.pad.sticks_quit,

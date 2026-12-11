@@ -59,6 +59,8 @@ mod race_again;
 #[cfg(test)]
 mod rumble_feed;
 #[cfg(test)]
+mod kb_steer;
+#[cfg(test)]
 mod rate;
 mod replay;
 mod replay_steps;

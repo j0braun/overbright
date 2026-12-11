@@ -166,7 +166,7 @@ Where and when it rains stays the original's.
 | Save Backups | 0 | Keeps the last N copies of a profile before each save |
 | Crash Reports | Off | A crash writes a local report; nothing leaves the machine |
 
-### 3.7 Controller (9)
+### 3.7 Controller (10)
 | Option | Default | What it changes |
 |---|---|---|
 | Controller Layout | Auto (see section 2) | Original, Modern or Auto |
@@ -175,6 +175,7 @@ Where and when it rains stays the original's.
 | Stick Saturation | 100% | Where the stick reaches full deflection |
 | Steering Linearity | 1.00 | Steering response curve |
 | Rumble | Off | Low, Medium or High: the pad shakes on crashes, bumps and hard speed changes (the original has no rumble for XInput pads) |
+| Keyboard Steering | Original | Smooth or Smoother: the steering keys and the d-pad ramp the steering in and out instead of full lock at once (the original: a held key is full lock at once; sticks and wheels are not affected) |
 | Pause on Disconnect | Off | Pauses a race or free roam when the driving pad is unplugged |
 | Safe Axis Binding | Off | Capturing an axis on the Controls page keeps the roles of the other axes (the original clears them) |
 | Quit with Both Sticks | Off | Pressing both sticks (L3 + R3) together on the main menu asks the quit question, as the Q key does (the original has no pad shortcut) |
