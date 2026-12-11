@@ -120,6 +120,8 @@ pub enum RowId {
     HdUiActivationStatus,
     /// docs/modding/pack-hot-reload.md: Reload Packs When Changed.
     ReloadPacks,
+    /// docs/playing/own-music.md: Your Own Music.
+    OwnMusic,
     /// The Enhancements page's Graphics row and the Graphics page's rows.
     Graphics,
     RenderScale,

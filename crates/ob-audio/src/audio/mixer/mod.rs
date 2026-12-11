@@ -164,6 +164,31 @@ mod tests {
         assert!(t0.elapsed() < OPEN_WAIT, "{:?}", t0.elapsed());
     }
 
+    /// The checks' setting (`NFSU2_AUDIO_HOST=none`, scripts/checks/checks.sh) opens no output, so nothing is written
+    /// to the sink record `NFSU2_AUDIO_SINK_LOG` names. In a child process: the variables are process-wide.
+    #[test]
+    fn the_checks_audio_host_opens_no_sink() {
+        const CHILD: &str = "NFSU2_NO_SINK_TEST_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let dir = std::env::temp_dir().join(format!("ob-no-sink-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let log = dir.join("sinks.log");
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "audio::mixer::tests::the_checks_audio_host_opens_no_sink"])
+                .env(CHILD, "1")
+                .env("NFSU2_AUDIO_HOST", "none")
+                .env("NFSU2_AUDIO_SINK_LOG", &log)
+                .status()
+                .unwrap();
+            let opened = std::fs::read_to_string(&log).unwrap_or_default();
+            let _ = std::fs::remove_dir_all(&dir);
+            assert!(status.success());
+            assert_eq!(opened, "", "an output was opened");
+            return;
+        }
+        assert!(Mixer::new().is_none());
+    }
+
     #[test]
     fn a_silent_device_callback_is_a_stall() {
         // PipeWire's 11.6 ms buffers: 0.4 s without a callback.

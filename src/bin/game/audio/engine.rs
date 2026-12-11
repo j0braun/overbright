@@ -100,7 +100,9 @@ impl Game {
         };
         let car_type = self.game_data.car_types.iter().position(|t| t.name == d.car.car_type.name).unwrap_or(0);
         let entry = engine::entry(car_type, &perf);
-        Self::engine_load(a, &self.game_data.root, entry);
+        // A mod pack's engine sound for this car type at its engine level (none without such a pack: native).
+        let assigned = ob_assets::engine_sounds::assigned(&d.car.car_type.name, engine::level(&perf));
+        Self::engine_load(a, &self.game_data.root, entry, assigned);
         let Some((_, h, _)) = a.engine.as_mut() else { return };
         let input = Self::engine_input(d, &self.game_data.career, &perf, car_type);
         // CareerNis1 has no audio events, but its contexts are scripted
@@ -126,13 +128,18 @@ impl Game {
 
     /// The engine entry's recording loaded into the mixer's two engine voices
     /// when the car's entry changed (`engine_sound`).
-    fn engine_load(a: &mut Audio, root: &std::path::Path, entry: usize) {
+    /// `assigned`: a mod pack's recordings for the car (accel, decel), loaded in place of the entry's.
+    pub(crate) fn engine_load(a: &mut Audio, root: &std::path::Path, entry: usize, assigned: Option<(String, Option<String>)>) {
         use ob_audio::audio::{engine, gin, hybrid};
-        if a.engine.as_ref().is_none_or(|e| e.0 != entry) {
+        if a.engine.as_ref().is_none_or(|e| e.0 != entry) || a.engine_assigned != assigned {
             a.scripted_pattern = Default::default();
             a.scripted_engine = false;
+            // A mod pack's recording of the name first (`ob_assets::engine_sounds`), then the game folder's.
             let load = |name: &str| {
-                let g = engine::gin_file(root, name).and_then(|p| ob_core::game_fs::read_file(&p).ok()).and_then(|b| gin::Gin::parse(&b));
+                let g = match ob_assets::engine_sounds::recording(name) {
+                    Some(p) => gin::Gin::from_payload(&p),
+                    None => engine::gin_file(root, name).and_then(|p| ob_core::game_fs::read_file(&p).ok()).and_then(|b| gin::Gin::parse(&b)),
+                };
                 if g.is_none() {
                     // A missing or unreadable recording plays nothing: name it (a sound pack's GIN in the wrong place
                     // or another format).
@@ -141,12 +148,17 @@ impl Game {
                 g
             };
             let h = hybrid::HybridMotor::new(entry);
-            let accel = load(h.rec80().gin);
+            let (accel_name, decel_name) = match &assigned {
+                Some((acc, dcl)) => (acc.as_str(), dcl.as_deref().unwrap_or(h.rec84().gin)),
+                None => (h.rec80().gin, h.rec84().gin),
+            };
+            let accel = load(accel_name);
             let min = accel.as_ref().map_or(0.0, |g| g.min_rpm);
-            let decel = if h.rec80().hybrid { load(h.rec84().gin) } else { None };
+            let decel = if h.rec80().hybrid { load(decel_name) } else { None };
             a.mixer.set_engine(0, accel.map(gin::Granular::new));
             a.mixer.set_engine(1, decel.map(gin::Granular::new));
             a.engine = Some((entry, h, min));
+            a.engine_assigned = assigned;
         }
     }
 

@@ -1,6 +1,9 @@
 # Asset format: audio (sound banks, engine recordings, speech, music, mix maps, reverb presets)
 
-Status: **draft 1 — design, not implemented yet.** Part of the [Overbright asset format](README.md); rules from [conventions.md](conventions.md),
+Status: **draft 1 — design.** Implemented: the engine recordings and the engine-sound assignment of mod packs
+(§3.3, `ob.engine-recording/1.0` with `format = "gin"` or `"flac"`, `ob.engine-assignment/1.0`; reader
+`crates/ob-asset-format/src/engine_sounds.rs`, the game's mount `crates/ob-assets/src/engine_sounds.rs`). The
+rest of the page is not implemented yet. Part of the [Overbright asset format](README.md); rules from [conventions.md](conventions.md),
 [layout.md](layout.md), [layering.md](layering.md) and [residual.md](residual.md) apply and are not repeated.
 
 The original's audio is three EA codecs (EA-XA, MicroTalk, EALayer3), a granular engine-recording format and a few
@@ -12,6 +15,7 @@ in the original GIN format (§3.3), because the community's engine-sound tools p
 that [conventions.md](conventions.md) §4.6 allows.
 
 Schemas: [`sound-bank`](schemas/sound-bank.schema.json), [`engine-recording`](schemas/engine-recording.schema.json),
+[`engine-assignment`](schemas/engine-assignment.schema.json),
 [`speech-bank`](schemas/speech-bank.schema.json), [`music-map`](schemas/music-map.schema.json),
 [`mix-map`](schemas/mix-map.schema.json), [`reverb-preset`](schemas/reverb-preset.schema.json). Examples:
 [`examples/audio/`](examples/audio/).
@@ -322,13 +326,24 @@ disabled = true
 | `max_rpm` | f32 | rpm | yes | – | Highest rpm; MUST be greater than `min_rpm`. |
 | `rate_hz` | u32 | Hz | yes | – | Sample rate, 8,000–96,000. |
 | `frames` | u32 | sample | yes | – | Samples in the recording. |
-| `rpm_positions` | array<u32> | sample | yes | – | N + 1 positions for N equal rpm steps from `min_rpm` to `max_rpm` (51 in the original files); non-decreasing, each < `frames`. |
+| `rpm_positions` | array<u32> | sample | yes | – | N + 1 positions for N equal rpm steps from `min_rpm` to `max_rpm` (51 in the original files); rising (an accel recording) or falling all the way (a decel `_DCL` recording: 37 of the reference install's files), each < `frames`. |
 | `cycle_starts` | array<u32> | sample | yes | – | M + 1 cycle starts, M ≥ 2; strictly increasing, last ≤ `frames`. |
 
 For `gin`, every field after `data` repeats the file's header and tables and is checked against them (`AUD.5`);
 the engine reads the file. For `flac`, the fields are the recording's tables and the FLAC holds its samples; the
 granular player reads them exactly as it reads a decoded GIN (`src/audio/gin.rs:86-96`: 16-bit samples).
 Up to 266 table entries per file in the original set, so the tables stay inline.
+
+**In a pack (implemented, 1.0).** One TOML file per recording, `audio/engine/recordings/<name>.toml` (the file name
+is the `name`, case aside), and its GIN next to it under the name `data.file` gives (a plain file name, no folder).
+A pack's file names `op`: `add` for a new name, `replace` for one of the game's recordings (the game finds its own
+recordings without regard to case, and so does the pack's name). A `flac` recording's
+FLAC (`source.file`) is decoded when the packs are mounted (Symphonia's FLAC decoder, pure Rust, MPL-2.0) and must
+fit §3.8 and its fields: one channel, 16 bits, the file's `rate_hz`, exactly `frames` samples (`AUD.3`); its
+`source.digest`, when given, is not checked at the mount. Every field is
+checked against the GIN (`AUD.5`); a refused file is left out with a log line, the pack's other files stay in use.
+When the game loads an engine voice it takes a pack's recording of that name first (the strongest pack's), then the
+game folder's `SOUND/ENGINE` file.
 
 **`gin` in packs.** A pack MAY add or replace a recording in the `gin` format. This is the passthrough exception a
 kind page may grant under [conventions.md](conventions.md) §4.6: the community's existing engine-sound tools
@@ -348,6 +363,60 @@ frames = 113280
 rpm_positions = [0, 1520, 3010, 4480]        # shortened: 51 entries in an original file
 cycle_starts = [0, 1290, 2556, 3800, 5022]   # shortened
 ```
+
+#### 3.3.1 Engine-sound assignment (`ob.engine-assignment/1.0`)
+
+`audio/engine/assign.toml` gives car types other recordings. Each `[[car]]` line:
+
+| Field | Type | Unit | Req. | Default | Meaning |
+|---|---|---|---|---|---|
+| `type` | string | – | yes | – | The car type's name as the game's car records hold it (`350Z`, `RX7`), any case. |
+| `levels` | array<u8> | – | no | `[0, 1, 2, 3]` | The engine levels it applies to: 0 stock, 1–3 the engine upgrade packages (parts 0x0F, 0x13, 0x18 fitted). |
+| `accel` | reference | – | yes | – | `engine-recording:<name>`: the recording the engine's accel layer plays (the game's or a pack's). |
+| `decel` | reference | – | no | the entry's | `engine-recording:<name>` for the decel layer; only engines whose record has one (`hybrid`) play it. |
+
+One car type and level appears once per file (`AUD.13`); across packs the strongest pack's line for a car type
+and level wins. Without the file (or without a line for the car) the game plays exactly what the executable picks:
+
+- **The original's choice** (traced; `crates/ob-audio/src/audio/engine.rs`, `docs/modding/sound-packs.md`): the car
+  type's sound index from the car-type switch 0x459240 (28 and unknown types take 0x12), the engine level from the
+  fitted performance parts (0x18 → 3, 0x13 → 2, 0x0F → 1, else 0; the upgrade state's fitted bytes), the engine
+  entry from the mapping rows 0x7F2230 (row = sound index, column = level), and the entry's record 0x7F0DE0
+  (0x4C bytes: the EE and SPU bank names, the sound id, the accel GIN at +0x0C, the decel record 0x7F1AA8 with
+  the `_DCL` GIN, the launch record, the rpm range). The player's car plays the accel GIN and, for a hybrid
+  entry, the decel GIN on the two engine voices (`src/bin/game/audio/engine.rs`); the other cars play the SPU
+  banks, not a GIN, so an assignment changes the player's car only.
+  In the car's sound set-up (0x4593B0, read in the disassembly at 0x4594A6–0x45950E): the levels from 0x5995F0 /
+  0x599620 are held to 0–3, the mapping entry is 0x7F2230 + ((level + row · 4) · 3) · 4 (a row is 4 levels of
+  {engine record, shift pattern, turbo record}), the engine record is entry · 0x4C + 0x7F0DE0, and when its +0x10
+  (the hybrid flag) is set and the game mode 0x850078 is not 4 (online play; the SPU bank then too, 0x465C80) the
+  decel record is record[+0x14] · 0x34 + 0x7F1AA8. Offline play never has mode 4.
+- **Rpm layers and pitch**: a recording has no pitch shift of its own. The granular player (0x467160 set-up,
+  0x467230 aim, 0x466D30 fill; `crates/ob-audio/src/audio/gin.rs`) reads the recording at its own rate and moves
+  the read position along the rpm table (`rpm_positions`, 0x466840: the rpm between `min_rpm` and `max_rpm`
+  interpolated over the N steps, clamped at the ends), jumping by whole cycles with a short crossfade; the engine
+  voice glides to a new rpm over 60 ms. The recording's rpm is the engine chain's (`HybridMotor`), the level of
+  each layer the chain's volume bytes; the EE bank's CAR event plays the steady layers on top.
+- An assigned recording keeps the car's engine entry for everything else (its banks, shift pattern, turbo, the
+  chain's rpm range); only the GIN the voice reads changes. With the Car Sound Tuner opt-in on, its tables pick
+  the entry first and the assignment still replaces the GIN.
+
+```toml
+schema = "ob.engine-assignment/1.0"
+
+[[car]]
+type = "RX7"
+accel = "engine-recording:MyCar_V8"
+
+[[car]]
+type = "350Z"
+levels = [2, 3]
+accel = "engine-recording:GIN_Ferrari_360"
+decel = "engine-recording:GIN_Ferrari_360_DCL"
+```
+
+Studio writes both files (docs/modding/studio.md, "Engine sounds"): `engine add` and `engine assign` on the command
+line, the Browser's Engine sounds chip in the window; a pack exported from Studio carries them.
 
 ### 3.4 Speech bank (`ob.speech-bank/1.0`)
 
@@ -474,7 +543,7 @@ record = [ { offset_units = 0, keys = [0] }, { offset_units = 4200, keys = [1] }
 
 Stream override (mod packs): `index` (u32, the key), `op` (**required**, as for speech lines, §3.4.3: `replace`
 for new audio, `merge` for `disabled` only; `add` is refused, `MRG.3`), `disabled` (the stream counts as ended at
-once: a song is skipped, the playlist goes on; the streamer-safe switch), `source` (`file`, `format = "flac"`;
+once: a song is skipped, the playlist goes on), `source` (`file`, `format = "flac"`;
 stereo or mono; decoded as speech lines are; required with `replace` unless disabled).
 
 ```toml
@@ -592,7 +661,7 @@ Lossy formats (Ogg Vorbis, Opus) are reserved for a later minor version (§9).
 | `sound-bank` (the bank as a whole) | – | refused | refused | refused | – | Needs a bank compiler (AEMS modules); later. |
 | `sound` (a slot) | `loop` and `disabled` only | refused | yes (FLAC) | yes: silence of the original length | `sound:<bank>/<slot>` | |
 | `sound-event` | refused | refused | refused | refused | – | Events and modules are the image's. |
-| `engine-recording` | refused | yes (new name; `gin` or `flac`) | yes (`gin` or `flac`) | refused | `engine-recording:<name>` | `gin` from packs: the conventions §4.6 exception (§3.3). Which car uses which recording is an engine-table override ([engine-tables.md](engine-tables.md)). |
+| `engine-recording` | refused | yes (new name; `gin` or `flac`) | yes (`gin` or `flac`) | refused | `engine-recording:<name>` | `gin` from packs: the conventions §4.6 exception (§3.3). Which car uses which recording: the assignment (§3.3.1). |
 | `speech-line` | `disabled` only | refused | yes (FLAC) | yes: silence, selection unchanged | `speech-line:<bank>/<entry>/<record>` | `op` required (§3.4.3). |
 | `speech-event`, entries, switches | refused | refused | refused | refused | – | |
 | `music-stream` | `disabled` only | refused | yes (FLAC) | yes: counts as ended at once | `music-stream:<map>/<index>` | `op` required (§3.5). "My music" (new songs) needs playlist data in the profile; later. |
@@ -694,6 +763,8 @@ Prepared data: none normative (decoded AEMS op lists may be cached as prepared e
 | AUD.9 | A reverb preset with a module kind above 9, `p4`/`p6` on a 4-byte kind (or missing on an 8-byte one), a link to a module that does not exist, or not exactly 6 configurations. |
 | AUD.10 | An EA stream that breaks §3.1.3: no `SCHl` first, a chunk size under 8 or past the range, an unknown codec, block frame counts that do not sum to the header's. |
 | AUD.11 | A `sound` override of a slot the base marks `present = false` (the engine never starts such a slot; overrides of items that do not exist at all are `MRG.1`). |
+| AUD.12 | An engine recording whose payload cannot be found: a `data` or `source` file that is missing or not a plain file name next to the TOML file. |
+| AUD.13 | An engine-sound assignment that names no car type, a recording key that is not `engine-recording:<name>`, an engine level outside 0–3, or one car type and level twice. |
 <!-- /generated -->
 
 Keys differing only in case are `CONV.13` (§2.3); a line or stream override without `op` is `CONV.5`.
@@ -726,6 +797,8 @@ Keys differing only in case are `CONV.13` (§2.3); a line or stream override wit
   editions name or lay out their banks differently is [to verify]. A base set holds the installed language only.
 - EALayer3 output differs from the original's fixed-point synthesis (7 LSB rms, docs/formats/audio.md); keeping the
   bitstream lets a better decoder replace it without re-importing.
+- The music folder of the player's own songs (docs/playing/own-music.md) is a setting of the player's, not a kind:
+  it plays the folder's files in place of EA Trax songs and never changes the music map.
 - The engine reads the GIN files and mix-map / reverb files through direct opens today
   (`src/audio/engine.rs:36-43`, `src/bin/game/audio/engine.rs:135`, `src/audio/mixmap/parse.rs:182-196`,
   `src/audio/reverb/graph.rs:200-207`), besides the archive's (`crates/ob-formats/src/formats/viv.rs:103,145`); all move behind the

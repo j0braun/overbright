@@ -91,6 +91,7 @@ fn open() -> Option<(Queue, u32)> {
                 }
                 .ok()?;
                 stream.play().ok()?;
+                ob_core::log_file::note_sound_output(&format!("launcher sounds output at {rate} Hz"));
                 Some((stream, queue, rate))
             })();
             match made {

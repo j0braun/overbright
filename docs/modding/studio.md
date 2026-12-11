@@ -307,7 +307,7 @@ search.
 Ctrl+4 (MAKE ▸ Browser, `ob://<mod id>/@browser`) searches the game's assets of the region the open mod is edited
 on: its models (the solids the region draws) and its textures, by name across both kinds. Type words of a name (all
 must be in it), a hash (`0x1A2B3C4D`) or `section:1407` (what is placed or seen in that streaming section). The chips
-under the field pick the kind (All, Models, Textures, Sounds, Strings, Menus, Fonts, Animations, Magazines, Movies, Speech, each with how many the words find; the chips run on to a second line when they do not fit one) and that kind's filter:
+under the field pick the kind (All, Models, Textures, Sounds, Strings, Menus, Fonts, Animations, Magazines, Movies, Speech, Engine sounds, each with how many the words find; the chips run on to a second line when they do not fit one) and that kind's filter:
 models by category (the prop browser's), textures by use (In use, Unused, Animated, Large).
 
 Every result says where it is used, worked out once from the loaded region and kept while it stays the same: a
@@ -376,10 +376,37 @@ name or the line under it); each has a `browser` command that lists the same thi
   with their keys and size; the viewer measures the line it shows. Enter (A) or Play plays it through the same player
   as a sound, opened by that click and never before. `browser speech`.
 
+### Engine sounds
+
+The Engine sounds chip lists the engine recordings: the game's (`SOUND/ENGINE/*.gin`) and the open mod's
+(`audio/engine/recordings/`, docs/modding/asset-format/audio.md §3.3), each with its rpm range, sample rate, length,
+cycles and the cars that play it at which engine level as the executable picks it (the car-type switch 0x459240, the
+mapping rows 0x7F2230 and the engine records 0x7F0DE0), and the cars the mod gives it to. Search by a recording's
+name or by a car that plays it. The viewer draws the recording's rpm table: the place in the recording the game's
+granular player reads at each rpm, the curve the bench sweeps along.
+
+- **The sound bench.** Play sweep (Enter, A) plays an rpm sweep of the recording, from its lowest rpm to its highest
+  and back over 6 seconds, rendered by the game's own granular player at the recording's rate (the 60 ms rpm glide
+  of the game's engine voice; the volume chain, the bank layers and the mix are not in it). The output is opened by
+  that click and never before. Export WAV (Ctrl+U, X) writes the sweep as a 16-bit mono WAV into
+  `.editor/reference/`, marked as from the game files when it is the game's recording. `engine sweep` does the same
+  from the command line (`--from`, `--upto`, `--seconds`) and prints the sweep's loudness over time, its peak and its
+  clipped samples, so a recording can be checked without listening to it.
+- **Assignment.** Use for the Bench car gives the car chosen on the Bench this recording at every engine level, in
+  the mod's `audio/engine/assign.toml` (`ob.engine-assignment`): the player's car then plays it as its engine's accel
+  layer; the car's engine banks, shifts and turbo stay its own. `engine assign --car RX7 --recording GIN_Hummer
+  [--levels 2,3] [--decel …]` gives other levels and the decel layer; without `--recording` the car plays the
+  game's choice again.
+- **New recordings.** `engine add --file <GIN>` adds a GIN (the format the community's engine-sound tools write) to
+  the mod as a recording: a new name, or one of the game's names to replace that recording. Each is checked against
+  its file (`AUD.5`). A FLAC recording (16-bit mono, with its tables in the TOML file, audio.md §3.3) written by
+  hand is listed and swept the same way. A pack exported from the mod carries the recordings and the assignment.
+- `engine list` prints the list with the same words.
+
 ↑ ↓ and Tab move over the chips and results, ← → change a chip (in the results they move in the search field), Esc
 (B) goes back. Cars and regions the mod is not edited on are not indexed yet.
 
-**How the Browser's output is checked.** `studio::browser_tests` draws the models, sounds, strings, menus, fonts, animations, magazines, movies and speech kinds at the six matrix sizes for the mouse, keys and pad (every part inside its slab, none over the viewer), reads the index against the world, checks that the command line prints the viewer's numbers, and checks that a missing game folder is said instead of listing nothing.
+**How the Browser's output is checked.** `studio::browser_tests` draws the models, sounds, strings, menus, fonts, animations, magazines, movies, speech and engine sound kinds at the six matrix sizes for the mouse, keys and pad (every part inside its slab, none over the viewer), reads the index against the world, checks that the command line prints the viewer's numbers, and checks that a missing game folder is said instead of listing nothing.
 
 ## Runs
 

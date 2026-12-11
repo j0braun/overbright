@@ -21,6 +21,9 @@ ob-sim = { path = "../ob-sim" }
 glam.workspace = true
 log.workspace = true
 cpal = "0.18"
+# The player's own music (MP3, Ogg Vorbis, FLAC) and FLAC engine recordings: pure-Rust decoders, MPL-2.0
+# (GPL-3.0-compatible), only these codecs and containers (`audio::trax::own`, THIRD-PARTY-NOTICES.md).
+symphonia = { version = "0.5.5", default-features = false, features = ["mp3", "ogg", "vorbis", "flac"] }
 
 # On Linux the PulseAudio host (a pure-Rust client) is tried first, ALSA after it (`audio::mixer`).
 [target.'cfg(target_os = "linux")'.dependencies]

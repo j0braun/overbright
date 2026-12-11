@@ -133,6 +133,7 @@ fn reset_row_to(id: RowId, s: &mut Settings, native_of_s: Option<&Settings>) {
         RowId::PadStickShift => e.pad.stick_shift = d.pad.stick_shift,
         RowId::HdUi => e.hd_ui = d.hd_ui,
         RowId::ReloadPacks => e.reload_packs = d.reload_packs,
+        RowId::OwnMusic => e.own_music = d.own_music,
         RowId::PerfOverlay => s.overlay.layout = o.layout,
         RowId::OverlayPosition => s.overlay.position = o.position,
         RowId::OverlayScale => s.overlay.scale = o.scale,

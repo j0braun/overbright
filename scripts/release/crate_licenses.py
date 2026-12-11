@@ -13,7 +13,8 @@ use are listed as "build time" (they generate code at compile time and are not l
 are the crates' own files (LICENSE*, LICENCE*, COPYING*, NOTICE*, COPYRIGHT*, UNLICENSE*, the manifest's
 license-file, LICENSES/*) from the crate sources cargo already downloaded; identical texts are written once
 with the crates that use them. A crate without a licence file gets the standard text of its licence
-(MIT: the MIT text with the manifest's authors; others: the same licence's text from another crate).
+(MIT: the MIT text with the manifest's authors; others: the same licence's text from another crate, else the
+licence's standard text kept in scripts/release/licenses/<SPDX id>.txt, e.g. MPL-2.0 for the symphonia crates).
 
 Every licence expression must be satisfiable with GPL-3.0-or-later-compatible licences (ALLOWED). Exit 0
 when it is and every crate has a text; 1 otherwise (the reason is printed). Python 3 standard library only.
@@ -239,6 +240,14 @@ def main():
         elif lic in by_licence:
             h = by_licence[lic]
             texts[h]["users"].append(name + f" (no file of its own; the standard {lic} text)")
+            per_crate[cid] = [h]
+            generated.append(name)
+        elif lic and (Path(__file__).resolve().parent / "licenses" / f"{lic}.txt").is_file():
+            t = (Path(__file__).resolve().parent / "licenses" / f"{lic}.txt").read_text(encoding="utf-8").replace("\r\n", "\n")
+            h = hashlib.sha256(norm(t).encode()).hexdigest()
+            texts.setdefault(h, {"text": t, "users": [], "file": f"(the standard {lic} text)"})["users"].append(
+                name + f" (no file of its own; the standard {lic} text)")
+            by_licence.setdefault(lic, h)
             per_crate[cid] = [h]
             generated.append(name)
         else:

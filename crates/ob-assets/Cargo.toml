@@ -14,6 +14,9 @@ links = "ob_assets"
 # game's data, the front end's parsers, the texture packs and mods, the map tools' world side). On the layers
 # below it only; no window or audio crate, checked by scripts/checks/crate_layers.sh.
 [dependencies]
+# FLAC engine recordings of mod packs (`engine_sounds`): a pure-Rust decoder, MPL-2.0 (GPL-3.0-compatible), FLAC
+# only (THIRD-PARTY-NOTICES.md).
+symphonia = { version = "0.5.5", default-features = false, features = ["flac"] }
 ob-core = { path = "../ob-core" }
 ob-formats = { path = "../ob-formats" }
 ob-map = { path = "../ob-map" }

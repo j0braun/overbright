@@ -71,6 +71,17 @@ pub fn fact(line: &str) {
     }
 }
 
+/// A check aid: with `NFSU2_AUDIO_SINK_LOG` set, every sound output a program opens (the game's mixer, the launcher's
+/// sounds) is added as a line to that file. The checks set it, and `NFSU2_AUDIO_HOST=none` so that no output can
+/// open, and fail when the file has a line after their run (scripts/checks/checks.sh "no sound output").
+pub fn note_sound_output(what: &str) {
+    let Some(path) = std::env::var_os("NFSU2_AUDIO_SINK_LOG").filter(|p| !p.is_empty()) else { return };
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        let program = std::env::args().next().unwrap_or_default();
+        let _ = writeln!(f, "{program} pid {}: {what}", std::process::id());
+    }
+}
+
 /// Wait until the lines sent so far are in the file, at most `timeout`
 /// (the panic hook, before the process may end).
 pub fn flush(timeout: Duration) {

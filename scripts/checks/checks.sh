@@ -55,6 +55,11 @@ ck_player_snapshot > "$O/player-before.txt"
 [ -z "$PLAYER_DIRS" ] || ck_player_watch "$O/player-games.txt"
 cd "$REPO" || exit 2
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-6} NFSU2_HEADLESS_ONLY=1
+# Never heard: no step opens a sound output (NFSU2_AUDIO_HOST=none: the game finds no host, so no device), and every
+# output a program of this run opens anyway is written to the sink record, which must stay empty ("no sound output"
+# below; the harness's own captures use the offline mixer and NFSU2_AUDIO_WAV files).
+export NFSU2_AUDIO_HOST=none NFSU2_AUDIO_SINK_LOG="$O/audio-sinks.log"
+rm -f "$NFSU2_AUDIO_SINK_LOG"
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$REPO/target}
 # The shots', flows' and selftest's own data folders (std::env::temp_dir) under OUTDIR, removed at the end.
 export TMPDIR="$CKT"; mkdir -p "$TMPDIR"
@@ -554,6 +559,16 @@ if [ -n "$PLAYER_DIRS" ]; then
     fi
   fi
   ck_player_watch_stop
+fi
+
+# ---- no sound output ---------------------------------------------------------------
+# Every program of this run ran without a sound output: the sink record (NFSU2_AUDIO_SINK_LOG) has no line.
+if [ -s "$NFSU2_AUDIO_SINK_LOG" ]; then
+  say "no sound output: FAIL, $(wc -l < "$NFSU2_AUDIO_SINK_LOG") output(s) opened ($NFSU2_AUDIO_SINK_LOG):"
+  head -5 "$NFSU2_AUDIO_SINK_LOG" | tee -a "$OUT"
+  fail "sound output opened"
+else
+  say "no sound output: ok (no program of this run opened one)"
 fi
 
 # ---- summary -----------------------------------------------------------------

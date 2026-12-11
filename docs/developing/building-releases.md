@@ -60,7 +60,8 @@ readable version (`0.2.1`).
   launcher; `ob-studio-gui`: the map editor); each crate's name, version, licence expression and
   whether it is linked or only used at build time (proc-macros), then every distinct licence text from the
   crates' own sources (LICENSE*, COPYING*, NOTICE*, ...; identical texts once, with their users). A crate
-  without a file gets its licence's standard text (MIT: with the manifest's authors). The script fails when
+  without a file gets its licence's standard text (MIT: with the manifest's authors; MPL-2.0 and others no crate
+  of the tree ships: the copy in `scripts/release/licenses/<SPDX id>.txt`). The script fails when
   an expression cannot be met with GPL-3.0-or-later-compatible licences, a crate is not from crates.io, or a
   text is missing. Appended from the build image: the Rust standard library's notices
   (`COPYRIGHT-library.html` as text, with the licence texts it names) and, for Windows, the statically linked

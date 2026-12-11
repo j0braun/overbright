@@ -922,6 +922,15 @@ options! {
         dev [66 flag "Car Sound Tuner sounds"],
         apply none,
         parse bool;
+
+    /// docs/playing/own-music.md: the player's own songs (Overbright's data folder, `music/`) play where the game
+    /// would play an EA Trax song, opt-in. Off = native (EA Trax as the original, nothing of the folder read). The
+    /// game's Packs page ("Your Own Music") and the launcher's Mods page set it. Presets leave it alone.
+    own_music: bool = false,
+        key "enh.own_music", presets keep, write 74,
+        dev [67 flag "own music"],
+        apply none,
+        parse bool;
 }
 
 impl Enhancements {

@@ -266,6 +266,7 @@ fn every_ui_value_is_kept_by_the_table() {
         RowId::PadStickShift,
         RowId::HdUi,
         RowId::ReloadPacks,
+        RowId::OwnMusic,
     ];
     for id in qol {
         for right in [true, false] {

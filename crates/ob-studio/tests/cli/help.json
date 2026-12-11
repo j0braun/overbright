@@ -2244,6 +2244,110 @@
       "words": "browser speech"
     },
     {
+      "command": "engine.list",
+      "flags": [
+        {
+          "flag": "--text",
+          "label": "Words of the recording's name or of a car that plays it (all must be in it)",
+          "needed": false,
+          "type": "text"
+        }
+      ],
+      "kind": "read",
+      "summary": "List the engine recordings, the game's and the mod's, with their rpm range and the cars that play them, as the Browser's Engine sounds chip does",
+      "words": "engine list"
+    },
+    {
+      "command": "engine.sweep",
+      "flags": [
+        {
+          "flag": "--text",
+          "label": "The recording's name (GIN_Mazda_RX7), any case",
+          "needed": true,
+          "type": "text"
+        },
+        {
+          "flag": "--from",
+          "label": "The rpm the sweep starts at (default the recording's lowest)",
+          "needed": false,
+          "type": "f32"
+        },
+        {
+          "flag": "--upto",
+          "label": "The rpm the sweep reaches (default the recording's highest)",
+          "needed": false,
+          "type": "f32"
+        },
+        {
+          "flag": "--seconds",
+          "label": "How long the sweep lasts (default 6; up and down again)",
+          "needed": false,
+          "type": "f32"
+        },
+        {
+          "flag": "--to",
+          "label": "The folder to write (default the mod's .editor/reference; never inside the game's folder)",
+          "needed": false,
+          "type": "text"
+        }
+      ],
+      "kind": "run",
+      "summary": "The sound bench: an rpm sweep of a recording through the game's own granular player, written as a WAV file with its loudness over time (marked as from the game files when it is the game's recording)",
+      "words": "engine sweep"
+    },
+    {
+      "command": "engine.add",
+      "flags": [
+        {
+          "flag": "--file",
+          "label": "The GIN file (Gnsu20, as the community's engine sound tools write it)",
+          "needed": true,
+          "type": "text"
+        },
+        {
+          "flag": "--name",
+          "label": "The recording's name (default the file's name without .gin): letters, digits and _",
+          "needed": false,
+          "type": "text"
+        }
+      ],
+      "kind": "run",
+      "summary": "Add a GIN engine recording to the mod (audio/engine/recordings): a new name, or one of the game's names to replace that recording",
+      "words": "engine add"
+    },
+    {
+      "command": "engine.assign",
+      "flags": [
+        {
+          "flag": "--car",
+          "label": "The car type's name, as `data show --kind car` gives it (350Z)",
+          "needed": true,
+          "type": "text"
+        },
+        {
+          "flag": "--recording",
+          "label": "The recording's name, the game's or the mod's (none: the game's choice)",
+          "needed": false,
+          "type": "text"
+        },
+        {
+          "flag": "--decel",
+          "label": "The decel layer's recording (cars whose engine has one)",
+          "needed": false,
+          "type": "text"
+        },
+        {
+          "flag": "--levels",
+          "label": "The engine levels, 0 stock to 3 (default all: 0,1,2,3)",
+          "needed": false,
+          "type": "text"
+        }
+      ],
+      "kind": "run",
+      "summary": "Give a car type an engine recording in the mod (audio/engine/assign.toml): the accel layer at the engine levels given; without a recording the car plays the game's choice again",
+      "words": "engine assign"
+    },
+    {
       "command": "browser.wav",
       "flags": [
         {

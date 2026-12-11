@@ -102,10 +102,12 @@ pub enum Kind {
     Movies,
     /// The speech banks' lines.
     Speech,
+    /// The engine recordings (`SOUND/ENGINE/*.gin`) with the cars that play them.
+    Engines,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 11] = [
+    pub const ALL: [Kind; 12] = [
         Kind::All,
         Kind::Models,
         Kind::Textures,
@@ -117,6 +119,7 @@ impl Kind {
         Kind::Magazines,
         Kind::Movies,
         Kind::Speech,
+        Kind::Engines,
     ];
 
     pub fn name(self) -> &'static str {
@@ -132,6 +135,7 @@ impl Kind {
             Kind::Magazines => "Magazines",
             Kind::Movies => "Movies",
             Kind::Speech => "Speech",
+            Kind::Engines => "Engine sounds",
         }
     }
 }

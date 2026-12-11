@@ -60,6 +60,17 @@ The Windows force-feedback output (`src/pad/ff_out/dinput.rs`) calls DirectInput
 `windows` crate 0.62 (https://github.com/microsoft/windows-rs), used as a Rust crate, unmodified:
 MIT OR Apache-2.0, by Microsoft. Its licence texts are in THIRD-PARTY-LICENSES.txt of a release.
 
+## Symphonia (MP3, Ogg Vorbis and FLAC decoding)
+
+The player's own music (`crates/ob-audio/src/audio/trax/own.rs`) and FLAC engine recordings of mod packs
+(`crates/ob-assets/src/engine_sounds.rs`) are decoded with Symphonia 0.5.5 (https://github.com/pdeljanov/Symphonia),
+used as Rust crates, unmodified, with only the MP3, Ogg, Vorbis and FLAC features built in (`symphonia`,
+`symphonia-core`, `symphonia-metadata`, `symphonia-utils-xiph`, `symphonia-bundle-mp3`, `symphonia-bundle-flac`,
+`symphonia-codec-vorbis`, `symphonia-format-ogg`): MPL-2.0, by Philip Deljanov and the Symphonia contributors. The
+Mozilla Public License 2.0 is compatible with the GPL-3.0 (its section 3.3); the source of these crates is
+https://crates.io/crates/symphonia. They bring `encoding_rs` ((Apache-2.0 OR MIT) AND BSD-3-Clause) and
+`multiversion_no_op` (Apache-2.0 OR MIT). Their licence texts are in THIRD-PARTY-LICENSES.txt of a release.
+
 ## FFmpeg (VP6 and MPEG audio tables)
 
 Used in `src/exe_tables/third_party/ffmpeg_vp6.rs` and

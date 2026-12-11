@@ -401,6 +401,8 @@ pub struct Choices {
     pub skip_title: bool,
     /// Car sounds from a Car Sound Tuner install in the game folder (`enh.car_sound_tuner`; off = the 2004 game's).
     pub car_sound_tuner: bool,
+    /// The player's own songs in place of EA Trax (`enh.own_music`; off = EA Trax, as the original).
+    pub own_music: bool,
     /// The HUD mod's folder ("" = none; `texture-pack-root.txt`).
     pub texture_pack: String,
     /// Use the HUD mod: the game's HD UI + Maps setting (`enh.hd_ui`).
@@ -2685,6 +2687,7 @@ pub fn choices_of(s: &Settings) -> Choices {
         skip_movies: s.enh.skips_movies(),
         skip_title: s.enh.skips_title(),
         car_sound_tuner: s.enh.car_sound_tuner,
+        own_music: s.enh.own_music,
         texture_pack: ob_assets::qol::setup::saved_texture_pack().map(|p| p.display().to_string()).unwrap_or_default(),
         hud_mod: s.enh.hd_ui,
         language: ob_assets::qol::setup::saved_language().unwrap_or_default(),
@@ -2723,6 +2726,7 @@ pub fn apply_choices(s: &mut Settings, c: &Choices) {
     s.enh.launcher_skip = c.skip;
     s.enh.set_skips(c.skip_movies, c.skip_title);
     s.enh.car_sound_tuner = c.car_sound_tuner;
+    s.enh.own_music = c.own_music;
     s.enh.hd_ui = c.hud_mod;
     if Graphics::of(&s.enh) == c.graphics {
         return;
@@ -2858,6 +2862,7 @@ impl Env for FakeEnv {
             skip_movies: false,
             skip_title: false,
             car_sound_tuner: false,
+            own_music: false,
             texture_pack: String::new(),
             hud_mod: false,
             language: String::new(),

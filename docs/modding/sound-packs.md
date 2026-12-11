@@ -71,3 +71,11 @@ Look in the game's log file (`logs/game-<time>.log` in the app folder, [where th
 Packs that come only as an installer, an `.asi` plugin other than the Car Sound Tuner, or an EXE patch change the
 original program, not its files; Overbright cannot use those parts. Mod packs added in the launcher cannot hold
 sounds yet.
+
+## Engine sounds in a mod pack
+
+A mod pack (or a Studio mod) can also bring engine recordings and say which car plays which, without touching the
+game folder: `audio/engine/recordings/<name>.toml` with the GIN next to it, and `audio/engine/assign.toml`
+(docs/modding/asset-format/audio.md §3.3). Studio writes both (Browser › Engine sounds, `engine add`, `engine
+assign`). With no such pack switched on, the game plays exactly the recordings the 2004 game picks.
+

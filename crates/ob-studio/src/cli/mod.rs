@@ -24,6 +24,7 @@ pub mod data;
 pub mod diff;
 pub mod bench;
 pub mod dyno;
+pub mod engine;
 pub mod find;
 pub mod hud;
 pub mod looks;
@@ -271,6 +272,8 @@ fn dispatch(line: &args::Line, env: &Env) -> Done {
         | "browser.mesh" | "browser.area" | "browser.menus" | "browser.fonts" | "browser.animations"
         | "browser.magazines" | "browser.movies" | "browser.speech" => browser::run(cmd.name, line, env),
         "browser.import" => with_mod(line, |m| browser::import(line, env, &m.dir)),
+        "engine.list" | "engine.sweep" => engine::run(cmd.name, line, env, line.flag("mod").filter(|d| !d.is_empty()).map(PathBuf::from)),
+        "engine.add" | "engine.assign" => with_mod(line, |m| engine::run(cmd.name, line, env, Some(m.dir.clone()))),
         "looks.open" | "looks.import" | "looks.watch" | "looks.list" => {
             with_mod(line, |m| crate::cli::looks::run(cmd.name, line, env, m))
         }

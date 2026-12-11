@@ -42,6 +42,7 @@ pub(crate) const HD_UI_PACK_STATUS: u32 = 0xC1_04E0_2F;
 pub(crate) const HD_UI_ACTIVATION_STATUS: u32 = 0xC1_04E0_30;
 /// See docs/modding/pack-hot-reload.md.
 pub(crate) const RELOAD_PACKS: u32 = 0xC1_04E0_D4;
+pub(crate) const OWN_MUSIC: u32 = 0xC1_04E0_F0;
 pub(crate) const LOD_FADE: u32 = 0xC1_04E0_23;
 pub(crate) const KEEP_LOADED: u32 = 0xC1_04E0_24;
 pub(crate) const TEXTURE_FILTERING: u32 = 0xC1_04E0_25;
@@ -224,6 +225,7 @@ pub fn clone_label(hash: u32) -> Option<&'static str> {
         HD_UI => "HD UI + Maps",
         HD_UI_PAGE => "HD UI",
         RELOAD_PACKS => "Reload Packs When Changed",
+        OWN_MUSIC => "Your Own Music",
         HD_UI_PACK_STATUS => "Pack",
         HD_UI_ACTIVATION_STATUS => "Activation",
         LOD_FADE => "LOD Fade",

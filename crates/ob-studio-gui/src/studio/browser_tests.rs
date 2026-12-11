@@ -261,7 +261,7 @@ fn media() -> GivenMedia {
             ("English".into(), lines(&[(0x10, "Press START"), (0x20, "Race Again")])),
             ("German".into(), lines(&[(0x10, "START dr\u{fc}cken"), (0x20, "Nochmal")])),
         ],
-        items: [Kind::Menus, Kind::Fonts, Kind::Magazines, Kind::Movies, Kind::Speech].into_iter().map(|k| (k, ob_studio::browser::views::sample(k))).collect(),
+        items: [Kind::Menus, Kind::Fonts, Kind::Magazines, Kind::Movies, Kind::Speech, Kind::Engines].into_iter().map(|k| (k, ob_studio::browser::views::sample(k))).collect(),
         pictures: ob_studio::browser::views::sample_pictures(),
         speech: vec![("UG2_Speech".into(), 0x1234, 1, ob_studio::browser::media::Pcm { rate: 22050, samples: vec![0.0; 22050 * 3] })],
         ..Default::default()
@@ -441,6 +441,7 @@ fn the_viewer_kinds_list_search_and_act() {
         (Kind::Magazines, 2, "zoom", 1),
         (Kind::Movies, 2, "scene", 1),
         (Kind::Speech, 3, "keys 01", 1),
+        (Kind::Engines, 2, "hummer", 1),
     ] {
         p.query.kind = kind;
         p.query.text.clear();
@@ -450,7 +451,12 @@ fn the_viewer_kinds_list_search_and_act() {
         p.ensure(&src(&w));
         assert_eq!(p.hits().len(), one, "{kind:?} {word}");
         p.focus = FIRST_RESULT;
-        assert_eq!(p.export_act(), None, "{kind:?}: nothing to export");
+        if kind == Kind::Engines {
+            // The sound bench: the sweep is written as a WAV (Ctrl+E) and played on Enter.
+            assert_eq!(p.export_act(), Some(Act::ExportEngine { name: "GIN_Hummer".into() }));
+        } else {
+            assert_eq!(p.export_act(), None, "{kind:?}: nothing to export");
+        }
         assert!(p.focused_name().is_some());
         let act = p.activate();
         match kind {
@@ -461,6 +467,7 @@ fn the_viewer_kinds_list_search_and_act() {
             Kind::Animations => {
                 assert_eq!(act, Some(Act::PlayAnimation { kind: AnimKind::Loop, index: 0, name: "XC_CONE_01".into() }))
             }
+            Kind::Engines => assert_eq!(act, Some(Act::PlayEngine { name: "GIN_Hummer".into() })),
             _ => assert_eq!(act, None, "{kind:?} is read, not taken anywhere"),
         }
     }
@@ -476,7 +483,7 @@ fn the_viewer_kinds_list_search_and_act() {
 
 #[test]
 fn the_viewer_kinds_draw_inside_their_slab_at_each_size() {
-    for kind in [Kind::Menus, Kind::Fonts, Kind::Animations, Kind::Magazines, Kind::Movies, Kind::Speech] {
+    for kind in [Kind::Menus, Kind::Fonts, Kind::Animations, Kind::Magazines, Kind::Movies, Kind::Speech, Kind::Engines] {
         let drawn = slab_matrix(
             &format!("browser {kind:?}"),
             || {

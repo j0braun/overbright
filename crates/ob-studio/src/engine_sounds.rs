@@ -1,0 +1,321 @@
+//! Engine sounds in Studio (docs/modding/studio.md "Engine sounds"; the format: docs/modding/asset-format/audio.md
+//! §3.3): the engine recordings of the game and of the open mod with the cars that play them, the sound bench (an
+//! rpm sweep through the game's own granular player, written as a WAV or played on a click), and the assignment of a
+//! recording to a car type in the mod's `audio/engine/assign.toml`. The Browser's Engine sounds chip, `engine list`,
+//! `engine sweep`, `engine add` and `engine assign` read and write through here.
+//!
+//! The sweep is what the engine's accel layer plays: the recording's own rate, the rpm aimed at block by block
+//! (0x467230, 60 ms glides as the game's engine voice) and filled by `Granular::fill` (0x466D30). The volume chain,
+//! the bank layers and the mixer are not in it.
+
+use std::path::{Path, PathBuf};
+
+use ob_asset_format::engine_sounds as es;
+use ob_audio::audio::gin::{Gin, Granular};
+
+/// Where a recording comes from.
+#[derive(Clone, Debug, PartialEq)]
+pub enum From {
+    /// The game folder's `SOUND/ENGINE/<name>.gin`.
+    Game(PathBuf),
+    /// The open mod's `audio/engine/recordings/<name>.toml` and its payload (a GIN, or a FLAC with the TOML
+    /// file's tables).
+    Mod(PathBuf, Box<es::Recording>),
+}
+
+/// One recording, as the Browser lists it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Recording {
+    /// The name (the file name without `.gin`).
+    pub name: String,
+    pub from: From,
+    pub header: es::GinHeader,
+    /// The car types that play it as their accel layer: (car type name, engine level), the executable's choice.
+    pub used_by: Vec<(String, u8)>,
+    /// The car types the mod assigns it to (car type name, engine level).
+    pub assigned: Vec<(String, u8)>,
+}
+
+impl Recording {
+    pub fn seconds(&self) -> f32 {
+        self.header.frames as f32 / self.header.rate_hz.max(1) as f32
+    }
+
+    /// "1100–8200 rpm · 32000 Hz · 3.5 s".
+    pub fn describe(&self) -> String {
+        format!(
+            "{:.0}–{:.0} rpm · {} Hz · {:.1} s · {} cycles",
+            self.header.min_rpm,
+            self.header.max_rpm,
+            self.header.rate_hz,
+            self.seconds(),
+            self.header.cycle_starts.len().saturating_sub(1)
+        )
+    }
+}
+
+/// The game's car type names by index (GLOBALB's car type table), for the "used by" lists; empty when unreadable.
+pub fn car_types(root: &Path) -> Vec<String> {
+    ob_core::game_fs::read(root, "GLOBAL/GLOBALB.BUN")
+        .ok()
+        .and_then(|g| ob_assets::car::car_type_records_original(&g).ok())
+        .map(|v| v.into_iter().map(|(n, _)| n).collect())
+        .unwrap_or_default()
+}
+
+/// The accel recording (GIN file name) the executable picks for car type `t` at engine `level` (0x459240,
+/// 0x7F2230, 0x7F0DE0; without the Car Sound Tuner opt-in).
+pub fn native_gin(t: usize, level: usize) -> Option<String> {
+    use ob_audio::audio::engine;
+    let row = engine::sound_index(t);
+    let entry = *engine::LEVELS.get(row)?.get(level)? as usize;
+    Some(format!("GIN_{}", engine::GINS.get(entry)?))
+}
+
+/// Every recording of the game folder `root` and the mod folder `mod_dir`, by name (a mod's recording of a game
+/// name is listed once, as the mod's).
+pub fn list(root: Option<&Path>, mod_dir: Option<&Path>) -> Vec<Recording> {
+    let mut out: Vec<Recording> = Vec::new();
+    let types = root.map(car_types).unwrap_or_default();
+    if let Some(root) = root {
+        let dir = ob_core::game_fs::path(root, "SOUND/ENGINE");
+        let mut files: Vec<PathBuf> =
+            std::fs::read_dir(&dir).map(|d| d.filter_map(|e| e.ok().map(|e| e.path())).collect()).unwrap_or_default();
+        files.retain(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("gin")));
+        files.sort();
+        for p in files {
+            let Some(name) = p.file_stem().and_then(|s| s.to_str()).map(str::to_string) else { continue };
+            let Ok(h) = std::fs::read(&p).map_err(|_| ()).and_then(|b| es::gin_header(&b).map_err(|_| ())) else {
+                continue;
+            };
+            out.push(Recording { name, from: From::Game(p), header: h, used_by: Vec::new(), assigned: Vec::new() });
+        }
+    }
+    let mut assignments = Vec::new();
+    if let Some(m) = mod_dir {
+        let (loaded, _) = es::load(&[(String::new(), m.to_path_buf())]);
+        for (_, r, gin) in loaded.recordings {
+            out.retain(|o| !o.name.eq_ignore_ascii_case(&r.name));
+            out.push(Recording {
+                name: r.name.clone(),
+                header: r.header.clone(),
+                from: From::Mod(gin, Box::new(r)),
+                used_by: Vec::new(),
+                assigned: Vec::new(),
+            });
+        }
+        assignments = loaded.assignments;
+    }
+    for (t, car) in types.iter().enumerate() {
+        for level in 0..es::LEVELS {
+            if let Some(g) = native_gin(t, level)
+                && let Some(r) = out.iter_mut().find(|r| r.name.eq_ignore_ascii_case(&g))
+            {
+                r.used_by.push((car.clone(), level as u8));
+            }
+        }
+    }
+    for (_, a) in assignments {
+        if let Some(r) = out.iter_mut().find(|r| r.name.eq_ignore_ascii_case(&a.accel)) {
+            r.assigned.extend(a.levels.iter().map(|&l| (a.car.clone(), l)));
+        }
+    }
+    out.sort_by_key(|r| r.name.to_ascii_lowercase());
+    out
+}
+
+/// "350Z, 350Z (level 2) …": the cars of a used-by list, a car with every level once.
+pub fn cars_words(v: &[(String, u8)]) -> String {
+    let mut names: Vec<String> = Vec::new();
+    let mut seen: Vec<&str> = Vec::new();
+    for (car, _) in v {
+        if seen.contains(&car.as_str()) {
+            continue;
+        }
+        seen.push(car);
+        let levels: Vec<u8> = v.iter().filter(|x| &x.0 == car).map(|x| x.1).collect();
+        names.push(if levels.len() == es::LEVELS {
+            car.clone()
+        } else {
+            format!("{car} (level {})", levels.iter().map(u8::to_string).collect::<Vec<_>>().join(", "))
+        });
+    }
+    names.join(", ")
+}
+
+/// The recording's GIN bytes.
+/// The recording as the granular player reads it: a GIN parsed, a mod's FLAC decoded with its tables.
+pub fn gin_of(r: &Recording) -> Result<Gin, String> {
+    if let From::Mod(path, rec) = &r.from
+        && rec.format == es::Format::Flac
+    {
+        let s = ob_assets::engine_sounds::decode_flac(rec, path)?;
+        let p = ob_assets::engine_sounds::Payload::Pcm(s.into(), rec.header.clone());
+        return Gin::from_payload(&p).ok_or_else(|| format!("{}: the tables do not fit the samples", r.name));
+    }
+    let b = gin_bytes(r)?;
+    es::gin_header(&b).map_err(|e| e.to_string())?;
+    Gin::parse(&b).ok_or_else(|| format!("{}: the GIN cannot be read", r.name))
+}
+
+pub fn gin_bytes(r: &Recording) -> Result<Vec<u8>, String> {
+    let p = match &r.from {
+        From::Game(p) | From::Mod(p, _) => p,
+    };
+    std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))
+}
+
+/// The bench's sweep: `seconds` long from `from_rpm` to `to_rpm` and back down when `back` (the throttle let go),
+/// rendered by the granular player at the recording's own rate. Mono 16-bit samples and their rate.
+pub fn sweep(gin: &[u8], from_rpm: f32, to_rpm: f32, seconds: f32, back: bool) -> Result<(u32, Vec<i16>), String> {
+    es::gin_header(gin).map_err(|e| e.to_string())?;
+    let g = Gin::parse(gin).ok_or("the GIN cannot be read")?;
+    Ok(sweep_gin(g, from_rpm, to_rpm, seconds, back))
+}
+
+/// [`sweep`] of a recording already read ([`gin_of`]).
+pub fn sweep_gin(g: Gin, from_rpm: f32, to_rpm: f32, seconds: f32, back: bool) -> (u32, Vec<i16>) {
+    let rate = g.rate;
+    let mut player = Granular::new(g);
+    let block = player.block().max(1);
+    let total = ((seconds.clamp(0.5, 120.0) * rate as f32) as usize).max(block);
+    let mut out = vec![0i16; total.div_ceil(block) * block];
+    let blocks = out.len() / block;
+    for (k, chunk) in out.chunks_mut(block).enumerate() {
+        let t = k as f32 / blocks.max(1) as f32;
+        let x = if back { 1.0 - (2.0 * t - 1.0).abs() } else { t };
+        player.set_rpm(from_rpm + (to_rpm - from_rpm) * x, 60.0);
+        player.fill(chunk);
+    }
+    out.truncate(total);
+    (rate, out)
+}
+
+/// A mono 16-bit WAV file.
+pub fn wav(rate: u32, samples: &[i16]) -> Vec<u8> {
+    let data = samples.len() as u32 * 2;
+    let mut d = Vec::with_capacity(44 + data as usize);
+    d.extend_from_slice(b"RIFF");
+    d.extend_from_slice(&(36 + data).to_le_bytes());
+    d.extend_from_slice(b"WAVEfmt ");
+    for v in [16u32, 0x0001_0001, rate, rate * 2, 0x0010_0002] {
+        d.extend_from_slice(&v.to_le_bytes());
+    }
+    d.extend_from_slice(b"data");
+    d.extend_from_slice(&data.to_le_bytes());
+    samples.iter().for_each(|s| d.extend_from_slice(&s.to_le_bytes()));
+    d
+}
+
+/// A sweep's loudness over time: RMS (dBFS) of each of `parts` equal parts, the peak and how many samples clip
+/// (a look at the sound without listening to it).
+pub fn analyse(samples: &[i16], parts: usize) -> (Vec<f32>, i16, usize) {
+    let n = parts.max(1);
+    let size = samples.len().div_ceil(n).max(1);
+    let rms = samples
+        .chunks(size)
+        .map(|c| {
+            let e = c.iter().map(|&s| (f64::from(s) / 32768.0).powi(2)).sum::<f64>() / c.len().max(1) as f64;
+            (10.0 * e.max(1e-12).log10()) as f32
+        })
+        .collect();
+    let peak = samples.iter().map(|s| s.saturating_abs()).max().unwrap_or(0);
+    let clipped = samples.iter().filter(|&&s| s == i16::MAX || s == i16::MIN).count();
+    (rms, peak, clipped)
+}
+
+/// The bench's sweep of recording `r` written as `<dir>/<name>-sweep.wav` (from `from` to `upto` rpm and back over
+/// `seconds`), with the local-only note when it is the game's recording. The file and the sweep's
+/// [`analyse`] in 6 parts.
+pub fn write_sweep(
+    dir: &Path,
+    game_root: Option<&Path>,
+    r: &Recording,
+    from: f32,
+    upto: f32,
+    seconds: f32,
+) -> Result<(PathBuf, (Vec<f32>, i16, usize), f32), String> {
+    crate::browser::gltf::check_target(dir, game_root)?;
+    let (rate, samples) = sweep_gin(gin_of(r)?, from, upto, seconds, true);
+    std::fs::create_dir_all(dir).map_err(|e| format!("cannot make {}: {e}", dir.display()))?;
+    let file = dir.join(format!("{}-sweep.wav", r.name));
+    ob_core::platform::fs::write_atomic(&file, &wav(rate, &samples), false)
+        .map_err(|e| format!("cannot write {}: {e}", file.display()))?;
+    if matches!(r.from, From::Game(_)) {
+        let note = dir.join(crate::browser::gltf::NOTE_FILE);
+        ob_core::platform::fs::write_atomic(&note, crate::browser::gltf::NOTE.as_bytes(), false)
+            .map_err(|e| format!("cannot write {}: {e}", note.display()))?;
+    }
+    Ok((file, analyse(&samples, 6), samples.len() as f32 / rate.max(1) as f32))
+}
+
+/// The recording named `name` (any case) of a [`list`].
+pub fn named<'a>(all: &'a [Recording], name: &str) -> Option<&'a Recording> {
+    let name = name.trim();
+    let name = name.strip_suffix(".gin").or_else(|| name.strip_suffix(".GIN")).unwrap_or(name);
+    all.iter().find(|r| r.name.eq_ignore_ascii_case(name))
+}
+
+/// Adds a GIN to the mod as a recording (`op`: `add` for a new name, `replace` for one of the game's): the GIN next
+/// to its TOML file in `audio/engine/recordings/`. The logical paths written.
+pub fn add(mod_dir: &Path, name: &str, gin: &[u8], op: es::Op) -> Result<Vec<String>, String> {
+    let file = format!("{name}.gin");
+    let r = es::recording_from_gin(name, op, &file, gin).map_err(|e| e.to_string())?;
+    let dir = mod_dir.join(es::RECORDINGS_DIR);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    std::fs::write(dir.join(&file), gin).map_err(|e| format!("{file}: {e}"))?;
+    std::fs::write(dir.join(format!("{name}.toml")), es::render_recording(&r))
+        .map_err(|e| format!("{name}.toml: {e}"))?;
+    Ok(vec![format!("{}/{file}", es::RECORDINGS_DIR), format!("{}/{name}.toml", es::RECORDINGS_DIR)])
+}
+
+/// Assigns the recording `accel` (and `decel`) to car type `car` at `levels` in the mod's assignment file; a line
+/// the car had at those levels is replaced. `accel` None takes the car's lines at those levels out (back to the
+/// game's choice). The assignment as written.
+pub fn assign(
+    mod_dir: &Path,
+    car: &str,
+    levels: &[u8],
+    accel: Option<&str>,
+    decel: Option<&str>,
+) -> Result<es::AssignmentFile, String> {
+    let path = mod_dir.join(es::ASSIGNMENT_FILE);
+    let mut f = match std::fs::read(&path) {
+        Ok(b) => es::parse_assignment(&b).map_err(|e| format!("{}: {e}", es::ASSIGNMENT_FILE))?,
+        Err(_) => es::AssignmentFile::default(),
+    };
+    if levels.is_empty() || levels.iter().any(|&l| usize::from(l) >= es::LEVELS) {
+        return Err("engine levels are 0–3".into());
+    }
+    for a in &mut f.cars {
+        if a.car.eq_ignore_ascii_case(car) {
+            a.levels.retain(|l| !levels.contains(l));
+        }
+    }
+    f.cars.retain(|a| !a.levels.is_empty());
+    if let Some(accel) = accel {
+        let mut levels = levels.to_vec();
+        levels.sort_unstable();
+        levels.dedup();
+        f.cars.push(es::Assignment {
+            car: car.to_string(),
+            levels,
+            accel: accel.to_string(),
+            decel: decel.map(str::to_string),
+        });
+    }
+    let text = es::render_assignment(&f);
+    es::parse_assignment(text.as_bytes()).map_err(|e| e.to_string())?;
+    if let Some(d) = path.parent() {
+        std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+    }
+    if f.cars.is_empty() {
+        let _ = std::fs::remove_file(&path);
+    } else {
+        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", es::ASSIGNMENT_FILE))?;
+    }
+    Ok(f)
+}
+
+#[cfg(test)]
+mod tests;
