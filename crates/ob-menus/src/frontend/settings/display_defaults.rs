@@ -46,6 +46,7 @@ impl Default for Settings {
             trax_order: std::array::from_fn(|i| i as u8),
             trax_random: true,
             keys: DEFAULT_KEYS.map(|k| k.map(String::from)),
+            key_labels: Default::default(),
             pad_blocks: Vec::new(),
             players: [PlayerSettings::default(); 2],
             qr: std::array::from_fn(super::quick_race::QrRecord::new_profile),

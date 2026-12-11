@@ -1953,7 +1953,10 @@ Part of [docs/formats.md](../formats.md), the traced behaviour of `SPEED2.EXE`; 
   (0x5C2110: +0x33C, +0x340) and sets the keyboard to report the next key
   (0x5B9130). The controllers' pages, the header and Restore Defaults:
   see **Gamepads and joysticks**. Clone: the map in options.txt (`key.<row>.<col>`), driving,
-  shifting, nitrous, camera, reset and pause read it; Up / Down pick the row, Left
+  shifting, nitrous, camera, reset and pause read it. The names there are the keys' US names and
+  stand for the physical keys (`input/keys.rs`; `OEM_102`, `ABNT_C1` and `ABNT_C2` for the
+  extra keys of ISO, ABNT2 and JIS keyboards); the page shows what the layout prints on them
+  (session-log.md, Controls key names); Up / Down pick the row, Left
   / Right the column, Accept waits for the key ("..."). **Inferred**: the
   column keys, the "..." marking, DirectInput's English key names (the
   OS supplies them); the rows shown (7) on TITLE_MASTER / DATA_MASTER /

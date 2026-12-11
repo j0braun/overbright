@@ -3274,7 +3274,21 @@ and the round 3B / 3C captures. Side by sides are kept outside the repository.
   **open** why) and Wine's DirectInput gives its X11 names ("Shift", "Control",
   "space"), so the original shows those. The clone keeps the English / US build's
   names (Windows' DirectInput "Shift" / "Ctrl" / "Space" after the remap: "Left
-  Shift", "Left Ctrl", "Space"), as decided for the English build.
+  Shift", "Left Ctrl", "Space"), as decided for the English build. The keys whose print
+  the layout decides (letters, digits, punctuation, the extra ISO, ABNT2 and JIS keys)
+  show the layout's name. **Verified**: the binding is the physical key and any key
+  can be bound except Esc (0x5C1600 takes the first pressed event's GetObjectInfo by
+  offset and stores its object id through 0x5B8560; offset 1, DIK_ESCAPE, ends the
+  capture), and 0x5B8DA0 asks DirectInput for that object's name each time it draws
+  (GetObjectInfo, DIPH_BYID), with no table of its own for these keys. So the name is
+  the system's. **Inferred**: Windows' DirectInput names keys as GetKeyNameText does,
+  from the keyboard layout (0x5B8DA0 compares with "LEER" and "BLANKSTEG", the space
+  bar's names in Windows' German and Swedish layouts); not seen on Windows. The clone
+  asks GetKeyNameText on Windows. On Linux it uses what the key types alone, in upper
+  case, learned when the key is pressed and kept with the binding (`key_label` in
+  options.txt); until then it shows the US name. A name outside Latin-1, which the
+  game's fonts cannot draw, shows as the US name. **Open**: the clone binds Esc in a
+  keyboard capture.
 * **Test Run pause** (Wine, the finished-career save's IND_PERF_SHOP_2 dyno, Circuit): the
   Dyno Shop strip over the paused track, Resume Test Run, Restart, Tune Settings,
   Return to Dyno, Options, Quit Tuning, help bar Back + Continue: the clone's

@@ -1,0 +1,74 @@
+The original (SPEED2.EXE) under Wine: the manual gear request, read from memory while the keys were sent.
+Quick Race, Circuit, Peugeot 206, Transmission Manual (input mode +0x2C0 = 1), the game's own 1/120 s frames.
+req: the player's gear request, input +0x1E4. gear: car +0x434. target: transmission +0x38.
+0 reverse, 1 neutral, 2 first, 3 second. brake: the pedal, input +0x2DC. v: car +0x42C, m/s. A line per change; times are game time.
+Only runs whose game clock ran at the full rate are kept: in B and D it was measured over each run (RUNRATE),
+in A once before and once after its series (1.0068 and 1.0071).
+Runs under 1.00 were dropped, and so were runs where the key was not sent inside the gap.
+
+A0: at rest in first, brake tapped, let go in the gap, then the gas
+  A  0.000s req=0 gear=2 target=0 brake=1.0 latch=1 v=0.03
+  A  0.017s req=2 gear=2 target=0 brake=0.0 latch=0 v=0.00
+  A  0.034s req=2 gear=0 target=0 brake=0.0 latch=0 v=0.00
+  A  0.050s req=2 gear=2 target=2 brake=0.0 latch=0 v=0.00
+  A end v=0.00 req=2 gear=2 target=2 samples=274 released_in_gap=True
+  A-gas  0.000s req=2 gear=2 target=2 brake=0.0 latch=0 v=0.01
+  A-gas end v=3.85 req=2 gear=2 target=2 samples=221 released_in_gap=False
+
+B8: rolling in 2nd, gear down to first with the brake down, brake let go in the gap, then the gas
+  B  0.000s req=3 gear=3 target=3 brake=0.0 latch=0 v=7.52
+  B  0.008s req=3 gear=3 target=3 brake=1.0 latch=1 v=7.45
+  B  0.042s req=2 gear=3 target=2 brake=1.0 latch=1 v=7.00
+  B  0.194s req=2 gear=2 target=2 brake=1.0 latch=1 v=5.36
+  B  0.664s req=0 gear=2 target=0 brake=1.0 latch=1 v=0.41
+  B  0.681s req=2 gear=2 target=0 brake=0.0 latch=0 v=0.43
+  B  0.698s req=2 gear=0 target=0 brake=0.0 latch=0 v=0.41
+  B  0.698s req=2 gear=2 target=2 brake=0.0 latch=0 v=0.36
+  B end v=-0.00 req=2 gear=2 target=2 samples=325 released_in_gap=True
+  B-gas  0.000s req=2 gear=2 target=2 brake=0.0 latch=0 v=0.05
+  B-gas end v=4.13 req=2 gear=2 target=2 samples=230 released_in_gap=False
+  B RUNRATE 1.0055 load 16.5
+
+B9: rolling in 2nd, gear down to first with the brake down, brake let go in the gap, then the gas
+  B  0.000s req=3 gear=3 target=3 brake=0.0 latch=0 v=7.42
+  B  0.017s req=3 gear=3 target=3 brake=1.0 latch=1 v=7.35
+  B  0.042s req=2 gear=3 target=2 brake=1.0 latch=1 v=7.11
+  B  0.193s req=2 gear=2 target=2 brake=1.0 latch=1 v=5.45
+  B  0.655s req=0 gear=2 target=0 brake=1.0 latch=1 v=0.37
+  B  0.680s req=2 gear=2 target=0 brake=0.0 latch=0 v=0.48
+  B  0.697s req=2 gear=0 target=0 brake=0.0 latch=0 v=0.43
+  B  0.705s req=2 gear=2 target=2 brake=0.0 latch=0 v=0.38
+  B end v=0.00 req=2 gear=2 target=2 samples=346 released_in_gap=True
+  B-gas  0.000s req=2 gear=2 target=2 brake=0.0 latch=0 v=0.01
+  B-gas end v=4.31 req=2 gear=2 target=2 samples=230 released_in_gap=False
+  B RUNRATE 1.0092 load 16.9
+
+D0: rolling in 2nd, gear down, then gear up before the change is done
+  D  0.000s req=3 gear=3 target=3 brake=0.0 latch=0 v=7.18
+  D  0.017s req=2 gear=3 target=2 brake=0.0 latch=0 v=7.20
+  D  0.050s req=3 gear=3 target=2 brake=0.0 latch=0 v=6.92
+  D  0.185s req=3 gear=2 target=2 brake=0.0 latch=0 v=6.52
+  D  0.185s req=3 gear=2 target=3 brake=0.0 latch=0 v=6.49
+  D  0.614s req=3 gear=3 target=3 brake=0.0 latch=0 v=5.56
+  D end v=6.64 req=3 gear=3 target=3 samples=288 released_in_gap=True
+  D RUNRATE 1.0067 load 16.4
+
+D1: rolling in 2nd, gear down, then gear up before the change is done
+  D  0.000s req=3 gear=3 target=3 brake=0.0 latch=0 v=4.44
+  D  0.000s req=2 gear=3 target=2 brake=0.0 latch=0 v=4.44
+  D  0.025s req=3 gear=3 target=2 brake=0.0 latch=0 v=4.40
+  D  0.168s req=3 gear=2 target=2 brake=0.0 latch=0 v=4.24
+  D  0.176s req=3 gear=2 target=3 brake=0.0 latch=0 v=4.22
+  D  0.664s req=3 gear=3 target=3 brake=0.0 latch=0 v=3.77
+  D end v=3.91 req=3 gear=3 target=3 samples=288 released_in_gap=True
+  D RUNRATE 1.0067 load 16.0
+
+D2: rolling in 2nd, gear down, then gear up before the change is done
+  D  0.000s req=3 gear=3 target=3 brake=0.0 latch=0 v=6.22
+  D  0.017s req=2 gear=3 target=2 brake=0.0 latch=0 v=6.22
+  D  0.034s req=3 gear=3 target=2 brake=0.0 latch=0 v=6.21
+  D  0.176s req=3 gear=2 target=2 brake=0.0 latch=0 v=6.00
+  D  0.176s req=3 gear=2 target=3 brake=0.0 latch=0 v=5.99
+  D  0.655s req=3 gear=3 target=3 brake=0.0 latch=0 v=5.40
+  D end v=6.63 req=3 gear=3 target=3 samples=291 released_in_gap=True
+  D RUNRATE 1.0079 load 15.6

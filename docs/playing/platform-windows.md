@@ -130,6 +130,16 @@ game's normal-priority threads always win a core.
   code needed.
 - **Alt+F4:** winit hands `WM_SYSKEYDOWN` to `DefWindowProc`, which sends `WM_CLOSE`, that is
   `CloseRequested`, which the game already ends on (`window.rs`).
+- **Left and right Shift, Ctrl, Alt:** Windows' window messages treat a pair as one key. The second key's press
+  comes as a repeat of the first, and with both Shifts down the first one let go sends no release (winit issues
+  [3610](https://github.com/rust-windowing/winit/issues/3610) and
+  [3611](https://github.com/rust-windowing/winit/issues/3611) show both). The original reads DirectInput's
+  buffered events, one key at a time ([movies-replays.md](../formats/movies-replays.md), 0x5C1850). So on Windows
+  the game takes the Shift keys from the raw keyboard input (`DeviceEvent::Key`), and from the window only while
+  no raw input comes; a pair key's "repeat" while it is up and its partner is down counts as its press
+  (`src/bin/game/input/pairs.rs`). Linux reports each key by itself and needs none of this. Whether Windows also
+  leaves out a Ctrl or Alt release is **open** (the reports name Shift only). **Not run on Windows yet**: the
+  tests replay the messages from winit's logs.
 - **Alt+Tab out of exclusive full screen:** the system minimises the window; the surface is reconfigured on the
   size and occlusion events (**unverified**). By default the game pauses while it is away
   ([focus-loss.md](../original/focus-loss.md)).
