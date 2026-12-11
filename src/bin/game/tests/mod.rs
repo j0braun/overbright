@@ -73,6 +73,7 @@ mod settings_moments;
 mod snapshots;
 // The draw's clocks.
 mod draw_clocks;
+mod post_race_pacing;
 // The garage's own scene between ticks.
 mod garage_between;
 mod garage_drag;

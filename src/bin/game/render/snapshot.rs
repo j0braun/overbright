@@ -207,6 +207,9 @@ pub(crate) struct FramePoses {
     /// The motion blur's motion from the ticks (None: from the last drawn
     /// frame; `Game::frame_blur`).
     pub(crate) blur: Option<ob_render::render::blur_dof::TickMotion>,
+    /// The menus' and the HUD's layout time as drawn (`Game::fe_draw_ms`;
+    /// None: the tick's, `Game::now`: a still).
+    pub(crate) fe_now: Option<f32>,
 }
 
 impl FramePoses {
@@ -242,6 +245,7 @@ impl FramePoses {
             garage: None,
             stepped: None,
             blur: None,
+            fe_now: None,
         }
     }
 
@@ -510,6 +514,7 @@ impl Game {
         let drive = self.sim.drive.as_ref();
         let mut f = FramePoses::live(drive);
         f.clocks = self.draw_clocks(alpha);
+        f.fe_now = Some(self.fe_draw_ms(alpha));
         f.vis = self.frame_vis(alpha);
         f.tick = self.pacing.clocks.tick;
         f.frame_ticks = u32::try_from(self.pacing.frame_updates).unwrap_or(u32::MAX);
