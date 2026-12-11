@@ -189,3 +189,34 @@ fn a_quick_shift_lands_on_its_tick_at_every_frame_rate() {
         assert!(at.contains_key(&(due + 1)) || hz < 60.0, "{hz} fps");
     }
 }
+
+/// #536: one controller seen as two devices (an Xbox pad under two ids)
+/// whose reports come a few ms apart: one press is one gear, at 30, 60, 144
+/// and 200 fps.
+#[test]
+#[cfg_attr(not(ob_game), ignore = "needs NFSU2_ROOT (the player's own game files)")]
+fn one_press_on_a_pad_seen_twice_shifts_once() {
+    testkit::game();
+    for fps in [30.0f32, 60.0, 144.0, 200.0] {
+        let mut game = free_roam(true);
+        ticks(&mut game, 30);
+        assert_eq!(gear(&game), FIRST);
+        let t0 = game.seconds();
+        let mut script = String::from("0 connect 1 045e 02ff\n0 connect 2 045e 0b12\n");
+        // Up, up, down: a second apart, the copy a little later each time.
+        for (k, (b, lag)) in [("r1", 0.008f32), ("r1", 0.016), ("l1", 0.004)].into_iter().enumerate() {
+            let at = t0 + 0.2 + k as f32;
+            for (pad, t) in [(1, at), (2, at + lag)] {
+                script += &format!("{t} button {pad} {b} 1\n{} button {pad} {b} 0\n", t + 0.1);
+            }
+        }
+        game.platform.pads = ob_sim::pad::host::Host::scripted(&script);
+        for (k, want) in [FIRST + 1, FIRST + 2, FIRST + 1].into_iter().enumerate() {
+            while game.seconds() < t0 + 1.1 + k as f32 {
+                game.advance(1.0 / fps).unwrap();
+            }
+            assert_eq!(game.platform.pads.devices.len(), 2);
+            assert_eq!(gear(&game), want, "{fps} fps, press {k}");
+        }
+    }
+}

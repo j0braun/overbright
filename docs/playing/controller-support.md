@@ -170,9 +170,14 @@ Xbox 360 pad, 28DE:11FF) make that lookup take over half a second. Tests:
 On Windows, XInput devices (Xbox pads and Steam Input's virtual pads, 28DE:11FF) are read through XInput slots
 0–3 beside gilrs (`src/pad/xinput.rs`), the path such virtual pads are made for; everything else (wheels,
 PlayStation and Switch pads read directly, generic pads) stays on Windows.Gaming.Input. A pad both list is
-attached once, through XInput: per connected slot one Windows.Gaming.Input pad with the slot's vendor / product
-id (from XInputGetCapabilitiesEx, else an Xbox 360 pad's 045E:028E is assumed and an Xbox-class pad matched) is
-left out. An empty slot is asked again once a second. Rumble on these pads goes through XInputSetState. Their
+attached once, through XInput: per connected slot one Windows.Gaming.Input pad is left out (`xinput::same_pads`).
+The slot's ids come from XInputGetCapabilitiesEx (else an Xbox 360 pad's 045E:028E is assumed), but one pad can
+have different ids in the two: Windows' driver gives every Xbox One / Series pad 045E:02FF on its HID side, while
+Windows.Gaming.Input names the real ones. So the surest matches go first: the same ids, then a pad
+Windows.Gaming.Input has as a Gamepad (as it has every XInput device) of the same vendor, then an Xbox pad,
+then another Gamepad, never a Sony or Nintendo one. The log lists the devices and the ones left out
+(`pads: devices: XInput slot 0 (Xbox-class pad) 045e:02ff; Windows.Gaming.Input "…" 045e:0b12 (Gamepad, left out:
+the same controller as XInput slot 0)`). An empty slot is asked again once a second. Rumble on these pads goes through XInputSetState. Their
 profile GUID is made from the ids and the slot; a controller map saved under the nil GUID Windows.Gaming.Input gave
 Xbox-class pads before carries over and is kept under the new GUID. The log has one line per pad saying how it
 is read (`pads: "Steam Virtual Gamepad" (28de:11ff) read through XInput slot 0 (Steam virtual pad)`). Tests:
@@ -181,6 +186,16 @@ a_map_saved_under_the_wgi_guid_carries_over_to_xinput`, `tests::pad_navigation::
 a_pad_map_saved_under_the_old_guid_carries_over`. The launcher reads XInput's slots through the same
 `xinput::SlotReader` and the same filter as its gilrs pads (docs/launcher.md; test
 `launcher::pad_filter::tests::a_steam_pad_through_xinput_navigates`).
+
+A controller can still reach the game as two devices (a pad beside the virtual pad a remapping tool makes of it).
+Their presses arrive a few ms apart, often on two ticks. A press (or a stick step in a menu) on one device that
+follows the same one on another within three 60 Hz ticks (50 ms) is its copy and is not counted (`host::Echo`);
+the first copy of each pair of devices is logged (`pads: a press on … repeated one on …: counted once`). A single
+pad's presses are never filtered, and a button one pad holds keeps no press from another. Tests:
+`host::tests::one_controller_seen_as_two_devices_presses_once`, `separate_presses_all_count`,
+`xinput::tests::a_pad_with_two_ids_is_attached_once`, `other_players_pads_stay`, and in the game
+`tests::manual_gears::one_press_on_a_pad_seen_twice_shifts_once` and
+`tests::menu_repeat::one_tap_on_a_pad_seen_twice_moves_once`.
 
 ### Traced in SPEED2.EXE
 
