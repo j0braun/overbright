@@ -11,7 +11,7 @@ overbright-studio [--mod <name|folder>] [--maps <dir>]
 overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>]
                   [--workspace home|world|races|looks|browser|runs|hud|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck]
                   [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--open-row]
-                  [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--job WORDS]
+                  [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--keys N [--keys-clash]] [--job WORDS]
                   [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--editor-tab telemetry|performance] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial N] [--race-tutorial N]
                   [--collision off|invisible|all]
                   [--shading game|textured|unlit|vertex|wire] [--popout runs|log|browser|view]
@@ -798,6 +798,8 @@ dock. F6 and Shift+F6 (the pad's RT and LT) step through the areas that are show
 drawer counts as its dock and opens when it gets focus. The focused area has a lime line along its top. Esc (B)
 goes one level out: menu, field, row, area, and on a page the back link; it never leaves the workspace.
 
+The keys and pad buttons below are the defaults. Settings ▸ Keys and pads changes them (see [Settings and accessibility](#settings-and-accessibility)); the key table of Help ▸ Controls, the menus' shortcuts, the tooltips, the status bar's test target, Find's list, the legend row and the rail show the keys as set.
+
 Inside an area the arrows (the D-pad) move between its controls in reading order: the rail's workspaces, ← → the
 address and Find, the toolbar's main action, a dock's tabs and rows, a page's rows. The focused one wears the
 launcher's focus, the selection fill and a lime ring; ← → (◀ ▶) change a dock's tab, Enter (A) takes the control as
@@ -849,6 +851,23 @@ takes the next one, and a click takes the one clicked. A change is in force at o
 | High contrast | Off, On | A black page, white text, stronger lines and outlines, and status colours chosen to stay apart for the common kinds of colour blindness (blue for passed, vermilion for a problem, yellow for a warning). Text and marks read at 7:1 or better; a test checks every pair. |
 | Reduced motion | Off, On | Busy marks stand still and animations run for no time. |
 | Performance overlay | Off, On | A small panel at the top right, under the menu bar: what building a frame costs (mean and longest of the last 240 frames) and, while the window repaints without a pause, the frame rate, the mean frame time, the slowest 1 in 100 and the longest. Studio only repaints when something changes, so a gap of more than a quarter second is a rest and not a slow frame, and is left out. Off until chosen; while it is off nothing of it runs, not even the clock. The game has its own overlay (docs/playing/perf-overlay.md); Studio's does not read the game's spans. |
+| Keys and pads | Change… | Opens the section below. |
+
+**Keys and pads.** Change… on the Keys and pads row opens a list of every command that can be given another key or pad
+button: the shell's (Test, Find, Undo, Redo, the workspaces' keys, the areas and the places) and each page's own (Data,
+Browser, Looks, Runs), each with its key, its pad button, and a mark that clears each. ↑ ↓ move between commands, ← →
+between the cells of a row (Key, clear, Pad, clear, Reset), Enter (A) takes the cell: a key or pad cell then waits for the
+new key or button (Esc or B cancels the wait), a clear mark clears it, Reset puts the command back. Back and Reset all are
+at the top, and Esc (B) leaves the section. Keyboard-only and pad-only both work: a pad-only player changes pad buttons, a
+keyboard-only player changes keys. A key or button that another command reads in the same place is a clash: a banner says
+what has it, and the change waits there until it is resolved (Take it from the other command, which then has none, or
+Cancel); nothing that meets another command is saved. Enter, Esc, Tab, the arrows, the pad's A, B, X and D-pad and the map
+editor's keys keep their roles and cannot be taken; a shell command needs Ctrl or Alt (or a function key) so that typing is
+never taken. The changes are kept in `studio-settings.toml` (`[keys]` and `[pads]`: the command's id and the key or button,
+empty for none), never in a mod; a file edited by hand into a clash keeps the first of the pair. The map editor's own keys are
+not rebindable yet. `studio::keys_tests` checks that the defaults meet nowhere and that every key is read through the table;
+`studio::keys_page_tests` draws the section at the six matrix sizes for the mouse, keys and pad (with a clash shown) and
+changes a key by keyboard alone and a pad button by the pad alone.
 
 A status is never shown by colour alone. Each mark has a shape of its own, a disc with a tick (passed), a ring with a
 dot (note), a triangle with an exclamation mark (warning), a rounded square with a cross (problem) and an open arc

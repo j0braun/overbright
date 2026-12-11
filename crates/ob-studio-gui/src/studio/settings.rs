@@ -21,9 +21,12 @@ pub enum Row {
     HighContrast,
     ReducedMotion,
     PerfOverlay,
+    /// Opens the keys and pads section.
+    Keys,
 }
 
-pub const ROWS: [Row; 5] = [Row::WorldView, Row::UiSize, Row::HighContrast, Row::ReducedMotion, Row::PerfOverlay];
+pub const ROWS: [Row; 6] =
+    [Row::WorldView, Row::UiSize, Row::HighContrast, Row::ReducedMotion, Row::PerfOverlay, Row::Keys];
 
 impl Row {
     pub fn title(self) -> &'static str {
@@ -33,6 +36,7 @@ impl Row {
             Row::HighContrast => words::t(words::HIGH_CONTRAST),
             Row::ReducedMotion => words::t(words::REDUCED_MOTION),
             Row::PerfOverlay => words::t(words::PERF_OVERLAY),
+            Row::Keys => words::t(words::KEYS_AND_PADS),
         }
     }
 
@@ -43,6 +47,7 @@ impl Row {
             Row::HighContrast => words::t(words::HIGH_CONTRAST_LINE),
             Row::ReducedMotion => words::t(words::REDUCED_MOTION_LINE),
             Row::PerfOverlay => words::t(words::PERF_OVERLAY_LINE),
+            Row::Keys => words::t(words::KEYS_AND_PADS_LINE),
         }
     }
 
@@ -52,6 +57,7 @@ impl Row {
             Row::WorldView => Pref::ALL.iter().map(|p| p.label()).collect(),
             Row::UiSize => UiSize::ALL.iter().map(|s| s.label()).collect(),
             Row::HighContrast | Row::ReducedMotion | Row::PerfOverlay => vec![words::t(words::OFF), words::t(words::ON)],
+            Row::Keys => vec![words::t(words::KEYS_CHANGE)],
         }
     }
 
@@ -64,6 +70,7 @@ impl Row {
             Row::HighContrast => usize::from(a.high_contrast),
             Row::ReducedMotion => usize::from(a.reduced_motion),
             Row::PerfOverlay => usize::from(a.perf_overlay),
+            Row::Keys => 0,
         }
     }
 }
@@ -78,6 +85,9 @@ pub struct Page {
     pub focus: usize,
     /// Each row's block as last drawn (the layout check reads them).
     pub drawn: Vec<Rect>,
+    /// The keys and pads section is open.
+    pub in_keys: bool,
+    pub keys: super::keys_page::KeysPage,
 }
 
 /// A row block's largest and smallest height (the page's height shares out between the rows), the head's height,
@@ -89,6 +99,9 @@ const COLUMN_GAP: f32 = 32.0;
 
 impl Page {
     pub fn step_focus(&mut self, d: i32) -> bool {
+        if self.in_keys {
+            return self.keys.step_row(d);
+        }
         let to = (self.focus as i32 + d).clamp(0, ROWS.len() as i32 - 1) as usize;
         let moved = to != self.focus;
         self.focus = to;
@@ -96,7 +109,11 @@ impl Page {
     }
 
     /// ← → on the focused row: the previous or the next choice (not past the ends).
-    pub fn change(&self, d: i32) -> Option<Act> {
+    pub fn change(&mut self, d: i32) -> Option<Act> {
+        if self.in_keys {
+            self.keys.step_cell(d);
+            return None;
+        }
         let row = ROWS[self.focus.min(ROWS.len() - 1)];
         let n = row.options().len() as i32;
         let to = row.current() as i32 + d;
@@ -104,12 +121,58 @@ impl Page {
     }
 
     /// Enter (A) on the focused row: the next choice, round to the first.
-    pub fn activate(&self) -> Option<Act> {
+    pub fn activate(&mut self) -> Option<Act> {
+        if self.in_keys {
+            if self.keys.activate() == Some(super::keys_page::Out::Close) {
+                self.in_keys = false;
+            }
+            return None;
+        }
         let row = ROWS[self.focus.min(ROWS.len() - 1)];
         Some(Act(row, (row.current() + 1) % row.options().len()))
     }
 
+    /// Esc / B: cancel a waiting key or a clash, then leave the keys section. True when it did something.
+    pub fn back(&mut self) -> bool {
+        if !self.in_keys {
+            return false;
+        }
+        if !self.keys.back() {
+            self.in_keys = false;
+        }
+        true
+    }
+
+    /// A pad button the keys section takes for itself (a button waited for, the clash banner). True when taken.
+    pub fn pad(&mut self, b: super::nav::Pad) -> bool {
+        if !self.in_keys {
+            return false;
+        }
+        if self.keys.capturing() {
+            return self.keys.capture_pad(b);
+        }
+        if self.keys.banner.is_some() {
+            match b {
+                super::nav::Pad::Left => _ = self.keys.step_cell(-1),
+                super::nav::Pad::Right => _ = self.keys.step_cell(1),
+                super::nav::Pad::A => _ = self.keys.activate(),
+                super::nav::Pad::B => _ = self.keys.back(),
+                _ => {}
+            }
+            return true;
+        }
+        false
+    }
+
     pub fn draw(&mut self, ui: &mut egui::Ui, inner: Rect, focused: bool) -> Option<Act> {
+        if self.in_keys {
+            self.drawn.clear();
+            if self.keys.draw(ui, inner, focused) == Some(super::keys_page::Out::Close) {
+                self.in_keys = false;
+            }
+            self.drawn = self.keys.drawn.clone();
+            return None;
+        }
         let t = tokens();
         let p = ui.painter().clone();
         p.text(

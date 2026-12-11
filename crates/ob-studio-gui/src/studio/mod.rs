@@ -40,7 +40,9 @@ pub mod guide;
 pub mod home;
 pub mod hud;
 pub mod inside;
+pub mod bindings;
 pub mod keymap;
+pub mod keys_page;
 pub mod jobs;
 pub mod lists;
 pub mod layout;
@@ -67,6 +69,8 @@ pub use shell::Studio;
 
 #[cfg(test)]
 mod access_tests;
+#[cfg(test)]
+mod keys_page_tests;
 mod windows_tests;
 #[cfg(test)]
 mod agents_tests;

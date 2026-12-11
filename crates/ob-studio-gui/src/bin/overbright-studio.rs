@@ -9,7 +9,7 @@
 //!                   [--workspace home|world|races|looks|browser|runs|hud|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck]
 //!                   [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address]
 //!                   [--run NAME] [--compare NAME] [--car ID] [--at SECONDS] [--dyno CAR]
-//!                   [--select N] [--preview N] [--collision off|invisible|all] [--search WORDS] [--kind models|textures|sounds|strings (Browser) | placement|race|car|part|preset (Data)] [--row N] [--places] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--editor-tab telemetry|performance] [--shading game|textured|unlit|vertex|wire] [--popout runs|log|browser|view] [--open-row] [--new-mod NAME] [--add-language NAME | --add-string LABEL (with --kind strings)]
+//!                   [--select N] [--preview N] [--collision off|invisible|all] [--search WORDS] [--kind models|textures|sounds|strings (Browser) | placement|race|car|part|preset (Data)] [--row N] [--places] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--editor-tab telemetry|performance] [--shading game|textured|unlit|vertex|wire] [--popout runs|log|browser|view] [--open-row] [--new-mod NAME] [--add-language NAME | --add-string LABEL (with --kind strings)]
 //!                                   the whole window drawn off-screen into a PNG (no window)
 //! ```
 //! A `--shot` prints one line "studio layout: fits …" or "studio layout: clipped: …" (the clip and overlap check).
@@ -36,7 +36,7 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
-const USAGE: &str = "usage: overbright-studio [--mod <folder>] [--maps <dir>]\n       overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>] [--workspace home|world|races|looks|browser|runs|hud|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck] [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--open-row] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial 1-6] [--race-tutorial 1-7] [--dyno CAR]";
+const USAGE: &str = "usage: overbright-studio [--mod <folder>] [--maps <dir>]\n       overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>] [--workspace home|world|races|looks|browser|runs|hud|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck] [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--keys N [--keys-clash]] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--open-row] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial 1-6] [--race-tutorial 1-7] [--dyno CAR]";
 
 #[derive(Default)]
 struct Cli {
@@ -87,6 +87,9 @@ struct Cli {
     row: Option<usize>,
     /// The places under ← open, after a walk through World and Mod (a `--shot`).
     places: bool,
+    /// Settings with the keys and pads section open at this row, with a clash shown (`--keys [N] [--keys-clash]`; a `--shot`).
+    keys: Option<usize>,
+    keys_clash: bool,
     /// A running job's words (as a test run says them; a `--shot`).
     job: Option<String>,
     /// The right dock's tab (`--right-tab inspector|history|help|browser`, a `--shot`).
@@ -152,6 +155,8 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Cli> {
             "--row" => c.row = Some(val("--row")?.parse()?),
             "--dyno" => c.dyno = Some(val("--dyno")?),
             "--places" => c.places = true,
+            "--keys" => c.keys = Some(val("--keys")?.parse()?),
+            "--keys-clash" => c.keys_clash = true,
             "--editor-tab" => c.editor_tab = Some(val("--editor-tab")?),
             "--job" => c.job = Some(val("--job")?),
             "--right-tab" => {
@@ -326,6 +331,15 @@ fn run_shot(cli: &Cli) -> Result<()> {
         s.command(Command::Workspace(Workspace::Mod), None);
         s.nav.mouse();
         s.places_menu = true;
+    }
+    if let Some(row) = cli.keys {
+        s.settings.in_keys = true;
+        s.settings.keys.row = row;
+        if cli.keys_clash {
+            // Test taking Find's key: the banner shows what it meets (nothing is saved).
+            s.settings.keys.capture = Some(ob_studio_gui::studio::keys_page::Capture { id: "test".into(), pad: false });
+            s.settings.keys.capture_key(ob_studio_gui::studio::nav::Key { key: egui::Key::K, ctrl: true, shift: false, alt: false });
+        }
     }
     if let Some(j) = &cli.job {
         ob_studio_gui::editor::testplay::set_strip(&s.ctx, Some(j.clone()));
