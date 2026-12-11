@@ -1,0 +1,71 @@
+{
+ "save": "the original's stage-4 save (latches 1,1,1,1,0,0,0,0; stage 4), edited copies",
+ "cases": {
+  "unedited": {
+   "latches": [
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "world_map": [
+    "Stage 1",
+    "Stage 2",
+    "Stage 3"
+   ],
+   "stats_reputation_rows": 4,
+   "hidden_shop_regions": 4,
+   "region_page_rows": [
+    "Region Completion",
+    "World Event Wins",
+    "Sponsor Event Wins",
+    "URL Event Wins",
+    "DVD Covers"
+   ]
+  },
+  "record4_set": {
+   "latches": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0
+   ],
+   "world_map": [
+    "Stage 1",
+    "Stage 2",
+    "Stage 3",
+    "Stage 4"
+   ],
+   "stats_reputation_rows": 5,
+   "hidden_shop_regions": 5
+  },
+  "record1_cleared": {
+   "latches": [
+    1,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "world_map": "empty label, both arrows",
+   "stats_reputation_rows": 1,
+   "hidden_shop_regions": 1,
+   "region_page_rows": [
+    "Region Completion",
+    "World Event Wins"
+   ]
+  }
+ },
+ "stage_after_load": 4
+}

@@ -21,6 +21,8 @@ fn script(open: fn(&mut Game), key: KeyCode, hz: u32) -> std::collections::BTree
     let mut game = Game::new().unwrap();
     let mut p = Profile::new("MAP_WIDGET");
     p.skip_intro(&game.game_data.career, &game.game_data.root, "PEUGOT", &mut game.rng);
+    // The World Map lists finished stages (record +0xFC): stage 1's set.
+    p.stage_done.insert(1);
     game.profile = Some(p);
     open(&mut game);
     let base = game.pacing.clocks.tick;

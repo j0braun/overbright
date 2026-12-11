@@ -87,3 +87,15 @@ fn a_cone_added_at_a_section_border_pops_in_and_the_fix_loads_it_where_it_is_see
     s.undo().unwrap();
     assert_eq!(s.map.write(), before);
 }
+
+/// Every road section's loaded set of Bayview fits the original's Track Streaming pool (0x79DC5C[0], 60,000 KB, in
+/// blocks of 0x80 bytes) with room to spare: the size check flags only what additions push past it.
+#[test]
+#[cfg_attr(not(ob_game), ignore = "needs NFSU2_ROOT (the player's own game files)")]
+fn every_loaded_set_of_bayview_fits_the_streaming_pool() {
+    let root = testkit::game_root();
+    let world = World::load(Path::new(&root), "L4RA").unwrap();
+    let max = streaming::native_max(&world);
+    println!("largest loaded set {max} bytes of the pool's {}", streaming::POOL_BYTES);
+    assert!(max > 0 && max < streaming::POOL_BYTES, "{max}");
+}

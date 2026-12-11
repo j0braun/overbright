@@ -46,10 +46,10 @@ pub const STREAM_LOADS: &str = "Loads";
 pub const STREAM_SELECTED: &str = "Selected prop";
 pub const STREAM_COLLISION_OK: &str = "Its collision loads wherever the road is near it";
 pub const STREAM_COLLISION_GAP: &str = "A road near it does not load it: a car there passes through";
-pub const STREAM_NOTE: &str = "Measured from the region's section lists. The original's own memory budget is not traced: the size check compares with the largest set the original itself loads.";
-/// "From the camera: road section 121 · loads 38 sections (12.4 MB) · draws 21".
-pub fn stream_spot(road: u32, loads: usize, mb: f64, draws: usize) -> String {
-    format!("{}: road section {road} · loads {loads} sections ({mb:.1} MB) · draws {draws}", t(STREAM_FROM_CAMERA))
+pub const STREAM_NOTE: &str = "Measured from the region's section lists. The size check compares with the original's streaming pool (60,000 KB, each section rounded up to 128 bytes); loading screens and other borrowers can take part of the pool for a while.";
+/// "From the camera: road section 121 · loads 38 sections (12.4 of 58.6 MB) · draws 21".
+pub fn stream_spot(road: u32, loads: usize, mb: f64, pool_mb: f64, draws: usize) -> String {
+    format!("{}: road section {road} · loads {loads} sections ({mb:.1} of {pool_mb:.1} MB) · draws {draws}", t(STREAM_FROM_CAMERA))
 }
 /// "Draws: 101, 102 … (+3)" and "Loads: …".
 pub fn stream_list(what: &'static str, sections: &[u32]) -> String {

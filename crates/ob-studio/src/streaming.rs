@@ -4,11 +4,12 @@
 //!
 //! * **Spot** ([`spot`]): the road section under the eye, the sections the game loads while the eye is in it (the
 //!   fixed shared sections 2400, 2500 and 2600, the section's visible list and each listed section's other level of
-//!   detail), the sections it draws (the list, with the Z sections), and what the loaded set weighs on the stream
-//!   file.
+//!   detail), the sections it draws (the list, with the Z sections), and what the loaded set takes of the original's
+//!   Track Streaming pool ([`POOL_BYTES`]).
 //! * **Findings** ([`findings`]): an added or moved prop that **pops in** (a road section within sight of it does not
 //!   draw its section), a **collision gap** (a road section within reach of it does not load its section, so the
-//!   prop is not there to hit), a loaded set that is **over the original's largest** once the additions are in.
+//!   prop is not there to hit), a loaded set that **does not fit the original's streaming pool** once the additions
+//!   are in.
 //!   Each pop-in and gap has a fix for an added prop: the stream section whose roads draw it from the most places
 //!   ([`Fix`], one history step: `Op::StreamWith`).
 //!
@@ -30,6 +31,20 @@ pub const LOAD_CAP: usize = 0x180;
 pub const DRAW_CAP: usize = 0x80;
 /// How near (metres, from the prop's edge) a road section must be to a prop for the prop's collision to matter there.
 pub const REACH: f32 = 30.0;
+/// The original's Track Streaming pool in a one-player game (bytes): 0x57A5B8 passes 0x79DC5C[i] KB to 0x5E4E80, which
+/// takes the block from the main heap (0x440820) and makes it memory pool 1, "Track Streaming" (0x5E4B80); i is 0 in a
+/// one-player game on any region but L4RG. Every section the streamer loads is a block of this pool (0x5DADC0).
+pub const POOL_BYTES: u64 = POOL_KB[0] as u64 * 1024;
+/// 0x79DC5C: the pool's size in KB for a one-player game, a two-player game (0x89E7C0 = 2) and the region L4RG.
+pub const POOL_KB: [u32; 3] = [60_000, 43_000, 36_000];
+/// The pool's block size: 0x5DA4B0 rounds every allocation up to a multiple of 0x80 bytes.
+pub const POOL_ALIGN: u64 = 0x80;
+
+/// What a section of `size` bytes takes of the pool (0x5DA4B0's rounding).
+pub fn pooled(size: u64) -> u64 {
+    size.div_ceil(POOL_ALIGN) * POOL_ALIGN
+}
+
 /// What one placement of an added prop costs in its section's instance table (bytes, an estimate: the table's record
 /// size is not traced).
 pub const INSTANCE_BYTES: u64 = 0x40;
@@ -46,8 +61,8 @@ pub struct Spot {
     pub drawn: Vec<u32>,
     /// The loaded sections' size on the stream file (bytes).
     pub bytes: u64,
-    /// The largest loaded set of any road section of the original (bytes).
-    pub native_max: u64,
+    /// What the loaded sections take of the streaming pool (bytes, each rounded up to [`POOL_ALIGN`]).
+    pub pooled: u64,
     /// What the mod's additions put on this spot's loaded set (bytes, estimated).
     pub added: u64,
 }
@@ -79,6 +94,10 @@ fn bytes_of(world: &World, set: &[u32]) -> u64 {
     set.iter().map(|&s| size_of(world, s)).sum()
 }
 
+fn pooled_of(world: &World, set: &[u32]) -> u64 {
+    set.iter().map(|&s| pooled(size_of(world, s))).sum()
+}
+
 /// The bytes a prop adds to a loaded set: its instance record, and its model when no placement of the original in
 /// that set has the model (inferred from the region's placements: the loader is not consulted).
 fn prop_bytes(world: &World, p: &Prop, set: &[u32]) -> u64 {
@@ -92,10 +111,10 @@ fn prop_bytes(world: &World, p: &Prop, set: &[u32]) -> u64 {
     INSTANCE_BYTES + model
 }
 
-/// The largest loaded set among the region's road sections (bytes).
+/// The largest loaded set among the region's road sections, as the pool holds it (bytes).
 pub fn native_max(world: &World) -> u64 {
     let vis = &world.visibility;
-    vis.lists.iter().map(|l| bytes_of(world, &loaded_for(vis, l.section))).max().unwrap_or(0)
+    vis.lists.iter().map(|l| pooled_of(world, &loaded_for(vis, l.section))).max().unwrap_or(0)
 }
 
 /// What the game loads and draws with the eye at `at`.
@@ -110,7 +129,7 @@ pub fn spot(world: &World, at: Vec2) -> Spot {
     drawn.dedup();
     drawn.truncate(DRAW_CAP);
     let added = props_of(world).iter().filter(|p| p.added && loaded.contains(&p.section)).map(|p| prop_bytes(world, p, &loaded)).sum();
-    Spot { at, road: Some(road), bytes: bytes_of(world, &loaded), native_max: native_max(world), added, loaded, drawn }
+    Spot { at, road: Some(road), bytes: bytes_of(world, &loaded), pooled: pooled_of(world, &loaded), added, loaded, drawn }
 }
 
 /// Where a placement is: its region's section and the road sections that draw it.
@@ -289,30 +308,37 @@ pub fn findings(world: &World) -> Vec<Finding> {
     out
 }
 
-/// The loaded sets the additions push over the largest set the original loads anywhere.
+/// The loaded sets the additions push past the original's streaming pool ([`POOL_BYTES`]): each section of the set as
+/// the pool holds it, an addition's bytes counted in its own section before the rounding.
 fn memory(world: &World, props: &[Prop]) -> Option<Finding> {
     let added: Vec<&Prop> = props.iter().filter(|p| p.added).collect();
     if added.is_empty() {
         return None;
     }
     let vis = &world.visibility;
-    let limit = native_max(world);
     let mut over: HashMap<u32, u64> = HashMap::new();
     for l in &vis.lists {
         let set = loaded_for(vis, l.section);
-        let extra: u64 = added.iter().filter(|p| set.contains(&p.section)).map(|p| prop_bytes(world, p, &set)).sum();
-        if extra > 0 && bytes_of(world, &set) + extra > limit {
-            over.insert(l.section, bytes_of(world, &set) + extra);
+        let mut extra: HashMap<u32, u64> = HashMap::new();
+        for p in added.iter().filter(|p| set.contains(&p.section)) {
+            *extra.entry(p.section).or_default() += prop_bytes(world, p, &set);
+        }
+        if extra.is_empty() {
+            continue;
+        }
+        let total: u64 = set.iter().map(|&s| pooled(size_of(world, s) + extra.get(&s).copied().unwrap_or(0))).sum();
+        if total > POOL_BYTES {
+            over.insert(l.section, total);
         }
     }
     let (&road, &worst) = over.iter().max_by_key(|(s, b)| (**b, std::cmp::Reverse(**s)))?;
     Some(Finding {
         kind: Kind::Memory,
         text: format!(
-            "{} road section{} would load more than the original's largest set ({:.1} MB): road section {road} loads {:.1} MB with the additions (the original's own pool size is not traced; this is measured against what the original itself loads)",
+            "{} road section{} would load more than the original's streaming pool holds ({:.1} MB): road section {road} loads {:.1} MB with the additions",
             over.len(),
             if over.len() == 1 { "" } else { "s" },
-            limit as f64 / 1_048_576.0,
+            POOL_BYTES as f64 / 1_048_576.0,
             worst as f64 / 1_048_576.0
         ),
         at: None,

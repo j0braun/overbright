@@ -3019,8 +3019,9 @@ kept outside the repository.
   behind its items). Wine: three dots under the region entry's box; one above and three below an
   event's.
 * The top scroller lists Stage n while 0x500C00(n) (stage record +0xFC) holds (0x4CBF80); a finished
-  career (the clone's stage past 5) stops at Stage 5. **Inferred** for a stage-1 career, where the
-  latch semantics (record n vs stage n) were not re-traced.
+  career (the clone's stage past 5) stops at Stage 5. The crib offers the map from stage 2, and
+  record n is the finished-stage latch, so the scroller lists the finished stages (Wine: a stage-4
+  career shows Stage 1 to 3; docs/formats/saves-options.md for edited latches).
 * GarageMain stays up under it (it is reached only from the crib): the garage and the help bar's cash
   show around the map, as under Wine.
 * **Open**: the unselected dots' shade and size (the clone's are a little greyer and 3 px higher; the
