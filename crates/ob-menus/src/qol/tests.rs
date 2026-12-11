@@ -262,6 +262,8 @@ fn every_ui_value_is_kept_by_the_table() {
         RowId::PadPauseOnDisconnect,
         RowId::PadSafeBind,
         RowId::PadSticksQuit,
+        RowId::PadPauseControls,
+        RowId::PadStickShift,
         RowId::HdUi,
         RowId::ReloadPacks,
     ];

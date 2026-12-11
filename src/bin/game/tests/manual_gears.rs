@@ -412,6 +412,93 @@ fn a_quick_shift_lands_on_its_tick_at_every_frame_rate() {
     }
 }
 
+/// The right stick held at `y` (up +) for three ticks, centred, then a
+/// second.
+fn push_stick(game: &mut Game, y: f32) {
+    game.platform.pads.devices[0].inputs.sticks[3] = y;
+    ticks(game, 3);
+    game.platform.pads.devices[0].inputs.sticks[3] = 0.0;
+    ticks(game, 57);
+}
+
+/// Right Stick Shifting (Controller extra): off, the right stick does not
+/// shift (as the original: it binds axes to the pedals and steering only);
+/// on, a push up shifts up and a pull down shifts down, once per push,
+/// with either layout.
+#[test]
+#[cfg_attr(not(ob_game), ignore = "needs NFSU2_ROOT (the player's own game files)")]
+fn right_stick_shifting_is_opt_in() {
+    testkit::game();
+    for layout in [ob_settings::pad::extras::LAYOUT_ORIGINAL, ob_settings::pad::extras::LAYOUT_MODERN] {
+        let mut game = free_roam(true);
+        game.settings.enh.pad.layout = layout;
+        game.platform.pads = ob_sim::pad::host::Host::scripted("0 connect 1 045e 0b12\n");
+        ticks(&mut game, 30);
+        assert_eq!(gear(&game), FIRST);
+        push_stick(&mut game, 1.0);
+        push_stick(&mut game, -1.0);
+        assert_eq!(gear(&game), FIRST, "off: the right stick does not shift (layout {layout})");
+        game.settings.enh.pad.stick_shift = true;
+        push_stick(&mut game, 1.0);
+        assert_eq!(gear(&game), FIRST + 1, "up shifts up (layout {layout})");
+        push_stick(&mut game, 0.8);
+        assert_eq!(gear(&game), FIRST + 2, "up shifts up (layout {layout})");
+        push_stick(&mut game, -0.9);
+        assert_eq!(gear(&game), FIRST + 1, "down shifts down (layout {layout})");
+        // Held past the threshold: one shift, not one per tick.
+        game.platform.pads.devices[0].inputs.sticks[3] = -1.0;
+        ticks(&mut game, 90);
+        game.platform.pads.devices[0].inputs.sticks[3] = 0.0;
+        ticks(&mut game, 30);
+        assert_eq!(gear(&game), FIRST, "a held stick shifts once (layout {layout})");
+    }
+}
+
+/// Right Stick Shifting at 30, 60, 144 and 200 drawn frames per second: a
+/// push held from a tick on shifts in the same tick, and the run goes on
+/// tick for tick as at 60 fps.
+#[test]
+#[cfg_attr(not(ob_game), ignore = "needs NFSU2_ROOT (the player's own game files)")]
+fn right_stick_shifting_is_the_same_at_every_frame_rate() {
+    testkit::game();
+    let target = |game: &Game| {
+        game.sim.drive.as_ref().and_then(|d| d.state.drivetrain.as_ref()).map(|t| (t.gear, t.target_gear))
+    };
+    let run = |hz: f64| {
+        let mut game = free_roam(true);
+        game.settings.enh.pad.stick_shift = true;
+        game.platform.pads = ob_sim::pad::host::Host::scripted("0 connect 1 045e 0b12\n");
+        ticks(&mut game, 30);
+        let start = game.pacing.clocks.tick;
+        // Up from tick start + 8 for 4 ticks, down from + 40 for 4 (even ticks:
+        // a 30 fps frame starts on each).
+        let mut by_tick = std::collections::BTreeMap::new();
+        while game.pacing.clocks.tick < start + 80 {
+            let k = game.pacing.clocks.tick - start;
+            let y = match k {
+                8..12 => 1.0,
+                40..44 => -1.0,
+                _ => 0.0,
+            };
+            game.platform.pads.devices[0].inputs.sticks[3] = y;
+            game.advance(1.0 / hz as f32).unwrap();
+            by_tick.insert(game.pacing.clocks.tick - start, target(&game));
+        }
+        by_tick
+    };
+    let at60 = run(60.0);
+    let changes = |m: &std::collections::BTreeMap<u64, _>| m.iter().zip(m.iter().skip(1)).filter(|(a, b)| a.1 != b.1).count();
+    assert!(changes(&at60) >= 2, "two shifts at 60 fps: {at60:?}");
+    for hz in [30.0, 144.0, 200.0] {
+        let at = run(hz);
+        for (tick, s) in &at {
+            if let Some(want) = at60.get(tick) {
+                assert_eq!(s, want, "{hz} fps, tick {tick}");
+            }
+        }
+    }
+}
+
 /// #536: one controller seen as two devices (an Xbox pad under two ids)
 /// whose reports come a few ms apart: one press is one gear, at 30, 60, 144
 /// and 200 fps.

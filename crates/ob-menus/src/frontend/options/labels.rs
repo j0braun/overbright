@@ -174,6 +174,8 @@ pub(crate) const PAD_PAUSE_ON_DISCONNECT: u32 = 0xC1_04E0_3A;
 pub(crate) const PAD_SAFE_BIND: u32 = 0xC1_04E0_3B;
 pub(crate) const PAD_STICKS_QUIT: u32 = 0xC1_04E0_3C;
 pub(crate) const PAD_KB_STEER: u32 = 0xC1_04E0_3D;
+pub(crate) const PAD_PAUSE_CONTROLS: u32 = 0xC1_04E0_3E;
+pub(crate) const PAD_STICK_SHIFT: u32 = 0xC1_04E0_3F;
 pub(crate) const UX_RESET_GROUP: u32 = 0xC1_04E0_87;
 pub(crate) const UX_NO_MATCH: u32 = 0xC1_04E0_88;
 /// The streamlined graphics page (docs/developing/settings-page.md "Graphics mode and
@@ -314,6 +316,8 @@ pub fn clone_label(hash: u32) -> Option<&'static str> {
         PAD_PAUSE_ON_DISCONNECT => "Pause on Disconnect",
         PAD_SAFE_BIND => "Safe Axis Binding",
         PAD_STICKS_QUIT => "Quit with Both Sticks",
+        PAD_PAUSE_CONTROLS => "Controls in Pause Menu",
+        PAD_STICK_SHIFT => "Right Stick Shifting",
         UX_RESET_GROUP => "Reset Group to Native",
         UX_NO_MATCH => "Nothing Matches the Filter",
         GRAPHICS_MODE => "Graphics Mode",

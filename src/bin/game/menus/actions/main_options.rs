@@ -62,6 +62,12 @@ impl Game {
                         now,
                     )))
                 }
+                // Controller extra (Controls in Pause Menu): the Controls
+                // page over the paused game.
+                None if n == 4 && matches!(kind, MenuKind::PauseOptions(r) if self.pause_controls_offered(r)) => {
+                    let MenuKind::PauseOptions(race) = kind else { unreachable!() };
+                    Mode::Menu(Menu::Controls(screens::ControlsScreen { pause: Some(race), ..screens::ControlsScreen::new(now) }))
+                }
                 None => return Ok(None),
             },
             // UI_OptionsMain's Audio, Display, Gameplay and Player open

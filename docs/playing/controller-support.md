@@ -88,6 +88,8 @@ All under **Enhancements → Controller**. Each is off, or at the original's val
 | Pause on Disconnect | Off / On | Off |
 | Safe Axis Binding | Off / On | Off |
 | Quit with Both Sticks | Off / On | Off |
+| Controls in Pause Menu | Off / On | Off |
+| Right Stick Shifting | Off / On | Off |
 
 - **Rumble** shakes the pad on crashes, bumps and hard speed changes, on textured ground (kerbs, pavement,
   gravel), in puddles, on a nitrous shot and on a gear change. Every hit — a wall, another car, a sign or other
@@ -116,6 +118,19 @@ All under **Enhancements → Controller**. Each is off, or at the original's val
   that screen: sticks already held when the main menu appears do nothing, and one stick alone does
   nothing. The original has no pad shortcut for quitting: its default pad maps bind no button to the
   quit question, which the Q key, the help bar's Quit Game button and closing the window reach.
+- **Controls in Pause Menu**: in a race, Pause → Options lists **Controls** after Player. It opens the same
+  Controls page as the main menu's Options (keyboard, every pad and wheel, Reset Keys To Default), drawn over
+  the paused race. A key or button you bind there works as soon as you resume, and it is saved with your
+  settings as the main menu's page saves it. Back returns to the pause's options. It is offered in every
+  race mode's pause, an outrun in free roam included; not in plain free roam and not in the dyno's test run
+  (a shop). Keyboard, pad and mouse work on it as on the main menu's page.
+- **Right Stick Shifting**: with a manual transmission, push the right stick up to shift up and pull it
+  down to shift down, as in drag races on consoles. Your Shift Up / Shift Down keys and buttons keep
+  working. One push is one shift: the stick shifts once it passes half its travel and must come back
+  inside 30 % before the next push counts, so holding it or resting it near the line never shifts again.
+  It reads the stick itself, so it is the same under both layouts and any bindings. Under the Original
+  layout some pads (PlayStation and generic ones) give the right stick's vertical axis to the pedals by
+  default; with this on that axis only shifts and no longer brakes or accelerates, under every layout.
 - **Problem mark (test runs)**: while a test run is being recorded with its inputs (the map editor's test game, Studio's Drive to record), pressing both sticks down together (L3 + R3) drops a problem mark, as F6 does. Raw buttons, so it is the same with both layouts and any bindings; once per press, again only after both sticks were let go. In the game as the original has it there is no recording, so nothing happens.
 - **Restore Native** and the graphics presets leave Controller Layout alone, as they leave the resolution
   alone. Restore Native does put the other settings in this group back to the original's values.
@@ -262,7 +277,8 @@ pad's presses are never filtered, and a button one pad holds keeps no press from
 
 Options.txt keys `enh.pad_*`, written only when not at the original's value. Label ids: Controller Layout
 0xC104E033, Stick Dead Zone …34, Trigger Dead Zone …35, Stick Saturation …36, Steering Linearity …37 (1.00 is
-the original's 0x57C250 identity graph), Rumble …39, Pause on Disconnect …3A, Safe Axis Binding …3B, Quit with Both Sticks …3C (`enh.pad_sticks_quit 1`), Keyboard Steering …3D (`enh.kb_steer_smooth 1|2`, 0 = Original is not written); the group
+the original's 0x57C250 identity graph), Rumble …39, Pause on Disconnect …3A, Safe Axis Binding …3B, Quit with Both Sticks …3C (`enh.pad_sticks_quit 1`), Keyboard Steering …3D (`enh.kb_steer_smooth 1|2`, 0 = Original is not written), Controls in Pause Menu …3E
+(`enh.pad_pause_controls 1`), Right Stick Shifting …3F (`enh.pad_stick_shift 1`); the group
 label 0xC104E032 "Controller". The ids were checked unused in the tree.
 
 - The presets leave the group alone (quality-of-life settings).
@@ -272,6 +288,25 @@ label 0xC104E032 "Controller". The ids were checked unused in the tree.
   a preset pad of 0x7FE7F8 or a custom menu binding on a stick button keeps its action as well). It fires on the main menu under the
   same condition as the Q key (0x558B80: a screen with a help bar) and opens the same question
   (`Game::quit_question`). Off, it tracks nothing.
+- Controls in Pause Menu. The original's UI_PauseOptionsMain builder (0x4C3000) always adds the same four
+  options, Audio, Display, Gameplay and Player (classes 0x7918B8..0x7918D0, whose handlers 0x49A620..0x49A680
+  set the category 0x83AA04 to 0..3); its screen's handler (0x4A7EF3) opens UI_PauseOptions.fng on Accept
+  whatever the category, and Back opens UI_Pause.fng (the dyno's paused test run its own, 0x89E7E6).
+  UI_OptionsMain (0x4B6230) adds Controls as a fifth option (icon 0xA04A7B26, label 0x04DC6DB5, class
+  0x7918D8 → 0x49A6A0: category 4), and its handler (0x4B6180, the table 0x4B620C) opens
+  UI_Options_PC_Controller.fng for category 4. That package is in FRONTEND/FrontB.lzc only; the in-game
+  bundle GLOBAL/InGameCommon holds UI_PauseOptionsMain and UI_PauseOptions, and the front end's bundle is
+  unloaded for a race, so the original cannot show the Controls page in a race. Overbright keeps every
+  package loaded, so the extra appends UI_OptionsMain's own Controls option to the pause's options
+  (`screens::PAUSE_CONTROLS_OPTION`) and opens the existing Controls page for the pause
+  (`ControlsScreen::pause`): the paused race drawn under it, Back to UI_PauseOptionsMain, and the help bar as
+  UI_PauseOptions has it (UI_Options_PC_Controller's 0xC01 without Quit Game, with the in-game layout bit
+  0x10000). Bindings are written where the main menu's page writes them, so the next tick reads them. Off,
+  the pause's options are the original's four.
+- Right Stick Shifting (`StickShift`, stepped in `Host::poll`): the latch reads the right stick's vertical
+  value after the dead zone shaping, only on frames that start a new 60 Hz tick of the game clock, and holds
+  the Shift Up or Shift Down bit of the device's report (engage at 0.5, release inside 0.3). The press edge
+  then reaches the game as a bound button's does. Off, nothing is read or kept.
 - The shaping (`PadOptions::shape`) is a pure function of each sample. The rumble model and the capture run on
   60 Hz world / clock ticks, and the menu repeat counts 60 Hz ticks of the game clock, so all of it is the same
   at 30, 60, 120 and 200 Hz (tests).
@@ -311,6 +346,16 @@ a race: a street sign knocked over, a light nudge of an opponent, a wall at 6 an
 hits harder, the light ones under the speed jolt's 4 m/s; a smooth street records no hit), the `qol` round
 trip, `pad::host::tests::both_sticks_together_once_released_first` (one pad's L3 + R3 fire once, only after
 every pad's sticks were let go; one stick or another pad's single stick never; both layouts), game.rs
+`pad::extras::tests::stick_shift_latches_with_hysteresis`,
+`pad::host::tests::right_stick_shifting_is_opt_in_and_rate_independent` (off never shifts; on, one press per
+push on the same tick at 30, 60, 144 and 200 polls a second, both layouts), game.rs
+`right_stick_shifting_is_opt_in` and `right_stick_shifting_is_the_same_at_every_frame_rate` (real assets,
+free roam, a manual car: off does nothing, up and down shift once per push; the gearbox tick for tick as at
+60 fps at 30, 144 and 200 fps), `pause_controls::off_keeps_the_four_pause_options` and
+`pause_controls::on_opens_controls_over_the_paused_race` (real assets, a Quick Race: off the original's four
+options; on, Controls opens over the paused race, Shift Up rebound to E there is saved, Back returns to the
+pause's options, and after Resume E shifts), the shots `race_pause_options`, `race_pause_controls`,
+`settings_controller` and the mouse check `mouse_pause_controls` (in the resolution matrix),
 `both_sticks_quit_from_the_main_menu` (real assets: off does nothing, one stick does nothing, both open the
 quit question with Cancel focused, sticks held when the menu appears and other menus do nothing; Original and
 Modern), `pad_only_modern_layout_end_to_end` (real assets: the original's triggers do nothing, Modern

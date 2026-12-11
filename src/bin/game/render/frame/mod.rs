@@ -1158,6 +1158,7 @@ pub(crate) fn world_under(mode: &Mode, loaded: bool) -> bool {
         // the post-race chain's, over the race (Wine s4 KENWOOD page).
         Mode::Menu(Menu::Icons(_, kind)) => kind.in_game() || (*kind == MenuKind::Sponsor && loaded),
         Mode::Menu(Menu::Options(o)) => o.pause.is_some(),
+        Mode::Menu(Menu::Controls(c)) => c.pause.is_some(),
         Mode::Menu(Menu::Status(_)) => true,
         // The World Map key's map and the SMS screens stay over the
         // paused city (the original under Wine, 2026-10-29).

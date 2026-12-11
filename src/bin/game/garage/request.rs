@@ -358,8 +358,9 @@ impl Game {
                 Menu::CarLot(_) | Menu::Parts(_) | Menu::Paint(_) | Menu::BrandSelect(..) | Menu::ChooseHud(_),
             ) => true,
             Mode::Menu(Menu::Options(o)) => o.pause.is_none(),
+            Mode::Menu(Menu::Controls(c)) => c.pause.is_none(),
             Mode::Menu(
-                Menu::Controls(_) | Menu::Jukebox(_) | Menu::Credits(_) | Menu::QuickRace(_) | Menu::QrOptions(..),
+                Menu::Jukebox(_) | Menu::Credits(_) | Menu::QuickRace(_) | Menu::QrOptions(..),
             ) => true,
             // The crib's World Map (UI_CareerWorldMap, reached only from
             // the crib, so GarageMain stays up): the garage and its car
