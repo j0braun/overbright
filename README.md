@@ -56,6 +56,8 @@ More about starting:
 
 - The launcher is optional: `game` starts the game directly, and `game --check-game <folder>` checks a game
   folder ([docs/launcher.md](docs/launcher.md)).
+- RecompLauncher (a third-party launcher) can install and start Overbright: every release carries a
+  `recomplauncher.json` ([docs/playing/recomplauncher.md](docs/playing/recomplauncher.md)).
 - To skip the launcher every time, choose Settings › "When Overbright starts: Start the game directly". To see
   the launcher again, hold Shift or Ctrl (or View on a controller) while Overbright starts, or start it with
   `--launcher` (on a Steam Deck: add `--launcher` to the launch options).
