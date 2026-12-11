@@ -168,7 +168,16 @@ pub fn texture_dirs(car: bool) -> Vec<PathBuf> {
 /// Reads the packs switched on against `base`: the plan (refusals, notices), the map mods and where each is read from.
 /// `taken`: the names the plain map mods already use.
 fn load(base: Option<&BaseId>, taken: &[String], extra: Option<&str>) -> (modpack::Plan, Mounted, Vec<(String, PathBuf)>) {
-    let plan = modpack::plan_with(&mods_dir(), base, &engine(), extra);
+    load_in(&mods_dir(), base, taken, extra)
+}
+
+fn load_in(
+    dir: &Path,
+    base: Option<&BaseId>,
+    taken: &[String],
+    extra: Option<&str>,
+) -> (modpack::Plan, Mounted, Vec<(String, PathBuf)>) {
+    let plan = modpack::plan_with(dir, base, &engine(), extra);
     let mut out = Mounted::default();
     let mut roots = Vec::new();
     for p in &plan.layers {
@@ -322,6 +331,14 @@ pub fn clashes(mods: &[(String, MapMod)]) -> Vec<Clash> {
     let mut v = layering::merge(base, &places, &KindRules::ALL).clashes;
     v.extend(layering::merge(Vec::new(), &races, &KindRules::ALL).clashes);
     v
+}
+
+/// The packs `dir`'s `order.txt` switches on, checked as the game checks them, with the map mods they hold, weakest
+/// first (nothing is mounted: the caller's own folder is read, not the player's). For tools that try a stack apart
+/// from the player's.
+pub fn stack_in(dir: &Path, base: Option<&BaseId>) -> (modpack::Plan, Vec<(String, MapMod)>) {
+    let (plan, out, _) = load_in(dir, base, &[], None);
+    (plan, out.mods)
 }
 
 /// A pack's files on disk: its folder, or the folder its pack file was unpacked into.

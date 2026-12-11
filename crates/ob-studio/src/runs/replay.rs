@@ -201,6 +201,52 @@ pub fn compare(run: &Recording, replay: &Recording, fps: u32) -> Option<Verdict>
     None
 }
 
+/// One replay of `run` at `fps` by the game `exe` (its files at `root`) on the mod file `map_file`, into `work`: the
+/// replay's text (the file is removed after). Err: the game could not start, or stopped without a replay.
+fn replay_text(
+    exe: &Path,
+    root: &Path,
+    map_file: &Path,
+    header: &Header,
+    run: &Path,
+    fps: u32,
+    work: &Path,
+) -> Result<String, String> {
+    std::fs::create_dir_all(work).map_err(|e| format!("{}: {e}", work.display()))?;
+    let out = work.join(format!("replay-{fps}.obrun"));
+    let _ = std::fs::remove_file(&out);
+    let status = Command::new(exe)
+        .args(args(map_file, header, run, fps, &out))
+        .env("NFSU2_ROOT", root)
+        .env("NFSU2_HEADLESS_ONLY", "1")
+        .env("NFSU2_AUDIO_HOST", "none")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let replay = std::fs::read_to_string(&out).unwrap_or_default();
+    let _ = std::fs::remove_file(&out);
+    match status {
+        Err(e) => Err(format!("the game could not start ({}): {e}", exe.display())),
+        Ok(s) if !s.success() && replay.is_empty() => Err(format!("the game stopped at {fps} fps without a replay ({s})")),
+        Ok(_) => Ok(replay),
+    }
+}
+
+/// One replay of the run `run` (its text `text`) read as a recording; see [`check`] for the arguments.
+pub fn replay_once(
+    exe: &Path,
+    root: &Path,
+    map_file: &Path,
+    text: &str,
+    run: &Path,
+    fps: u32,
+    work: &Path,
+) -> Result<Recording, String> {
+    let header = replayable(text)?;
+    replay_text(exe, root, map_file, &header, run, fps, work).map(|t| Recording::read(&t))
+}
+
 /// The whole check of the run file `run` with the game `exe` (its files at `root`) on the mod file `map_file`:
 /// each rate of [`RATES`] replayed in turn into `work` (`progress` hears each rate as it starts), the verdict of the
 /// first that differs, or that every replay passes. The replays' files are removed after.
@@ -226,26 +272,10 @@ pub fn check(
     }
     for fps in RATES {
         progress(fps);
-        let out = work.join(format!("replay-{fps}.obrun"));
-        let _ = std::fs::remove_file(&out);
-        let status = Command::new(exe)
-            .args(args(map_file, &header, run, fps, &out))
-            .env("NFSU2_ROOT", root)
-            .env("NFSU2_HEADLESS_ONLY", "1")
-            .env("NFSU2_AUDIO_HOST", "none")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-        let replay = std::fs::read_to_string(&out).unwrap_or_default();
-        let _ = std::fs::remove_file(&out);
-        match status {
-            Err(e) => return Verdict::Cannot(format!("the game could not start ({}): {e}", exe.display())),
-            Ok(s) if !s.success() && replay.is_empty() => {
-                return Verdict::Cannot(format!("the game stopped at {fps} fps without a replay ({s})"));
-            }
-            Ok(_) => {}
-        }
+        let replay = match replay_text(exe, root, map_file, &header, run, fps, work) {
+            Ok(t) => t,
+            Err(e) => return Verdict::Cannot(e),
+        };
         if let Some(v) = compare(&rec, &Recording::read(&replay), fps) {
             return v;
         }

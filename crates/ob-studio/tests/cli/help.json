@@ -1839,6 +1839,58 @@
       "words": "bench compare"
     },
     {
+      "command": "bench.runs",
+      "flags": [
+        {
+          "flag": "--run-a",
+          "label": "The first run's name, as `runs list` gives it",
+          "needed": true,
+          "type": "text"
+        },
+        {
+          "flag": "--run-b",
+          "label": "The second run's name (B)",
+          "needed": true,
+          "type": "text"
+        },
+        {
+          "flag": "--prove",
+          "label": "Also replay both runs at every frame rate (needs the game)",
+          "needed": false,
+          "type": "bool"
+        }
+      ],
+      "kind": "read",
+      "summary": "Two recorded runs of the mod side by side, B read against A: time, best lap, top and average speed, distance, crashes, how far B's line runs from A's, the sector and lap times, where the runs part; `--prove` replays both at 30, 60, 120 and 200 frames a second and says whether the comparison is identical at each",
+      "words": "bench runs"
+    },
+    {
+      "command": "bench.find",
+      "flags": [
+        {
+          "flag": "--problem",
+          "label": "check (a mod is refused by the stack's checks; the default), crash (the test game stops while it plays --run) or differs (the run played again is not the run)",
+          "needed": false,
+          "type": "text"
+        },
+        {
+          "flag": "--run",
+          "label": "The run to play for crash and differs",
+          "needed": false,
+          "type": "text"
+        },
+        {
+          "flag": "--mods",
+          "label": "The mods folder to search (default: the player's)",
+          "needed": false,
+          "type": "text"
+        }
+      ],
+      "kind": "read",
+      "summary": "Find the broken mod: the player's mod packs are switched on and off in halves on a temporary stack and tested, until the one mod that causes the problem (or the smallest group that needs each other) is named; the player's own mods and order are never changed",
+      "words": "bench find"
+    },
+    {
       "command": "dyno.show",
       "flags": [
         {

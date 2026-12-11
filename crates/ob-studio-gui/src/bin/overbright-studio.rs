@@ -8,7 +8,7 @@
 //!                   [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck]
 //!                   [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address]
 //!                   [--run NAME] [--compare NAME] [--car ID] [--at SECONDS] [--dyno CAR]
-//!                   [--bench-view turntable|launch|dyno|compare] [--bench-car CAR] [--bench-with CAR]
+//!                   [--bench-view turntable|launch|dyno|compare|runs|find] [--bench-car CAR] [--bench-with CAR] [--bench-go prove|find]
 //!                   [--select N] [--preview N] [--collision off|invisible|all] [--search WORDS] [--kind models|textures|sounds|strings (Browser) | placement|race|car|part|preset (Data)] [--row N] [--places] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--editor-tab telemetry|performance] [--tool select|move|rotate|checkpoint|start|finish|grid] [--view 3d|street|whole|top] [--light work|game] [--tab browser|validation|race|simulate|log] [--sim stream.txt[,more.txt…][@seconds[:car[:chase]]]] [--hover simulate|drive-here|test-race] [--dialog how-to-test|controls] [--camera x,y,z[,yaw,pitch]] [--shading game|textured|unlit|vertex|wire] [--popout runs|log|browser|view] [--open-row] [--new-mod NAME] [--add-language NAME | --add-string LABEL (with --kind strings)]
 //!                                   the whole window drawn off-screen into a PNG (no window)
 //! ```
@@ -36,7 +36,7 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
-const USAGE: &str = "usage: overbright-studio [--mod <folder>] [--region <code>] [--maps <dir>]\n       overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>] [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck] [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--keys N [--keys-clash]] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--open-row] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial 1-6] [--race-tutorial 1-7] [--dyno CAR] [--bench-view turntable|launch|dyno|compare] [--bench-car CAR] [--bench-with CAR]";
+const USAGE: &str = "usage: overbright-studio [--mod <folder>] [--region <code>] [--maps <dir>]\n       overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>] [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck] [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--keys N [--keys-clash]] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--open-row] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial 1-6] [--race-tutorial 1-7] [--dyno CAR] [--bench-view turntable|launch|dyno|compare|runs|find] [--bench-car CAR] [--bench-with CAR] [--bench-go prove|find]";
 
 #[derive(Default)]
 struct Cli {
@@ -73,6 +73,7 @@ struct Cli {
     bench_view: Option<String>,
     bench_car: Option<String>,
     bench_with: Option<String>,
+    bench_go: Option<String>,
     /// Runs: the run opened, the run compared with it, the car whose telemetry shows, the time shown (a `--shot`).
     run: Option<String>,
     compare: Option<String>,
@@ -171,6 +172,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Cli> {
             "--bench-view" => c.bench_view = Some(val("--bench-view")?),
             "--bench-car" => c.bench_car = Some(val("--bench-car")?),
             "--bench-with" => c.bench_with = Some(val("--bench-with")?),
+            "--bench-go" => c.bench_go = Some(val("--bench-go")?),
             "--places" => c.places = true,
             "--keys" => c.keys = Some(val("--keys")?.parse()?),
             "--keys-clash" => c.keys_clash = true,
@@ -543,6 +545,21 @@ fn run_shot(cli: &Cli) -> Result<()> {
         s.bench.car = cli.bench_car.clone();
         s.bench.other = cli.bench_with.clone();
         shot::frames(&mut s, size, scale, 3);
+        // The rate check or the search, started as its key does; the shot waits until it ends.
+        match cli.bench_go.as_deref() {
+            Some("prove") => s.bench.go_key(ob_studio_gui::studio::bench::Start::Prove),
+            Some("find") => s.bench.go_key(ob_studio_gui::studio::bench::Start::Find),
+            _ => {}
+        }
+        if cli.bench_go.is_some() {
+            shot::frames(&mut s, size, scale, 3);
+            let mut waited = 0;
+            while (s.bench.runs.job.is_some() || s.bench.find.job.is_some()) && waited < 600 {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                shot::frames(&mut s, size, scale, 1);
+                waited += 1;
+            }
+        }
         if let Some(i) = cli.select {
             s.bench.focus_row(i);
         }

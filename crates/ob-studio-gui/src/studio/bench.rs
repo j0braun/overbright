@@ -9,7 +9,12 @@
 //! rows of the view. Enter / A opens or runs the row; on the Dyno's *Edit the values* it goes inside, where ↑ ↓ change
 //! the focused value, ← → choose one and Enter types one (the Data page's Dyno keys); Esc / B goes back.
 
+use std::path::PathBuf;
 use std::sync::Arc;
+
+mod find;
+mod job;
+mod runs;
 
 use egui::{Align2, Color32, Pos2, Rect, Shape, Stroke, StrokeKind, pos2, vec2};
 use glam::{Mat4, Vec3};
@@ -37,9 +42,20 @@ pub enum View {
     Launch,
     Dyno,
     Compare,
+    /// Two recorded runs side by side.
+    Runs,
+    /// Find the broken mod of the stack.
+    Find,
 }
 
-pub const VIEWS: [View; 4] = [View::Turntable, View::Launch, View::Dyno, View::Compare];
+pub const VIEWS: [View; 6] = [View::Turntable, View::Launch, View::Dyno, View::Compare, View::Runs, View::Find];
+
+impl View {
+    /// The view shows a car (it needs the game's car records).
+    pub fn of_cars(self) -> bool {
+        !matches!(self, View::Runs | View::Find)
+    }
+}
 
 impl View {
     pub fn name(self) -> &'static str {
@@ -53,6 +69,8 @@ impl View {
             View::Launch => "launch",
             View::Dyno => "dyno",
             View::Compare => "compare",
+            View::Runs => "runs",
+            View::Find => "find",
         }
     }
 
@@ -72,6 +90,12 @@ enum Head {
     Run,
     Edit,
     With,
+    RunA,
+    RunB,
+    Prove,
+    Problem,
+    FindRun,
+    Find,
 }
 
 pub const MIN_ZOOM: f32 = 0.4;
@@ -86,8 +110,34 @@ pub struct Source<'a> {
     /// The mod's car overlay file as its history holds it now (None: no mod open or none yet).
     pub text: Option<&'a str>,
     pub has_mod: bool,
+    /// Where the runs, the mods and the game are (the Runs and Find views).
+    pub env: Env,
 }
 
+/// What the Runs and Find views read from the window.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Env {
+    /// The open mod's runs folder (None: no mod open).
+    pub runs_dir: Option<PathBuf>,
+    /// The player's mods folder.
+    pub mods_dir: PathBuf,
+    /// The game's program and its files.
+    pub exe: PathBuf,
+    pub game_root: Option<PathBuf>,
+}
+
+/// What a view asks the window to start (it makes the mod's run copy the game plays on, then calls [`Page::begin`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Start {
+    Prove,
+    Find,
+}
+
+impl Default for Source<'_> {
+    fn default() -> Self {
+        Source { originals: None, text: None, has_mod: false, env: Env::default() }
+    }
+}
 /// What was drawn where (tests and the shot check).
 #[derive(Clone, Debug, Default)]
 pub struct Drawn {
@@ -144,6 +194,11 @@ pub struct Page {
     has_mod: bool,
     scroll: f32,
     pub last: Drawn,
+    pub env: Env,
+    pub runs: runs::State,
+    pub find: find::State,
+    /// What the page asks the window to start.
+    pub start: Option<Start>,
 }
 
 impl Default for Page {
@@ -187,6 +242,10 @@ impl Page {
             has_mod: false,
             scroll: 0.0,
             last: Drawn::default(),
+            env: Env::default(),
+            runs: runs::State::default(),
+            find: find::State::default(),
+            start: None,
         }
     }
 
@@ -201,12 +260,20 @@ impl Page {
             View::Launch => vec![Head::View, Head::Car, Head::Run],
             View::Dyno => vec![Head::View, Head::Car, Head::Edit],
             View::Compare => vec![Head::View, Head::Car, Head::With, Head::Dims],
+            View::Runs => vec![Head::View, Head::RunA, Head::RunB, Head::Prove],
+            View::Find if self.find.needs_run() => vec![Head::View, Head::Problem, Head::FindRun, Head::Find],
+            View::Find => vec![Head::View, Head::Problem, Head::Find],
         }
     }
 
     /// The rows the focus runs over.
     pub fn lines(&self) -> usize {
-        self.heads().len() + if self.view == View::Compare { self.compare_rows().len() } else { 0 }
+        self.heads().len()
+            + match self.view {
+                View::Compare => self.compare_rows().len(),
+                View::Runs => self.runs.table_len(),
+                _ => 0,
+            }
     }
 
     fn compare_rows(&self) -> Vec<Row> {
@@ -292,7 +359,11 @@ impl Page {
             Head::Zoom => self.zoom = (self.zoom * if d > 0 { 1.25 } else { 0.8 }).clamp(MIN_ZOOM, MAX_ZOOM),
             Head::Dims => self.dims = !self.dims,
             Head::With => self.step_other(d),
-            Head::Run | Head::Edit => {}
+            Head::RunA => self.runs.step(true, d),
+            Head::RunB => self.runs.step(false, d),
+            Head::Problem => self.find.step_problem(d),
+            Head::FindRun => self.find.step_run(d, &self.runs.list),
+            Head::Run | Head::Edit | Head::Prove | Head::Find => {}
         }
         self.focus = self.focus.min(self.lines().saturating_sub(1));
         None
@@ -334,8 +405,22 @@ impl Page {
         }
         let Some(&head) = self.heads().get(self.focus) else { return None };
         match head {
-            Head::View | Head::Car | Head::With | Head::Dims => {
+            Head::View | Head::Car | Head::With | Head::Dims | Head::RunA | Head::RunB | Head::Problem | Head::FindRun => {
                 self.horizontal(1, false);
+            }
+            Head::Prove => {
+                if self.runs.job.is_some() {
+                    self.runs.cancel();
+                } else {
+                    self.start = Some(Start::Prove);
+                }
+            }
+            Head::Find => {
+                if self.find.job.is_some() {
+                    self.find.cancel();
+                } else {
+                    self.start = Some(Start::Find);
+                }
             }
             Head::Turn => self.spin = !self.spin,
             Head::Zoom => self.zoom = 1.0,
@@ -353,6 +438,11 @@ impl Page {
     /// Esc / B: stop typing, then leave the Dyno's values. False when nothing was open.
     pub fn back(&mut self) -> bool {
         if self.editing.take().is_some() {
+            return true;
+        }
+        if self.runs.job.is_some() || self.find.job.is_some() {
+            self.runs.cancel();
+            self.find.cancel();
             return true;
         }
         std::mem::replace(&mut self.inside, false)
@@ -385,6 +475,25 @@ impl Page {
     pub fn finish(&mut self) {
         self.play = None;
         self.play_start = None;
+    }
+
+    /// The key of the view's own test: the rate check of two runs, or the search for the broken mod (a key while one runs
+    /// stops it).
+    pub fn go_key(&mut self, what: Start) {
+        self.view = if what == Start::Prove { View::Runs } else { View::Find };
+        self.focus = self.focus.min(self.lines().saturating_sub(1));
+        let running = if what == Start::Prove { self.runs.job.is_some() } else { self.find.job.is_some() };
+        if running {
+            self.runs.cancel();
+            self.find.cancel();
+        } else {
+            self.start = Some(what);
+        }
+    }
+
+    /// What the page asked the window to start (taken once).
+    pub fn take_start(&mut self) -> Option<Start> {
+        self.start.take()
     }
 
     pub fn turn_key(&mut self) {
@@ -438,6 +547,9 @@ impl Page {
     }
 
     pub fn crumb(&self) -> Option<String> {
+        if !self.view.of_cars() {
+            return Some(self.view.name().to_string());
+        }
         let car = self.car.as_deref()?;
         Some(format!("{} {car}", self.view.name()))
     }
@@ -456,16 +568,23 @@ impl Page {
         let line = |s: &str| {
             clip.text(pos2(inner.left(), inner.top() + 60.0), Align2::LEFT_TOP, s, font("body", 15.0), rgb(t.dim));
         };
-        if src.originals.is_none() {
-            line(words::t(words::BENCH_NEEDS_GAME));
-            self.last = drawn;
-            return None;
-        }
-        self.refresh(&src);
-        if self.car.is_none() {
-            line(words::t(words::BENCH_NO_CARS));
-            self.last = drawn;
-            return None;
+        self.has_mod = src.has_mod;
+        self.env = src.env.clone();
+        if self.view.of_cars() {
+            if src.originals.is_none() {
+                line(words::t(words::BENCH_NEEDS_GAME));
+                self.last = drawn;
+                return None;
+            }
+            self.refresh(&src);
+            if self.car.is_none() {
+                line(words::t(words::BENCH_NO_CARS));
+                self.last = drawn;
+                return None;
+            }
+        } else {
+            self.runs.refresh(&self.env, ui.input(|i| i.time));
+            self.find.refresh(&self.env, ui.input(|i| i.time));
         }
         let sub = bench_sub(self);
         clip.text(
@@ -496,14 +615,18 @@ impl Page {
             let start = *self.play_start.get_or_insert(now);
             pb.set((now - start) * PLAY_SPEED);
         }
-        if self.running() {
+        if self.running() || self.runs.job.is_some() || self.find.job.is_some() {
             ui.ctx().request_repaint();
         }
+        self.runs.poll();
+        self.find.poll();
         match self.view {
             View::Turntable => self.turntable(ui, main, &mut drawn),
             View::Launch => self.launch_view(ui, main, &mut drawn),
             View::Dyno => ask = self.dyno_view(ui, main, focused),
             View::Compare => self.compare_view(ui, main, &mut drawn),
+            View::Runs => self.runs_view(ui, main, &mut drawn),
+            View::Find => self.find_view(ui, main, &mut drawn),
         }
         self.last = drawn;
         ask
@@ -542,6 +665,18 @@ impl Page {
                     false,
                 ),
                 Head::Edit => (words::t(words::BENCH_EDIT_VALUES).to_string(), false),
+                Head::RunA => (format!("{}: {}", words::t(words::BENCH_RUN_A), self.runs.name(true)), true),
+                Head::RunB => (format!("{}: {}", words::t(words::BENCH_RUN_B), self.runs.name(false)), true),
+                Head::Prove => (
+                    words::t(if self.runs.job.is_some() { words::BENCH_PROVE_STOP } else { words::BENCH_PROVE }).into(),
+                    false,
+                ),
+                Head::Problem => (format!("{}: {}", words::t(words::BENCH_PROBLEM), self.find.problem_name()), true),
+                Head::FindRun => (format!("{}: {}", words::t(words::BENCH_FIND_RUN), self.find.run_name()), true),
+                Head::Find => (
+                    words::t(if self.find.job.is_some() { words::BENCH_FIND_STOP } else { words::BENCH_FIND }).into(),
+                    false,
+                ),
                 Head::With => (
                     format!(
                         "{}: {}",
@@ -816,13 +951,17 @@ impl Page {
 
     /// One row of numbers: the name, A, B and the difference, the difference coloured by whether B is better.
     fn number_row(&self, p: &egui::Painter, col: impl Fn(usize) -> f32, y: f32, r: &Row, strong: bool) {
+        let _ = strong;
+        self.number_cells(p, col, y, words::t(words::bench_row(r.id)), r);
+    }
+
+    fn number_cells(&self, p: &egui::Painter, col: impl Fn(usize) -> f32, y: f32, name: &str, r: &Row) {
         let t = tokens();
-        let ink = if strong { t.ink } else { t.ink };
         let unit = words::bench_unit(r.id);
         let text = |v: f64| {
             if unit.is_empty() { format!("{:.*}", r.decimals, v) } else { format!("{:.*} {unit}", r.decimals, v) }
         };
-        p.text(pos2(col(0), y), Align2::LEFT_TOP, words::t(words::bench_row(r.id)), font("body", 13.0), rgb(ink));
+        p.text(pos2(col(0), y), Align2::LEFT_TOP, name, font("body", 13.0), rgb(t.ink));
         p.text(pos2(col(1), y), Align2::LEFT_TOP, text(r.a), font("body", 13.0), rgb(t.dim));
         p.text(pos2(col(2), y), Align2::LEFT_TOP, text(r.b), font("body", 13.0), rgb(t.ink));
         let (mark, c) = match r.tone() {
@@ -1006,6 +1145,11 @@ impl Page {
 }
 
 fn bench_sub(p: &Page) -> String {
+    match p.view {
+        View::Runs => return p.runs.sub(),
+        View::Find => return p.find.sub(&p.env),
+        _ => {}
+    }
     let car = p.car.clone().unwrap_or_default();
     match (p.view, &p.other) {
         (View::Compare, Some(o)) => words::bench_sub(&car, Some(o)),

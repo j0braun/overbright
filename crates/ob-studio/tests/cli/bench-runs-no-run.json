@@ -1,0 +1,11 @@
+{
+  "command": "bench.runs",
+  "error": {
+    "kind": "usage",
+    "message": "--run-b: no run `nope` (see `runs list`)",
+    "reason": "no_run"
+  },
+  "exit": 2,
+  "format": 1,
+  "ok": false
+}
