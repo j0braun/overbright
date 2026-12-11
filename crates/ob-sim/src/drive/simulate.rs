@@ -288,7 +288,7 @@ impl CarState {
             }
             Input::Ai(c) | Input::Melo(c) | Input::Belt(c) => {
                 self.steer_degrees = c.steer_degrees;
-                self.ai_pedals(h, c)
+                self.ai_pedals(h, c, gear)
             }
         };
         pedals

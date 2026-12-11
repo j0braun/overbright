@@ -621,6 +621,36 @@ Part of [docs/formats.md](../formats.md), the traced behaviour of `SPEED2.EXE`; 
     not 100) is under idle + 1000 (H +0x1F0 = record +0x300) and the gas is
     under 0.6, the gas is 0.6. **Observed**: the revs on the line rise
     smoothly from idle to the limiter over about a second of game time.
+    The mover's pedal check (0x5ABC00) is skipped in neutral (0x5ABC17),
+    so the hold's full brake never clears this gas: let go, it falls at
+    1.5/s all the way to 0 (the engine taking it until it is 0.15 or
+    less), and a new press climbs at 1/s from wherever the fall had got
+    to (the 0.6 floor only under idle + 1000 rpm). **Observed** under Wine
+    (career drag STAGE_1_DRAG_1, the countdown at fixed 1/60 frames, the
+    keyboard's throttle key held 1 s, let go, pressed, tapped;
+    docs/evidence/start-rev): gas 0.6, +1/60 a frame to 1 and the rpm to
+    the limiter (about 6950) in about 0.9 s; after the release 0.975,
+    0.951, … through 0.5 to 0 over 40 frames while the rpm stays near the
+    limiter; taps of 6 frames hold the gas between 0.08 and 0.18 and slow
+    the fall of the rpm. At fixed 1/30 frames the same per second of
+    game time (0.033 up, 0.05 down a frame; the green 2.7 s after the
+    countdown's start). A circuit's start (STAGE_1_CIRCUIT_1, observed the
+    same way) has no ramp: gas 1 on the frame the key arrives, 0 when it
+    is let go, and the clone matched it before and after this fix (rpm
+    within 21). The same skip covers the first frames after the green,
+    while the gearbox is still in neutral and the clutch lets go (11
+    frames at 60 fps): with the throttle held, a resting analog brake of
+    1/255 (the session's pad axis, input +0x2DC) stays on the input block
+    (+0x214) beside the full gas in a circuit and in a drag, and is
+    cleared from the first update that starts in first gear (**observed**
+    under Wine, docs/evidence/start-rev/green-held.tsv; the clone cleared
+    it at once before, `resting_brake_after_the_green_matches_native`).
+    The clone used to apply the check in neutral as
+    well: on release the gas dropped to 0 at half travel and the ramp
+    restarted from 0, where the check cleared it again: above idle + 1000
+    rpm no press reached the engine until the revs had fallen to idle +
+    1000 and the 0.6 floor took over (`start_line_gas_is_not_cut_in_neutral`,
+    `start_line_gas_matches_native_drag_countdown`).
   * Clone: `CarState::held` (set on the grid, `Game::drive_to_grid`),
     released at the first green frame (`CarState::release_hold`); during
     the countdown the player's car runs (`step_with_props`, the steering
