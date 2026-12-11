@@ -398,6 +398,7 @@ fn needs_world(op: &Op) -> bool {
         | Op::Add { .. }
         | Op::Duplicate { .. }
         | Op::DropToGround { .. }
+        | Op::StreamWith { .. }
         | Op::SwapTexture { .. }
         | Op::TintProp { .. }
         | Op::RevertLook { .. } => true,

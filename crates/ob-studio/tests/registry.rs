@@ -79,13 +79,15 @@ fn every_map_edit_has_a_registered_command() {
     let ops = [
         Op::Delete { key: key.clone() },
         Op::Reset { key: key.clone() },
-        Op::DropToGround { key },
+        Op::DropToGround { key: key.clone() },
+        Op::StreamWith { key, section: Some(2401) },
         Op::DeleteRace { race: "r".into() },
         Op::Group { label: "g".into(), ops: Vec::new() },
     ];
     for op in &ops {
         assert!(registry::command(registry::command_of(op)).is_some(), "{op:?}");
     }
+    assert_eq!(registry::command_of(&ops[3]), "props.stream");
     // `command_of` matches every edit (it does not build otherwise); its names are all registered.
     let src = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/registry.rs"));
     let body = &src[src.find("pub fn command_of").unwrap()..];

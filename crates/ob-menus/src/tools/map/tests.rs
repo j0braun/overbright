@@ -38,14 +38,14 @@ fn sample() -> MapMod {
             },
             PropEdit::Delete { target: PropRef { section: 1408, nth: 2, ..target.clone() } },
             PropEdit::Delete { target: PropRef { section: 1408, ..target } },
-            PropEdit::Add {
+            PropEdit::Add { section: None,
                 id: "a1".into(),
                 region: "L4RB".into(),
                 solid: "XO_BARREL".into(),
                 position: Vec3::new(0.1, 0.2, 0.3),
                 rotation: Mat3::IDENTITY,
             },
-            PropEdit::Add {
+            PropEdit::Add { section: None,
                 id: "kiosk-7".into(),
                 region: "L4RB".into(),
                 solid: "XO_BARREL".into(),
@@ -350,14 +350,14 @@ fn a_map_mod_moves_hides_and_adds_placements() {
         props: vec![
             PropEdit::Move { target: ra.clone(), position: to, rotation: Mat3::IDENTITY },
             PropEdit::Delete { target: rb.clone() },
-            PropEdit::Add {
+            PropEdit::Add { section: None,
                 id: "a1".into(),
                 region: "L4RA".into(),
                 solid: ra.solid.clone(),
                 position: to + Vec3::Y,
                 rotation: Mat3::IDENTITY,
             },
-            PropEdit::Add {
+            PropEdit::Add { section: None,
                 id: "a2".into(),
                 region: "l4ra".into(),
                 solid: "NO_SUCH_SOLID".into(),

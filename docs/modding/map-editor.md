@@ -91,7 +91,7 @@ There are no modes: one tree, one toolbar, and the tools follow what is selected
 - **Hint line** (under the view): the tool in force, what a click does with it, **Esc** back to Select while a
   race tool is armed, and how to fly (over the top view: right-drag pans, the wheel zooms, Home fits, a double-click flies there). **hide** at its right; **View ▸ Hint line** shows it again.
 - **Right: Properties** of the selection (below). Its button folds it to a rail.
-- **Bottom tabs**: **Prop browser**, **Race**, **Validation**, **Simulate** and **Log**. The button at the right of the
+- **Bottom tabs**: **Prop browser**, **Race**, **Validation**, **Streaming**, **Simulate** and **Log**. The button at the right of the
   tabs folds them to the tab strip. The side and bottom panels are resized by dragging their edge; their sizes
   are kept with the mod.
 - **Menu bar**: the menus below, and the mod's name and region at the right with a dot while there are
@@ -271,6 +271,7 @@ copy. The same edit is `props swap`, `props tint` and `props look reset` in the 
   into that leg, in the middle of its road (one undo step, the same edit as `race point add --index`). Under the
   name stands the race's badge: can't race, not tested or tested. Tab and the arrows move between the stops and the
   buttons, Enter takes one (A on the pad).
+- **Streaming** (bottom tab, World): what loads and draws from the camera's spot, and whether the props the mod added or moved pop in, leave a collision gap or push a spot over the original's largest set, with **Show** and, for an addition, **Stream with section N** (one undo step); see [Studio, Streaming check](studio.md#streaming-check).
 - **Validation** (bottom tab): every problem of every race, each with **Show** and, where one exists, a
   one-click fix (**Try base track N**, **Snap grid to road**, **Snap start to road**, **Snap finish to route**,
   **Turn start along route**, **Set laps to N**, **Rename to …**). A start line facing more than 45° off the
@@ -856,7 +857,7 @@ Header: `name`, `author`, `description` (optional, at most 200 characters each).
 |---|---|
 | `[prop.move]` | `region`, `section`, `solid`, `at`, `nth` — the original placement; `position` (x y z), `rotation` (9 numbers: the local x, y, z axes as rows) |
 | `[prop.delete]` | `region`, `section`, `solid`, `at`, `nth` |
-| `[prop.add]` | `id`, `region`, `solid`, `position`, `rotation` |
+| `[prop.add]` | `id`, `region`, `solid`, `position`, `rotation`, optional `section` (the stream section it loads and draws with) |
 | `[look]` | `region`; the prop: `section`, `solid`, `at`, `nth` (an original placement, as `[prop.move]` names it) or `id` (a prop this mod added, with no other key but `region`); `swap` (two texture names: the texture the model has, the texture it gets; repeated, at most 8, each `from` once), `tint` (three numbers, 0 to 2: red, green, blue). At least one of `swap` and `tint`; one `[look]` per prop |
 | `[collision.remove]` | `region`, `corner` (x y z, 3 or 4 times: an original face's corners as its pack stores them) |
 | `[collision.wall]` | `id` (a-z 0-9 - _, unique among the drawn walls and ground), `region`, `from`, `to` (x y z: the wall's ends on the ground, 0.5 to 500 m apart), `height` (0.5 to 50 m), `surface` (0 to 255) |

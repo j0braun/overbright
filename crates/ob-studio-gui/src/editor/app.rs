@@ -552,6 +552,7 @@ impl Panels {
                 ("browser", "Prop browser", Box::new(parts::BrowserTab(browser.clone()))),
                 (super::race_strip::TAB, "Race", Box::new(parts::RaceStripTab(races.clone()))),
                 ("validation", "Validation", Box::new(parts::RacesValidation(races.clone()))),
+                (super::stream_tab::TAB, "Streaming", Box::new(super::stream_tab::StreamTab::default())),
                 (super::sim::TAB, "Simulate", Box::new(super::sim::SimTab(sim.clone()))),
             ],
             run_tools: vec![Box::new(super::sim::SimTool(sim.clone()))],
@@ -2863,7 +2864,7 @@ mod tests {
     }
 
     fn add(solid: &str, x: f32) -> PropEdit {
-        PropEdit::Add {
+        PropEdit::Add { section: None,
             id: "a1".into(),
             region: "L4RA".into(),
             solid: solid.into(),
@@ -3318,7 +3319,7 @@ mod tests {
             .unwrap();
         assert_eq!(ModView::read(&maps, "v").panels, PanelSizes::default(), "nonsense sizes are dropped");
         let m = MapMod {
-            props: vec![PropEdit::Add {
+            props: vec![PropEdit::Add { section: None,
                 id: "a1".into(),
                 region: "l4rb".into(),
                 solid: "X".into(),
@@ -3560,7 +3561,7 @@ mod tests {
         let s = Scratch::new("editor-leftout-ask");
         let mut a = app(&s);
         a.new_mod("docks", "", "L4RA").unwrap();
-        let add = ob_map::tools::map::format::PropEdit::Add {
+        let add = ob_map::tools::map::format::PropEdit::Add { section: None,
             id: "a1".into(),
             region: "L4RA".into(),
             solid: "XO_CONE_01".into(),

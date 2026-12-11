@@ -192,7 +192,7 @@ fn full_mod() -> MapMod {
         props: vec![
             PropEdit::Move { target: target(), position: Vec3::new(1.1, 2.2, 3.3), rotation: rot },
             PropEdit::Delete { target: other },
-            PropEdit::Add {
+            PropEdit::Add { section: None,
                 id: "a1".into(),
                 region: "L4RA".into(),
                 solid: "XO_CONE_01".into(),

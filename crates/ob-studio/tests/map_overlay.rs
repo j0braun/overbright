@@ -375,7 +375,7 @@ fn mod_of(w: &World, region: &str, edits: usize) -> MapMod {
                 m.props.push(PropEdit::Move { target, position: at + Vec3::new(1.0, 0.5, 0.0), rotation: rot });
             }
             7 => m.props.push(PropEdit::Delete { target: w.placement_ref(region, i).unwrap() }),
-            _ => m.props.push(PropEdit::Add {
+            _ => m.props.push(PropEdit::Add { section: None,
                 id: m.fresh_add_id(),
                 region: region.into(),
                 solid: w.solids[p.solid].name.clone(),

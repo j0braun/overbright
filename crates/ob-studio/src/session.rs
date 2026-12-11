@@ -596,6 +596,15 @@ impl MapSession {
                 self.adds_changed = true;
                 c.added.push(PropKey::Added(self.map.props[a.edit].add_id().unwrap_or_default().to_string()));
             }
+            Op::StreamWith { key, section } => {
+                // Only an addition has a stream section of its own: an original prop streams with its section.
+                let PropKey::Added(id) = &key else { return Err(Refused::BadValue) };
+                let k = self.map.add_index(id).ok_or(Refused::NoPlacement)?;
+                if let Some(PropEdit::Add { section: s, .. }) = self.map.props.get_mut(k) {
+                    *s = section;
+                }
+                self.adds_changed = true;
+            }
             Op::DropToGround { key } => {
                 let i = self.placement(&key)?;
                 edit::drop_to_ground(&mut self.map, &folder, &mut self.world, &region, i)?;

@@ -101,6 +101,8 @@ fn every_chord_the_studio_page_names_exists_in_the_code() {
     known.push_str(" Shift+↑ Shift+← Shift+→ Ctrl+A Ctrl+C Ctrl+V");
     // The Strings tab's Add language and Add string (`shell.rs`, `keymap::LOCAL`).
     known.push_str(" Ctrl+Shift+L Ctrl+Shift+N");
+    // World's Streaming tab (`shell.rs`, `keymap::LOCAL`).
+    known.push_str(" Ctrl+Shift+J");
     // Copy, cut and paste in every text field (`clip.rs`).
     known.push_str(" Ctrl+X Shift+Insert");
     // Looks' Repaint from blank and Pick in the 3D view (`shell.rs`).

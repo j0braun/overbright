@@ -139,6 +139,26 @@
       "words": "props drop"
     },
     {
+      "command": "props.stream",
+      "flags": [
+        {
+          "flag": "--key",
+          "label": "Object",
+          "needed": true,
+          "type": "text"
+        },
+        {
+          "flag": "--section",
+          "label": "Stream section number",
+          "needed": false,
+          "type": "u32"
+        }
+      ],
+      "kind": "edit",
+      "summary": "Load and draw an added prop with a stream section (left out: the nearest placement's, as before)",
+      "words": "props stream"
+    },
+    {
       "command": "props.swap",
       "flags": [
         {

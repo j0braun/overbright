@@ -67,6 +67,7 @@ fn tag(op: &Op) -> &'static str {
         Op::Add { .. } => "add",
         Op::Duplicate { .. } => "duplicate",
         Op::DropToGround { .. } => "drop_to_ground",
+        Op::StreamWith { .. } => "stream_with",
         Op::SwapTexture { .. } => "swap_texture",
         Op::TintProp { .. } => "tint_prop",
         Op::RevertLook { .. } => "revert_look",
@@ -91,7 +92,7 @@ fn tag(op: &Op) -> &'static str {
         Op::Group { .. } => "group",
     }
 }
-const VARIANTS: usize = 28;
+const VARIANTS: usize = 29;
 
 fn odd_rotation() -> Mat3 {
     Mat3::from_euler(glam::EulerRot::ZYX, 0.3, -0.1, 1.0e-7)
@@ -130,7 +131,7 @@ fn every_op() -> Vec<Op> {
                     _ => unreachable!(),
                 },
             },
-            PropEdit::Add {
+            PropEdit::Add { section: None,
                 id: "a1".into(),
                 region: REGION.into(),
                 solid: "XC_CONE_01".into(),
@@ -157,6 +158,7 @@ fn every_op() -> Vec<Op> {
         },
         Op::Duplicate { key: first.clone(), position: Vec3::new(f32::MIN_POSITIVE, -0.0, 99_999.99) },
         Op::DropToGround { key: added.clone() },
+        Op::StreamWith { key: added.clone(), section: Some(1407) },
         Op::SwapTexture { key: first.clone(), from: "CONE_01".into(), to: "CONE_02".into() },
         Op::TintProp { key: added.clone(), tint: Some([0.1, 0.25, 2.0]) },
         Op::TintProp { key: added.clone(), tint: None },

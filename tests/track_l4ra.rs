@@ -1325,7 +1325,7 @@ fn an_added_or_moved_knock_over_prop_is_knocked_over_where_it_stands() {
     let delete_b = PropEdit::Delete { target: world.placement_ref("L4RA", pb).unwrap() };
     // Added (the game's load of a map mod).
     let mut added = ob_assets::world::World::load(root, "L4RA").unwrap();
-    let add = PropEdit::Add { id: "a1".into(), region: "L4RA".into(), solid: solid.clone(), position: to, rotation };
+    let add = PropEdit::Add { section: None, id: "a1".into(), region: "L4RA".into(), solid: solid.clone(), position: to, rotation };
     added.apply_map_mods("L4RA", &[("t".into(), MapMod { props: vec![delete_b.clone(), add], ..Default::default() })]);
     let new = *added.map_overlay.added.keys().next().expect("added");
     let prop = added.smackables.iter().find(|p| p.placement == new).expect("the added copy is a knock-over prop");
@@ -1337,7 +1337,7 @@ fn an_added_or_moved_knock_over_prop_is_knocked_over_where_it_stands() {
     // the same solid): still a knock-over prop.
     let mut again = ob_assets::world::World::load(root, "L4RA").unwrap();
     let solid_b = world.solids[world.placements[pb].solid].name.clone();
-    let add_b = PropEdit::Add { id: "b1".into(), region: "L4RA".into(), solid: solid_b, position: to + glam::Vec3::X * 0.5, rotation };
+    let add_b = PropEdit::Add { section: None, id: "b1".into(), region: "L4RA".into(), solid: solid_b, position: to + glam::Vec3::X * 0.5, rotation };
     again.apply_map_mods("L4RA", &[("t".into(), MapMod { props: vec![delete_b.clone(), add_b], ..Default::default() })]);
     let new_b = *again.map_overlay.added.keys().next().expect("added");
     assert!(again.smackables.iter().any(|p| p.placement == new_b), "a copy of a deleted prop is a knock-over prop");
