@@ -217,6 +217,18 @@ a_pad_map_saved_under_the_old_guid_carries_over`. The launcher reads XInput's sl
 `xinput::SlotReader` and the same filter as its gilrs pads (docs/launcher.md; test
 `launcher::pad_filter::tests::a_steam_pad_through_xinput_navigates`).
 
+Linux: gilrs also reads some keyboards' extra nodes (a "System Control" node, say) as pads, with a default mapping
+(`No mapping found for UUID …` in the log; they are not standard pads). Only two devices get a channel, and the
+pad that drives is the one that shows input. So (`host::Host::attach`, `pick_driver`): a standard pad that connects
+while both channels are taken replaces a device that is neither a standard pad nor a wheel or legacy product and has
+never sent anything (one log line); a device that is not a standard pad and whose reading has not changed for ten
+seconds (an axis that rests off centre) no longer keeps the driving from a standard pad that shows input; and the
+log names the first input of each device (`pads: first input from …`), so a log shows whether a pad sends anything.
+A pad whose Steam Input virtual pad (28DE:11FF) stays silent sends nothing for the game to read: Steam routes
+the controller to it only while the game runs under Steam Input (add the game to Steam as a non-Steam game).
+Tests: `host::tests::a_stuck_default_mapped_node_does_not_hold_the_driving_from_a_standard_pad`,
+`a_played_non_standard_pad_is_not_replaced_by_a_standard_one`, `a_standard_pad_takes_the_place_of_a_silent_non_pad_node`.
+
 A controller can still reach the game as two devices (a pad beside the virtual pad a remapping tool makes of it).
 Their presses arrive a few ms apart, often on two ticks. A press (or a stick step in a menu) on one device that
 follows the same one on another within three 60 Hz ticks (50 ms) is its copy and is not counted (`host::Echo`);

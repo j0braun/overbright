@@ -496,6 +496,9 @@ pub struct Host {
     driver: Option<Source>,
     /// Each pad's last real input (game clock) and its last z-axis reading.
     activity: Vec<(Source, f32, [f32; 2])>,
+    /// Each pad's reading as last seen and since when it has not changed
+    /// (game clock; [`STUCK`]).
+    unchanged: Vec<(Source, f32, PadInputs)>,
     /// The actions pressed on the last poll ([`Host::pressed`]).
     pressed: u64,
     /// The copies of presses and of the FE stick rows' steps ([`Echo`]).
@@ -510,6 +513,11 @@ pub struct Host {
 const LIVE: f32 = 0.3;
 /// The driving pad is replaced only after it was idle this long (seconds).
 const IDLE: f32 = 1.5;
+/// A device that is not a standard pad and whose reading has not changed at
+/// all for this long (seconds) is stuck, not played: it no longer keeps the
+/// driving from a standard pad that shows input (a keyboard's extra node
+/// that reports a resting axis off centre).
+const STUCK: f32 = 10.0;
 
 /// Two reports of one press (clone; the original reads each controller
 /// once). One controller can reach the game as two devices: a pad beside
@@ -607,6 +615,7 @@ impl Host {
             sticks_armed: false,
             driver: None,
             activity: Vec::new(),
+            unchanged: Vec::new(),
             pressed: 0,
             echo: Echo::default(),
             stick_echo: Echo::default(),
@@ -735,8 +744,22 @@ impl Host {
     /// 0x5CD200 / 0x5CA6A0: a new device takes the first free channel
     /// (none past two); 0x5CEF10's skip list first.
     fn attach(&mut self, d: Device) -> bool {
-        if self.devices.len() >= CHANNELS || self.devices.iter().any(|e| e.source == d.source) || super::skipped(d.caps.vid, d.caps.pid, &d.name) {
+        if self.devices.iter().any(|e| e.source == d.source) || super::skipped(d.caps.vid, d.caps.pid, &d.name) {
             return false;
+        }
+        if self.devices.len() >= CHANNELS {
+            // Both channels taken: a standard pad takes the place of a device
+            // that is no pad the original knew (not standard, not a wheel or
+            // legacy product) and has never sent anything, such as a
+            // keyboard's extra node that gilrs reads with a default mapping.
+            let junk = |e: &Device| !e.standard && !legacy_product(e.caps.vid, e.caps.pid) && !self.activity.iter().any(|a| a.0 == e.source && a.1.is_finite());
+            let Some(at) = self.devices.iter().position(junk).filter(|_| d.standard) else { return false };
+            let (name, vid, pid, source) = {
+                let g = &self.devices[at];
+                (g.name.clone(), g.caps.vid, g.caps.pid, g.source)
+            };
+            log::warn!("pads: {name:?} ({vid:04x}:{pid:04x}) is not a standard pad and sent nothing: {:?} ({:04x}:{:04x}) takes its place", d.name, d.caps.vid, d.caps.pid);
+            self.detach(source, &mut Changes::default());
         }
         self.devices.push(d);
         true
@@ -1085,6 +1108,7 @@ impl Host {
     fn pick_driver(&mut self, now: f32) {
         let srcs: Vec<Source> = self.devices.iter().map(|d| d.source).collect();
         self.activity.retain(|a| srcs.contains(&a.0));
+        self.unchanged.retain(|a| srcs.contains(&a.0));
         let mut live_now = Vec::new();
         for d in &self.devices {
             let i = self.activity.iter().position(|a| a.0 == d.source).unwrap_or_else(|| {
@@ -1092,16 +1116,33 @@ impl Host {
                 self.activity.len() - 1
             });
             if live(&d.inputs, self.activity[i].2) {
+                if self.activity[i].1 == f32::NEG_INFINITY {
+                    log::warn!("pads: first input from {:?} ({:04x}:{:04x}, {})", d.name, d.caps.vid, d.caps.pid, if d.standard { "standard pad" } else { "not a standard pad" });
+                }
                 self.activity[i].1 = now;
                 live_now.push(d.source);
             }
             self.activity[i].2 = d.inputs.z;
+            match self.unchanged.iter_mut().find(|u| u.0 == d.source) {
+                Some(u) if u.2 == d.inputs => {}
+                Some(u) => (u.1, u.2) = (now, d.inputs),
+                None => self.unchanged.push((d.source, now, d.inputs)),
+            }
         }
         let last = |s: Source| self.activity.iter().find(|a| a.0 == s).map_or(f32::NEG_INFINITY, |a| a.1);
+        let standard = |s: Source| self.devices.iter().any(|d| d.source == s && d.standard);
+        let stuck = |s: Source| !standard(s) && self.unchanged.iter().any(|u| u.0 == s && now - u.1 > STUCK);
         let cur = self.driver.filter(|s| srcs.contains(s));
         let best = || srcs.iter().copied().filter(|s| last(*s).is_finite()).max_by(|a, b| last(*a).total_cmp(&last(*b)).then(std::cmp::Ordering::Greater));
         let pick = match cur {
-            Some(c) if last(c).is_finite() => live_now.iter().copied().find(|s| *s != c && !live_now.contains(&c) && now - last(c) > IDLE).or(Some(c)),
+            // Another pad takes over when it shows input while the driving
+            // one has been idle, or (a standard pad over one that is not)
+            // when the driving one is a device that never changes.
+            Some(c) if last(c).is_finite() => live_now
+                .iter()
+                .copied()
+                .find(|s| *s != c && ((!live_now.contains(&c) && now - last(c) > IDLE) || (standard(*s) && stuck(c))))
+                .or(Some(c)),
             _ => best().or_else(|| srcs.first().copied()),
         };
         if pick != cur {
@@ -1689,6 +1730,80 @@ mod tests {
         live_pads(&mut h, 1.0, [0.0, -1.0]);
         assert_eq!(driver_n(&h), 2);
         assert_eq!(driving(h.held(), h.analog(), false).steer, 0.9765625);
+    }
+
+    /// A keyboard's extra node (373b:105c) that gilrs reads with its default
+    /// mapping and whose axis rests off centre, beside a Steam Input virtual
+    /// pad (28de:11ff, standard): the virtual pad drives as soon as it shows
+    /// input and the node has not changed for [`STUCK`] seconds.
+    #[test]
+    fn a_stuck_default_mapped_node_does_not_hold_the_driving_from_a_standard_pad() {
+        let mut h = Host::scripted("0 connect 1 373b 105c legacy\n0 connect 2 28de 11ff\n");
+        h.set_options(PadOptions { layout: 0, ..Default::default() });
+        h.poll(0.0);
+        assert!(!h.devices[0].standard && h.devices[1].standard);
+        // The node reads off centre from the start; the pad rests.
+        live_pads(&mut h, 1.0, [1.0, 0.0]);
+        assert_eq!(driver_n(&h), 1);
+        for k in 0..90 {
+            live_pads(&mut h, 2.0 + k as f32 * 0.1, [1.0, 0.0]);
+        }
+        assert_eq!(driver_n(&h), 1, "the pad has sent nothing");
+        // The pad is used: the node held still for over ten seconds.
+        live_pads(&mut h, 11.5, [1.0, 1.0]);
+        assert_eq!(driver_n(&h), 2);
+        live_pads(&mut h, 11.6, [1.0, 1.0]);
+        assert_eq!(driver_n(&h), 2);
+    }
+
+    /// The same node that does change (a played non-standard pad) keeps the
+    /// driving against a standard pad held at once, as before.
+    #[test]
+    fn a_played_non_standard_pad_is_not_replaced_by_a_standard_one() {
+        let mut h = Host::scripted("0 connect 1 1234 bead legacy\n0 connect 2 28de 11ff\n");
+        h.set_options(PadOptions { layout: 0, ..Default::default() });
+        for k in 0..150 {
+            let t = 1.0 + k as f32 * 0.1;
+            live_pads(&mut h, t, [if k % 2 == 0 { 1.0 } else { 0.9 }, 0.0]);
+        }
+        live_pads(&mut h, 16.0, [0.9, 1.0]);
+        assert_eq!(driver_n(&h), 1);
+    }
+
+    /// Two channels, a keyboard's node on one: a Steam virtual pad that shows
+    /// up later takes the node's place when the node has sent nothing; a pad
+    /// that is played, a wheel, or a second standard pad is never displaced.
+    #[test]
+    fn a_standard_pad_takes_the_place_of_a_silent_non_pad_node() {
+        let sources = |h: &Host| h.devices.iter().map(|d| d.source).collect::<Vec<_>>();
+        let mut h = Host::scripted("0 connect 1 373b 105c legacy\n0 connect 2 054c 09cc\n1 connect 3 28de 11ff\n");
+        h.set_options(PadOptions { layout: 0, ..Default::default() });
+        h.poll(0.0);
+        assert_eq!(sources(&h), [Source::Script(1), Source::Script(2)]);
+        let ch = h.poll(1.0);
+        assert!(ch.attached && !ch.driver_lost, "no pause for a node that never drove");
+        assert_eq!(sources(&h), [Source::Script(2), Source::Script(3)]);
+        // The node has been played: it stays.
+        let mut h = Host::scripted("0 connect 1 373b 105c legacy\n0 connect 2 054c 09cc\n1 connect 3 28de 11ff\n");
+        h.set_options(PadOptions { layout: 0, ..Default::default() });
+        h.poll(0.0);
+        live_pads(&mut h, 0.5, [1.0, 0.0]);
+        h.poll(1.0);
+        assert_eq!(sources(&h), [Source::Script(1), Source::Script(2)]);
+        // A wheel is no junk; two standard pads keep their channels; a
+        // non-standard newcomer displaces nothing.
+        for first in ["connect 1 046d c24f", "connect 1 054c 09cc"] {
+            let mut h = Host::scripted(&format!("0 {first}\n0 connect 2 045e 028e\n1 connect 3 28de 11ff\n"));
+            h.set_options(PadOptions { layout: 0, ..Default::default() });
+            h.poll(0.0);
+            h.poll(1.0);
+            assert_eq!(sources(&h), [Source::Script(1), Source::Script(2)], "{first}");
+        }
+        let mut h = Host::scripted("0 connect 1 373b 105c legacy\n0 connect 2 054c 09cc\n1 connect 3 1234 bead legacy\n");
+        h.set_options(PadOptions { layout: 0, ..Default::default() });
+        h.poll(0.0);
+        h.poll(1.0);
+        assert_eq!(sources(&h), [Source::Script(1), Source::Script(2)]);
     }
 
     #[test]
