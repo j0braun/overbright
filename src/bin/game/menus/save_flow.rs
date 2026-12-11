@@ -182,7 +182,7 @@ impl Game {
                 self.fe.confirmed = true;
                 self.act(action, kind)?;
             }
-            AfterSave::Roam => self.mode = Mode::Explore,
+            AfterSave::Roam | AfterSave::RoamFromReward => self.mode = Mode::Explore,
             AfterSave::CustomizeDyno => {
                 if let Some(scratch) = self.dyno.scratch.take() {
                     let real = self.profile.replace(scratch);

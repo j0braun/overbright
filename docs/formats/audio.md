@@ -3296,6 +3296,36 @@ selftest's "streams" step, probe the maintainer's probe `speech_probe`.
   (the speech bank, mono 22050 Hz), 0x17 EALayer3 (the music, stereo
   32 kHz). Decoder setup: 0x72CB4B (MicroTalk 0x7328E8 / 0x732B10 /
   0x732BE1), 0x72428B (EALayer3 0x728744 / 0x728469 / 0x72820C).
+  The whole codec table (0x8B4808, three entries a codec): 8 PCM 16-bit
+  LE and 9 PCM 8-bit signed (0x72CC2A / 0x72CBED; per channel after the
+  block's table, 0x72C480 / 0x734D20 × 256), 10 EA-XA (0x72CBB0), 4 / 0x16
+  MicroTalk (0x72CB4B) — all set up by 0x729241.. — and 0x17 EALayer3
+  (0x72428B, from 0x47AC14); 0x10 has no decoder. EA-XA blocks of a
+  stream whose version (tag 0x80) is below 2 start each channel with its
+  history, two LE i16, the newest first (0x732D0F..0x732D42). The rate
+  (tag 0x84) is kept as a u16, the codec defaults to 10 (0x727A46). The
+  chunk loop 0x7229AB takes SCDl (0x7228AF) and SCHl (0x72250B) and skips
+  every other chunk.
+* **A stream's end**: the stream request has its start offset only, with
+  "SCEl" as the end mark (0x7226C9 → 0x770E12). The music's comes from
+  the `.mpf`'s table entry (0x73CCC0: the node's id − 1; 0x482750: × 0x80).
+  Neither the next entry nor the sample count bounds it, and the codec
+  comes from the stream's own header, so a replaced `.mus` plays with its
+  streams in any order, shared, and in any codec above. **Observed**
+  (Wine, no `sdat.viv`, loose `pfdata` and `speech`; a `.mus` with six
+  test tones appended in reverse order as songs 0–5: EA-XA of versions 1,
+  2 and 3, PCM 16-bit and 8-bit, all 44100 Hz, the `.mpf`'s table entries
+  pointing at them): each tone played pure at its own pitch, one after
+  the other for its full 6 s. Clone: `trax::decode_sample_checked` (reads
+  on to the stream's "SCEl") with `schl::Blocks` (any codec); before, it
+  read up to the next table entry and decoded every song as EALayer3, so
+  an entry followed by a lower offset or the same one failed as "not an EA
+  audio stream" and the other codecs came out as noise. Tests
+  `a_replaced_mus_plays_in_any_order_and_codec`,
+  `each_stream_of_the_games_mus_ends_before_the_next`,
+  `blocks_decode_with_the_headers_codec_and_version`. The `.mus` in the
+  game's `sdat.viv` is 125873408 bytes, all EALayer3; a loose one of
+  another size is a replaced one.
 * **MicroTalk** (0x7343F3 frame, 0x733A9E excitation, 0x733BC8 LPC,
   0x733C54 synthesis, 0x73432C header, 0x734798 output; tables 0x819208
   coefficients, 0x819308 codebooks, 0x819508 commands; state 0xD68
@@ -3387,7 +3417,8 @@ selftest's "streams" step, probe the maintainer's probe `speech_probe`.
   score piece and stops an EA Trax song only when game music × master²
   is 0 (0x47AD0F; a race's song plays on through its post-race load,
   observed, docs/original/menu-music.md); a new flow's set-up (0x60A898 →
-  0x481440) is state 2, which stops it; 0xB stop
+  0x481440) is state 2, which stops it when it is held (a load's
+  PC_Loading holds it first, docs/original/menu-music.md 8); 0xB stop
   for a movie in the front end, back to 1 after it (a new song). The
   playing song's caption: Chyron_ShowSong. **Clone**
   (`streams::MusicContext`, `Game::music_context`, `Streams::

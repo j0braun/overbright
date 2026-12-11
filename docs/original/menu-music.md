@@ -56,13 +56,32 @@ machinery itself (masks, pools, Sequential / Random) is in docs/formats.md, "Sou
    the ending scene (flow state 7) and Event Results to Post Race; the level dips and comes back
    (mix map), the song does not change. The post-race screens are in the game's audio mode
    (+0x90 ≠ 1: only the front end's load, 0x5783E0 → 0x486B30, sets 1), so the game's side.
-8. **Where a song does change in a career (traced).** A race or free-roam start sets a new flow
-   up: 0x60A898 → 0x481440 → state 2 (0x47ADC6) stops the song unconditionally; the next game
-   song starts in the race. Entering a shop or the garage loads the front end: its end 0x5800A0
+8. **Where a song does change in a career (traced, observed).** A race or free-roam start is a
+   track load: PC_Loading with no flow holds the song (0x482350: state 5, +0xA6 = 1), and the new
+   flow's set-up (0x60A690 at 0x60A898, called only by the track loader, 0x57F962) → 0x481440 →
+   state 2 (0x47ADC6), which stops a held song (+0xA6 = 1; one not held plays on); the next game
+   song starts in the race. Observed (stage-2 career): free roam → race song 7 → 9, race → free
+   roam 9 → 12, garage → free roam 5 → 19. Entering a shop or the garage loads the front end: its end 0x5800A0
    (game state 3) calls 0x480C30(−1) → state 1, which stops the stream and lets the front end pick
    (0x47B080 with +0x90 = 1, 0x46B330 then reads the shop's score context). So a new song on
    entering a shop, on leaving it and at a race's start is the original's; a new one on the
-   post-race screens is not.
+   post-race screens is not. Observed (the garage): free roam's song 12 kept its stream through "Enter
+   Garage" and its drive-in scene (about 5 s) and ended with the front end's load, song 5 starting
+   there. **Open**: the clone is silent in that scene (`music_context`: a scene stops the song).
+9. **A special event changes no song (traced, observed).** A world challenge (the magazine and
+   unique-part special events) runs in the city already loaded. Its offer's Accept (0x498F00 →
+   0x541130 → 0x533BF0, then 0x5F4250(1)), Decline, the retry's answers (0x499690: Retry 0x5150D0
+   puts the car back with 0x5FBD70, no speed and no stamp) and the photo shoot's showcase only
+   resume the running flow: no load, no state 2, audio mode +0x90 stays 5. Observed on
+   STAGE_2_SHOW_1 (its record put on offer in memory and the car moved to its start marker and to
+   the photo spot; everything from the Engage key on is the game's own): song 21's stream handle
+   (0x82AFD4 = 0x41) was the same over the offer, Accept, the time up, Retry, the pause (held, then
+   going on), Cancel and a second Accept, until the song's own end (150.8 s long plus the 6 s
+   pause); song 14's (0x2C) over the milestone's message, the showcase, the picture, the save
+   question, its No and free roam after it, until its own end (168.8 s). Accept changes the state
+   from 6 to 3 and leaves the stream. The save question's Yes was not observed (its save screen is
+   in the same audio mode, traced). An outrun starts without a track load too (traced only, not
+   observed); the clone's keeps the song.
 
 ## Observations (Wine, three cold starts)
 
@@ -106,6 +125,12 @@ black screen, a known Wine flake) had four different random states and all playe
   piece), the ending scene left out of `music_context`'s scene test, and the post-race chain
   (Event Results, UI_PostRaceReward, UI_SponsorPopup, the sponsorship screen over the race) and
   the status screen on the game's side. Test `tests::scene_audio::a_race_song_plays_on_through_the_results`.
+- A special event: the offer's Accept (`Game::challenge_answer_key`), the retry's two answers
+  (`Game::answer_retry`, the car placed by `Drive::place_reset`), the showcase's save question's No
+  and `Game::resume_from_pause` go back to the running city (`Game::back_to_city`); they loaded the
+  city again before, which stopped the song and drew another. The showcase, its question and its
+  save message are on the game's side in `music_context`. Test
+  `tests::scene_audio::a_special_event_keeps_the_song`.
 - **Inferred**: the original applies the loaded profile when "Load complete." is answered
   (the pools refilled after Continue, observed); the clone applies it as the message opens.
   Only the refill's moment differs, a few seconds while the title's song plays.

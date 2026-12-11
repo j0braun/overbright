@@ -155,7 +155,7 @@ pub(crate) fn selftest_customize_extras(game: &mut Game) -> Result<()> {
     game.menu_key(Key::Accept)?;
     let save = game.label(0x0331_2F33, "");
     anyhow::ensure!(
-        matches!(&game.mode, Mode::Menu(Menu::Dialog(d, o)) if d.buttons.len() == 2 && matches!(&o[0], Mode::Menu(Menu::LotDeal(LotDeal::SaveShowcase(_)))) && matches!(&o[1], Mode::Explore))
+        matches!(&game.mode, Mode::Menu(Menu::Dialog(d, o)) if d.buttons.len() == 2 && matches!(&o[0], Mode::Menu(Menu::LotDeal(LotDeal::SaveShowcase(_)))) && matches!(&o[1], Mode::Menu(Menu::LotDeal(LotDeal::Resume(false)))))
             && !save.is_empty(),
         "save this magazine? ({save})"
     );

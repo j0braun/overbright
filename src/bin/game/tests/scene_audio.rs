@@ -1063,3 +1063,114 @@ fn the_free_roam_pause_options_hold_the_game_song() {
     assert_eq!(game.music_context(), MusicContext::Game);
     assert_eq!(game.audio.as_ref().unwrap().streams.song(), song, "free roam's song after Resume");
 }
+
+/// A special event (a world challenge: its offer, the retry after the time
+/// is up, giving it up, and a photo shoot's showcase with its save
+/// question and save message) runs in the city already loaded: the song
+/// plays on, one song throughout (observed under Wine). Each of these
+/// loaded the city again before, and the showcase played a front-end song.
+/// Entering a race, a real load, still changes the song.
+#[test]
+#[cfg_attr(not(ob_game), ignore = "needs NFSU2_ROOT (the player's own game files)")]
+fn a_special_event_keeps_the_song() {
+    testkit::game();
+    let mut game = Game::new().unwrap();
+    game.settings.master = 1.0;
+    game.settings.game_music = 1.0;
+    game.settings.menu_music = 1.0;
+    game.audio = Some(game.new_audio(Mixer::offline(48000)));
+    let mut profile = Profile::new("MUSIC");
+    profile.skip_intro(&game.game_data.career, &game.game_data.root, "PEUGOT", &mut game.rng);
+    profile.stage = 2;
+    game.profile = Some(profile);
+    game.explore(None).unwrap();
+    let mut pcm = Vec::new();
+    let mut play = |game: &mut Game, secs: f32| {
+        for _ in 0..(secs * 60.0) as usize {
+            game.step_for(1.0 / 60.0).unwrap();
+            game.audio.as_ref().unwrap().mixer.pump(800, &mut pcm);
+        }
+    };
+    let track = |game: &Game| game.audio.as_ref().unwrap().streams.song_track();
+    for _ in 0..40 {
+        if game.scenes.shop.is_none() && matches!(game.mode, Mode::Explore) && track(&game).is_some() {
+            break;
+        }
+        play(&mut game, 0.5);
+    }
+    let song = track(&game);
+    assert!(song.is_some(), "a song in free roam");
+    let loads = game.loads.track_loads;
+    let (index, t) =
+        game.game_data.career.mag_triggers.iter().enumerate().find(|(_, t)| t.stage == 2).map(|(i, t)| (i, t.clone())).unwrap();
+    let dialog = |game: &Game, kind| {
+        Mode::Menu(Menu::Challenge(screens::ChallengeDialog {
+            kind,
+            opened: game.now(),
+            focus: Default::default(),
+            from: String::new(),
+        }))
+    };
+    let mut same = |game: &mut Game, what: &str| {
+        play(game, 1.0);
+        assert_eq!(game.music_context(), MusicContext::Game, "{what}");
+        assert_eq!(track(game), song, "{what}: the same song, not started again");
+        assert_eq!(game.loads.track_loads, loads, "{what}: no load");
+    };
+    let answer = |game: &mut Game, accept: bool| {
+        game.menu_key(if accept { Key::Left } else { Key::Right }).unwrap();
+        game.menu_key(Key::Accept).unwrap();
+        assert!(matches!(game.mode, Mode::Explore), "{}", flow_mode(&game.mode));
+    };
+    let offer = screens::ChallengeDialogKind::Offer { challenge: index, message: 1 };
+    // The offer declined, then accepted.
+    for accept in [false, true] {
+        game.mode = dialog(&game, offer);
+        same(&mut game, "the offer");
+        answer(&mut game, accept);
+        assert_eq!(game.career_world.challenge.is_some(), accept);
+        same(&mut game, "the offer answered");
+    }
+    // Out of time: Retry puts the car at the start marker; then Cancel.
+    for retry in [true, false] {
+        game.career_world.challenge.as_mut().unwrap().time = 0.01;
+        game.sim.drive.as_mut().unwrap().state.position.x += 30.0;
+        same(&mut game, "the time is up");
+        assert!(matches!(&game.mode, Mode::Menu(Menu::Challenge(d)) if d.kind == screens::ChallengeDialogKind::Retry));
+        answer(&mut game, retry);
+        assert_eq!(game.career_world.challenge.is_some(), retry);
+        if retry {
+            let start = game.sim.route_triggers.find(t.marker).expect("the start marker").position;
+            let at = game.sim.drive.as_ref().unwrap().state.position;
+            assert!((at.truncate() - start.truncate()).length() < 1.5, "at the start marker: {at:?} {start:?}");
+        }
+        same(&mut game, "the retry answered");
+    }
+    // A photo shoot: the showcase, the picture, its save question's No, and the message after Yes.
+    let shot = game.game_data.career.milestones.iter().position(|m| m.kind == 1).unwrap();
+    let preview = game.showcase_preview(shot, false, game.now());
+    game.mode = Mode::Menu(Menu::Showcase(preview));
+    same(&mut game, "the showcase");
+    game.menu_key(Key::Accept).unwrap();
+    same(&mut game, "the picture");
+    game.menu_key(Key::Accept).unwrap();
+    same(&mut game, "the save question");
+    let Mode::Menu(Menu::Dialog(d, _)) = &mut game.mode else { panic!("{}", flow_mode(&game.mode)) };
+    d.selected = 1;
+    game.menu_key(Key::Accept).unwrap();
+    assert!(matches!(game.mode, Mode::Explore), "{}", flow_mode(&game.mode));
+    same(&mut game, "the question's No");
+    game.mode = game.save_picture(shot, false, None);
+    same(&mut game, "the save message");
+    game.menu_key(Key::Accept).unwrap();
+    assert!(matches!(game.mode, Mode::Explore), "{}", flow_mode(&game.mode));
+    same(&mut game, "free roam after it");
+    // The pause's way back that loaded the city (its options' Start, the free camera).
+    game.resume_from_pause(false).unwrap();
+    same(&mut game, "resumed");
+    // A race is a load: the free-roam song ends.
+    let event = game.quick_event(screens::QrMode::Circuit);
+    game.start_race(event, false, false).unwrap();
+    assert!(game.loads.track_loads > loads);
+    assert_ne!(track(&game), song, "a race does not keep free roam's song");
+}

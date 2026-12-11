@@ -109,6 +109,12 @@ impl Streams {
     pub fn song(&self) -> Option<usize> {
         self.song.as_ref().map(|s| s.0)
     }
+    /// The playing song's mixer track: another one once a song is started,
+    /// the same song again included.
+    pub fn song_track(&self) -> Option<u32> {
+        self.song.as_ref().map(|s| s.1)
+    }
+
     /// Each frame (0x482350 → 0x482180 → 0x47B080): the song follows the
     /// music manager's context. Front end ↔ game stops the song (0x481440
     /// → state 2 leaving the game; state 7 as the track load's LOADING

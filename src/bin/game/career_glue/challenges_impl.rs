@@ -114,8 +114,14 @@ impl Game {
         let Some(c) = self.career_world.challenge else { return Ok(()) };
         let Some(t) = self.game_data.career.mag_triggers.get(c.index).cloned() else { return Ok(()) };
         if retry {
-            let at = self.sim.route_triggers.find(t.marker).map(|tr| (tr.position, c.heading));
-            self.explore(at.or(self.here()))?;
+            // In the running city, as the rest of the challenge: no load,
+            // and the song plays on (observed). At rest, not stamped
+            // (0x515139's speed and flag are 0).
+            if let (Some(d), Some(tr)) = (self.sim.drive.as_mut(), self.sim.route_triggers.find(t.marker)) {
+                d.place_reset(tr.position, c.heading);
+                d.state.set_placement_speed(0.0);
+            }
+            self.back_to_city()?;
             self.start_challenge(c.index);
         } else {
             if let Some(p) = self.profile.as_mut() {
@@ -123,7 +129,7 @@ impl Game {
             }
             self.career_world.challenge = None;
             self.challenge_over();
-            self.explore(self.here())?;
+            self.back_to_city()?;
         }
         Ok(())
     }
