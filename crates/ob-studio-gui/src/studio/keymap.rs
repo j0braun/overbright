@@ -122,6 +122,37 @@ pub const LOCAL: &[Local] = &[
     Local { id: "runs.delete", on: &[W::Runs], key: plain(K::Delete), what: "Delete", over_editor: true },
 ];
 
+/// One command of the map editor that can be given another key (the tools' keys are made from
+/// `editor::menu::Tool` in [`super::bindings`]).
+#[derive(Clone, Copy, Debug)]
+pub struct EditorCmd {
+    pub id: &'static str,
+    pub what: &'static str,
+    pub key: Key,
+}
+
+/// The map editor's commands that can be given another key. They are read in the tool workspaces (World and Races)
+/// when no text field has the keyboard, and the keys that hold the mouse (flying, dragging, the prop menu), Esc,
+/// Enter, Backspace, the arrows, the file keys, undo / redo, the test keys and Ctrl+D stay as they are
+/// (`editor::menu::KEYS` lists them all, with these).
+pub const EDITOR: &[EditorCmd] = &[
+    EditorCmd { id: "editor.frame", what: "Frame the selection", key: plain(K::F) },
+    EditorCmd { id: "editor.top", what: "Top-down overview on / off", key: plain(K::T) },
+    EditorCmd { id: "editor.fit", what: "Fit the overview to the region", key: plain(K::Home) },
+    EditorCmd { id: "editor.hide", what: "Hide the selected props (this view only)", key: plain(K::H) },
+    EditorCmd { id: "editor.isolate", what: "Show only the selected props", key: shift(K::H) },
+    EditorCmd { id: "editor.show_all", what: "Show every prop again", key: alt(K::H) },
+    EditorCmd { id: "editor.collision", what: "Collision layer: off / invisible barriers / all collision", key: plain(K::L) },
+    EditorCmd { id: "editor.snap", what: "Snap mode: To surface / Keep height / Free", key: plain(K::K) },
+    EditorCmd { id: "editor.prev_checkpoint", what: "Previous checkpoint", key: plain(K::OpenBracket) },
+    EditorCmd { id: "editor.next_checkpoint", what: "Next checkpoint", key: plain(K::CloseBracket) },
+    EditorCmd { id: "editor.delete", what: "Delete", key: plain(K::Delete) },
+    EditorCmd { id: "editor.wall", what: "Draw wall", key: plain(K::B) },
+    EditorCmd { id: "editor.ground", what: "Draw ground", key: shift(K::B) },
+    EditorCmd { id: "editor.drop", what: "Drop to the ground", key: plain(K::End) },
+    EditorCmd { id: "editor.play", what: "Play / pause the simulation", key: plain(K::Space) },
+];
+
 /// The keys every page shares for moving about (not page-local).
 pub const SHARED: [K; 8] = [K::ArrowUp, K::ArrowDown, K::ArrowLeft, K::ArrowRight, K::Enter, K::Tab, K::Escape, K::Home];
 

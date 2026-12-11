@@ -1275,3 +1275,7 @@ fn draw_hull(p: &egui::Painter, h: &bench::Hull, vp: Mat4, r: Rect, col: Color32
 #[cfg(test)]
 #[path = "bench_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "bench_game_tests.rs"]
+mod game_tests;

@@ -115,7 +115,8 @@ fn listed() -> Vec<&'static Entry> {
 fn scope_name(e: &Entry) -> Option<&'static str> {
     match e.scope {
         Scope::Pages(ws) => ws.first().map(|w| w.name()),
-        _ => None,
+        Scope::Editor => Some(words::t(words::MAP_EDITOR)),
+        Scope::Shell => None,
     }
 }
 
