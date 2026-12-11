@@ -278,3 +278,127 @@ fn the_keys_as_set_show_in_the_table_and_the_legend() {
     assert_eq!(same, [Glyph::Bumper("LB"), Glyph::Bumper("RB")]);
     assert_eq!(bindings::test_label(), "Test  F5");
 }
+
+/// Keyboard only, a map editor command: the list has it, a key is taken, a clash with another editor command waits,
+/// Take it moves the key, clear and Reset work, and the file keeps what is changed.
+#[test]
+fn a_map_editor_key_is_changed_cleared_and_reset_from_the_list_by_the_keyboard() {
+    let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _r = Restore;
+    let d = dir("editor-keys");
+    crate::editor::weak::set_test_path(Some(d.join("studio-settings.toml")));
+    let size = (1280, 800);
+    let mut s = Studio::new(d.clone(), None);
+    open(&mut s, size);
+    for id in ["editor.frame", "editor.tool.checkpoint", "editor.delete", "editor.play"] {
+        assert!(bindings::listed().iter().any(|e| e.id == id), "{id} is listed");
+    }
+    // A new key for Frame the selection.
+    s.settings.keys.row = row_of("editor.frame") - 1;
+    press(&mut s, size, vec![key(egui::Key::ArrowDown, false)]);
+    assert_eq!(s.settings.keys.row, row_of("editor.frame"));
+    press(&mut s, size, vec![key(egui::Key::Enter, false)]);
+    assert!(s.settings.keys.capturing());
+    press(&mut s, size, vec![key(egui::Key::F9, false)]);
+    assert_eq!(bindings::label("editor.frame"), "F9");
+    assert!(read().contains("\"editor.frame\" = \"F9\""), "{}", read());
+    // The pad cell of an editor command does not exist: right of the clear mark is Reset.
+    press(&mut s, size, vec![key(egui::Key::ArrowRight, false)]);
+    press(&mut s, size, vec![key(egui::Key::ArrowRight, false)]);
+    assert_eq!(s.settings.keys.cell, 4, "Key, its clear mark, Reset: no Pad cell");
+    // Hide the selected props wants H's neighbour K, which is Snap's: the clash is shown, Take it moves it.
+    s.settings.keys.row = row_of("editor.hide");
+    press(&mut s, size, vec![key(egui::Key::ArrowDown, false)]);
+    s.settings.keys.row = row_of("editor.hide");
+    s.settings.keys.cell = 0;
+    press(&mut s, size, vec![key(egui::Key::Enter, false)]);
+    press(&mut s, size, vec![key(egui::Key::K, false)]);
+    let b = s.settings.keys.banner.clone().expect("K is Snap's");
+    assert_eq!(b.clashes[0].id, "editor.snap");
+    assert_eq!(bindings::label("editor.hide"), "H", "nothing saved while it waits");
+    press(&mut s, size, vec![key(egui::Key::Enter, false)]);
+    assert_eq!((bindings::label("editor.hide"), bindings::label("editor.snap")), ("K".into(), "".into()));
+    // A key the editor keeps for itself (Ctrl+S, Save) cannot be taken: only Cancel is offered.
+    s.settings.keys.row = row_of("editor.top");
+    s.settings.keys.cell = 0;
+    press(&mut s, size, vec![key(egui::Key::Enter, false)]);
+    press(&mut s, size, vec![key(egui::Key::S, true)]);
+    let b = s.settings.keys.banner.clone().expect("Ctrl+S is the editor's Save");
+    assert!(b.clashes[0].fixed && b.buttons() == 1);
+    press(&mut s, size, vec![key(egui::Key::Enter, false)]);
+    assert_eq!(bindings::label("editor.top"), "T");
+    // Reset the Hide command: its key is back, Snap's stays cleared until it is reset too.
+    s.settings.keys.row = row_of("editor.hide");
+    s.settings.keys.cell = 4;
+    press(&mut s, size, vec![key(egui::Key::Enter, false)]);
+    assert_eq!(bindings::label("editor.hide"), "H");
+    s.settings.keys.row = row_of("editor.snap");
+    s.settings.keys.cell = 4;
+    press(&mut s, size, vec![key(egui::Key::Enter, false)]);
+    assert_eq!(bindings::label("editor.snap"), "K");
+    s.settings.keys.row = row_of("editor.frame");
+    s.settings.keys.cell = 4;
+    press(&mut s, size, vec![key(egui::Key::Enter, false)]);
+    assert!(!read().contains("[keys]"), "everything is back to the defaults: {}", read());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// Pad only, a page's command: it has a Pad cell, taking a button from a shell command asks first, and the button then
+/// does what the page's key does while that page's rows have the focus.
+#[test]
+fn a_page_command_gets_a_pad_button_from_the_list_and_the_button_runs_it_on_that_page() {
+    let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _r = Restore;
+    let d = dir("page-pad");
+    crate::editor::weak::set_test_path(Some(d.join("studio-settings.toml")));
+    let size = (1280, 800);
+    let mut s = Studio::new(d.clone(), None);
+    s.workspace(Workspace::Settings);
+    frames(&mut s, size, 1.0, 2);
+    s.nav.area = Area::View;
+    for _ in 0..ROWS.len() {
+        s.pad(Pad::Down, InputKind::Xbox);
+    }
+    s.pad(Pad::A, InputKind::Xbox);
+    assert!(s.settings.in_keys);
+    frames(&mut s, size, 1.0, 1);
+    // Down to the Bench's "Run the launch test again", over to its Pad cell (Key, clear mark, Pad).
+    s.settings.keys.row = row_of("bench.run") - 1;
+    s.pad(Pad::Down, InputKind::Xbox);
+    s.pad(Pad::Right, InputKind::Xbox);
+    s.pad(Pad::Right, InputKind::Xbox);
+    assert_eq!(s.settings.keys.cell, 2, "its Pad cell");
+    s.pad(Pad::A, InputKind::Xbox);
+    assert!(s.settings.keys.capturing());
+    // Y is Find's: the clash waits; A takes it.
+    s.pad(Pad::Y, InputKind::Xbox);
+    let b = s.settings.keys.banner.clone().expect("Y is Find's");
+    assert_eq!(b.clashes[0].id, "find");
+    assert_eq!(bindings::pad_of("bench.run"), None);
+    s.pad(Pad::A, InputKind::Xbox);
+    assert_eq!((bindings::pad_of("bench.run"), bindings::pad_of("find")), (Some(Pad::Y), None));
+    assert!(read().contains("\"bench.run\" = \"Y\"") && read().contains("\"find\" = \"\""), "{}", read());
+    // Out of the section, in the Bench with its rows focused: Y runs the launch test, as R does.
+    s.pad(Pad::B, InputKind::Xbox);
+    s.pad(Pad::B, InputKind::Xbox);
+    s.workspace(Workspace::Bench);
+    frames(&mut s, size, 1.0, 2);
+    s.nav.area = Area::View;
+    s.bench.view = super::bench::View::Turntable;
+    s.pad(Pad::Y, InputKind::Xbox);
+    assert_eq!(s.bench.view, super::bench::View::Launch, "the pad button ran the launch test");
+    // On another page the button is not that command (and Find gave it up: nothing opens).
+    s.workspace(Workspace::Looks);
+    frames(&mut s, size, 1.0, 2);
+    s.nav.area = Area::View;
+    s.pad(Pad::Y, InputKind::Xbox);
+    assert!(!s.nav.find_open, "Y is nobody's there");
+    // The key does the same as the button.
+    s.workspace(Workspace::Bench);
+    frames(&mut s, size, 1.0, 2);
+    s.nav.area = Area::View;
+    s.bench.view = super::bench::View::Turntable;
+    press(&mut s, size, vec![key(egui::Key::R, false)]);
+    assert_eq!(s.bench.view, super::bench::View::Launch, "R runs it too");
+    let _ = std::fs::remove_dir_all(&d);
+}

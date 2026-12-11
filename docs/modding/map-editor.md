@@ -117,6 +117,13 @@ A menu item that cannot act now is greyed out and says why when hovered (Duplica
 that this table matches it). Tab is not the editor's: it moves the keyboard focus between fields. Single keys
 do nothing while a text field has the keyboard.
 
+In Studio most of these keys can be changed: Settings ▸ Keys and pads lists the tools, Frame the selection, the top
+view and its fit, Hide, Isolate and Show all, the collision layer, the snap mode, Draw wall and Draw ground, Drop to the
+ground, Delete, the previous and next checkpoint and Play / pause, with the same change, clear, reset and clash rules as
+the other commands (docs/modding/studio.md, "Keys and pads"). The keys that hold the mouse, Esc, Enter, Backspace, the
+arrows, the file keys, undo and redo, the test keys and Ctrl+D stay as they are. **Help ▸ Controls**, the menus, the
+tools' tooltips and the hint line show the keys as set; the table below is the defaults.
+
 | Keys | Does |
 |---|---|
 | `Q` | Select tool: a click selects a prop or a race point, never adds |

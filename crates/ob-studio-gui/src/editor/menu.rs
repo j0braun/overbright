@@ -21,6 +21,8 @@
 use egui::{Key, KeyboardShortcut, Modifiers};
 use ob_look::words;
 
+use crate::studio::bindings;
+
 use super::app::App;
 use super::props::{self, Props};
 use super::races::{self, Races};
@@ -291,7 +293,38 @@ impl Tool {
         }
     }
 
-    /// Its key (no modifier).
+    /// Its name as the Keys and pads list says it ("Select tool").
+    pub fn short(self) -> &'static str {
+        match self {
+            Tool::Select => "Select tool",
+            Tool::Move => "Move tool",
+            Tool::Rotate => "Rotate tool",
+            Tool::Checkpoint => "Checkpoint tool",
+            Tool::Start => "Start tool",
+            Tool::Finish => "Finish tool",
+            Tool::Grid => "Grid tool",
+        }
+    }
+
+    /// The command's id in Studio's Keys and pads table.
+    pub fn id(self) -> &'static str {
+        match self {
+            Tool::Select => "editor.tool.select",
+            Tool::Move => "editor.tool.move",
+            Tool::Rotate => "editor.tool.rotate",
+            Tool::Checkpoint => "editor.tool.checkpoint",
+            Tool::Start => "editor.tool.start",
+            Tool::Finish => "editor.tool.finish",
+            Tool::Grid => "editor.tool.grid",
+        }
+    }
+
+    /// Its key as set now (the table's default is [`Tool::key`]).
+    pub fn key_text(self) -> &'static str {
+        crate::studio::bindings::intern_label(self.id())
+    }
+
+    /// Its default key (no modifier).
     pub fn key(self) -> Key {
         match self {
             Tool::Select => Key::Q,
@@ -393,10 +426,24 @@ pub struct Binding {
     /// The keys it reads (a test checks that every key the editor reads
     /// is in the table).
     pub reads: &'static [Key],
+    /// The commands of the row that can be given another key (`studio::keymap::EDITOR`): the row then shows the
+    /// keys as set, and is no fixed row of Settings' Keys and pads.
+    pub ids: &'static [&'static str],
 }
 
 const fn b(group: &'static str, keys: &'static str, what: &'static str, reads: &'static [Key]) -> Binding {
-    Binding { group, keys, what, reads }
+    Binding { group, keys, what, reads, ids: &[] }
+}
+
+/// A row whose keys can be changed.
+const fn bi(
+    group: &'static str,
+    keys: &'static str,
+    what: &'static str,
+    reads: &'static [Key],
+    ids: &'static [&'static str],
+) -> Binding {
+    Binding { group, keys, what, reads, ids }
 }
 
 /// The key table: Help > Controls lists it, with the tools' keys
@@ -407,24 +454,24 @@ pub const KEYS: &[Binding] = &[
     b("View", "RMB + wheel", "Fly speed", &[]),
     b("View", "Shift / Ctrl while flying", "Fast / slow", &[]),
     b("View", "Wheel", "Dolly; in the overview: zoom", &[]),
-    b("View", "F", "Frame the selection", &[Key::F]),
-    b("View", "T", "Top-down overview on / off", &[Key::T]),
-    b("View", "Home", "Fit the overview to the region", &[Key::Home]),
-    b("View", "H", "Hide the selected props (this view only)", &[Key::H]),
-    b("View", "Shift+H", "Show only the selected props", &[Key::H]),
-    b("View", "Alt+H", "Show every prop again", &[Key::H]),
-    b("View", "L", "Collision layer: off / invisible barriers / all collision", &[Key::L]),
+    bi("View", "F", "Frame the selection", &[Key::F], &["editor.frame"]),
+    bi("View", "T", "Top-down overview on / off", &[Key::T], &["editor.top"]),
+    bi("View", "Home", "Fit the overview to the region", &[Key::Home], &["editor.fit"]),
+    bi("View", "H", "Hide the selected props (this view only)", &[Key::H], &["editor.hide"]),
+    bi("View", "Shift+H", "Show only the selected props", &[Key::H], &["editor.isolate"]),
+    bi("View", "Alt+H", "Show every prop again", &[Key::H], &["editor.show_all"]),
+    bi("View", "L", "Collision layer: off / invisible barriers / all collision", &[Key::L], &["editor.collision"]),
     b("Tools", "Esc", "Back to Select (a race tool armed); else clear the selection", &[Key::Escape]),
     b("Edit", "LMB / Ctrl+LMB", "Select / add to the selection", &[]),
     b("Edit", "Shift or Alt + drag an arrow", "Copy the selection and move the copy (Esc cancels it)", &[]),
-    b("Edit", "K", "Snap mode: To surface / Keep height / Free (every placing and moving tool follows it)", &[Key::K]),
+    bi("Edit", "K", "Snap mode: To surface / Keep height / Free (every placing and moving tool follows it)", &[Key::K], &["editor.snap"]),
     b("Edit", "Shift + click on the route", "Insert a checkpoint there", &[]),
-    b("Edit", "[ / ]", "Previous / next checkpoint", &[Key::OpenBracket, Key::CloseBracket]),
+    bi("Edit", "[ / ]", "Previous / next checkpoint", &[Key::OpenBracket, Key::CloseBracket], &["editor.prev_checkpoint", "editor.next_checkpoint"]),
     b("Edit", "Ctrl+D", words::DUPLICATE, &[Key::D]),
-    b("Edit", "Del", words::DELETE, &[Key::Delete]),
-    b("Edit", "B / Shift+B", "Draw wall / Draw ground (Enter or the first corner finishes the outline)", &[Key::B]),
+    bi("Edit", "Del", words::DELETE, &[Key::Delete], &["editor.delete"]),
+    bi("Edit", "B / Shift+B", "Draw wall / Draw ground (Enter or the first corner finishes the outline)", &[Key::B], &["editor.wall", "editor.ground"]),
     b("Edit", "Esc, Backspace", "In a drawing tool: Esc drops the shape, again puts the tool down; Backspace the last corner", &[Key::Backspace]),
-    b("Edit", "End", "Drop to the ground", &[Key::End]),
+    bi("Edit", "End", "Drop to the ground", &[Key::End], &["editor.drop"]),
     b("Edit", "RMB on a prop / Shift+F10", "The prop menu: Rotate 90°, Rotate…, Face camera", &[Key::F10]),
     b("Edit", "Ctrl+Z, Ctrl+Y (Ctrl+Shift+Z)", "Undo, redo", &[Key::Z, Key::Y]),
     b("File", "Ctrl+N, Ctrl+O", "New map mod, open a map mod", &[Key::N, Key::O]),
@@ -433,7 +480,7 @@ pub const KEYS: &[Binding] = &[
     b("File", "Enter", "Confirm a dialog", &[Key::Enter]),
     b("Run", "F5 / Shift+F5", "Test again (the last test target) / Drive here", &[Key::F5]),
     b("Run", "Ctrl+F5", "Restart race (the open test game)", &[Key::F5]),
-    b("Run", "Space", "Play / pause the simulation (its timeline under the view)", &[Key::Space]),
+    bi("Run", "Space", "Play / pause the simulation (its timeline under the view)", &[Key::Space], &["editor.play"]),
     b(
         "Run",
         "Left / Right, Shift+Left / Right",
@@ -457,10 +504,10 @@ pub fn controls() -> Vec<(&'static str, Vec<(String, &'static str)>)> {
         None => out.push((group, vec![(keys, what)])),
     };
     for t in Tool::ALL {
-        add("Tools", t.key().name().to_string(), t.what());
+        add("Tools", crate::studio::bindings::label(t.id()), t.what());
     }
     for k in KEYS {
-        add(k.group, k.keys.to_string(), k.what);
+        add(k.group, crate::studio::bindings::editor_keys_now(k.ids, k.keys), k.what);
     }
     out
 }
@@ -504,38 +551,27 @@ pub fn shortcuts(app: &App, ctx: &egui::Context, out: &mut Vec<Action>) {
         if typing {
             return;
         }
-        if i.consume_key(Modifiers::SHIFT, Key::H) {
-            out.push(Action::IsolateSelected);
-        }
-        if i.consume_key(Modifiers::ALT, Key::H) {
-            out.push(Action::ShowAll);
-        }
-        if i.consume_key(Modifiers::SHIFT, Key::B) {
-            out.push(Action::Draw(super::collision::Draw::Ground { points: Vec::new() }));
-        }
-        if flying || i.modifiers.any() {
-            return;
-        }
-        if i.consume_key(Modifiers::NONE, Key::B) {
-            out.push(Action::Draw(super::collision::Draw::Wall { first: None }));
-        }
-        if i.consume_key(Modifiers::NONE, Key::H) {
-            out.push(Action::HideSelected);
-        }
-        if i.consume_key(Modifiers::NONE, Key::L) {
-            let now = app.state.as_ref().map_or(super::collision::Show::Off, |s| s.collision);
-            out.push(Action::Collision(now.next()));
-        }
-        if i.consume_key(Modifiers::NONE, Key::K) {
-            let now = app.state.as_ref().map_or(super::state::SnapMode::default(), |s| s.snap_mode);
-            out.push(Action::Snap(now.next()));
-        }
-        for t in Tool::ALL {
-            if i.consume_key(Modifiers::NONE, t.key()) {
-                out.push(Action::Tool(t));
+        // The keys as set (Settings > Keys and pads): a plain key does nothing while the camera flies (WASD QE are its
+        // keys then); one with Shift, Alt or Ctrl does.
+        let collision = app.state.as_ref().map_or(super::collision::Show::Off, |s| s.collision);
+        let snap = app.state.as_ref().map_or(super::state::SnapMode::default(), |s| s.snap_mode);
+        let mut commands: Vec<(&str, Action)> = vec![
+            ("editor.isolate", Action::IsolateSelected),
+            ("editor.show_all", Action::ShowAll),
+            ("editor.ground", Action::Draw(super::collision::Draw::Ground { points: Vec::new() })),
+            ("editor.wall", Action::Draw(super::collision::Draw::Wall { first: None })),
+            ("editor.hide", Action::HideSelected),
+            ("editor.collision", Action::Collision(collision.next())),
+            ("editor.snap", Action::Snap(snap.next())),
+        ];
+        commands.extend(Tool::ALL.map(|t| (t.id(), Action::Tool(t))));
+        for (id, action) in commands {
+            let plain = crate::studio::bindings::key_of(id).is_some_and(|c| !c.ctrl && !c.shift && !c.alt);
+            if (!flying || !plain) && crate::studio::bindings::consume(i, id) {
+                out.push(action);
             }
         }
-        if armed && i.consume_key(Modifiers::NONE, Key::Escape) {
+        if armed && !flying && !i.modifiers.any() && i.consume_key(Modifiers::NONE, Key::Escape) {
             out.push(Action::Tool(Tool::Select));
         }
     });
@@ -677,9 +713,9 @@ pub fn edit_items(app: &App, ui: &mut egui::Ui, out: &mut Vec<Action>) {
     let s = app.state.as_ref();
     let dup = duplicate_key(ui.ctx());
     command(ui, s, words::t(words::DUPLICATE), dup, Command::Duplicate);
-    command(ui, s, words::t(words::DELETE), "Del", Command::Delete);
+    command(ui, s, words::t(words::DELETE), &bindings::label("editor.delete"), Command::Delete);
     command(ui, s, "Select all of this solid", "", Command::SelectAllOfSolid);
-    command(ui, s, "Drop to ground", "End", Command::DropToGround);
+    command(ui, s, "Drop to ground", &bindings::label("editor.drop"), Command::DropToGround);
     command(ui, s, "Revert look", "", Command::RevertLook);
     command(ui, s, "Rotate 90°", "", Command::Rotate90);
     command(ui, s, "Face camera", "", Command::FaceCamera);
@@ -689,7 +725,7 @@ pub fn edit_items(app: &App, ui: &mut egui::Ui, out: &mut Vec<Action>) {
         ui.menu_button("Snap", |ui| {
             let now = s.map(|s| s.snap_mode);
             for m in super::state::SnapMode::ALL {
-                let key = if m == super::state::SnapMode::default() { "K cycles" } else { "" };
+                let key = if m == super::state::SnapMode::default() { format!("{} cycles", bindings::label("editor.snap")) } else { String::new() };
                 if ui.add(egui::Button::selectable(now == Some(m), m.label())).on_hover_text(key).clicked() {
                     out.push(Action::Snap(m));
                     ui.close();
@@ -701,15 +737,15 @@ pub fn edit_items(app: &App, ui: &mut egui::Ui, out: &mut Vec<Action>) {
     // One group for the collision tools: the same selection (a click on a wall), the same Del, Esc and Alt.
     let open = s.is_some();
     ui.menu_button("Collision", |ui| {
-        if item_why(ui, "Draw wall", "B", (!open).then_some("Open a map mod first")) {
+        if item_why(ui, "Draw wall", &bindings::label("editor.wall"), (!open).then_some("Open a map mod first")) {
             out.push(Action::Draw(super::collision::Draw::Wall { first: None }));
             ui.close();
         }
-        if item_why(ui, "Draw ground", "Shift+B", (!open).then_some("Open a map mod first")) {
+        if item_why(ui, "Draw ground", &bindings::label("editor.ground"), (!open).then_some("Open a map mod first")) {
             out.push(Action::Draw(super::collision::Draw::Ground { points: Vec::new() }));
             ui.close();
         }
-        command(ui, s, "Remove wall", "Del", Command::RemoveWall);
+        command(ui, s, "Remove wall", &bindings::label("editor.delete"), Command::RemoveWall);
     });
 }
 
@@ -719,7 +755,7 @@ pub fn view_items(app: &App, ui: &mut egui::Ui, out: &mut Vec<Action>) {
     let roads = app.state.as_ref().is_some_and(|s| s.roads);
     if ui
         .add_enabled(open, egui::Button::selectable(roads, "Roads"))
-        .on_hover_text("The road network over the top view (T)")
+        .on_hover_text(format!("The road network over the top view ({})", bindings::label("editor.top")))
         .clicked()
     {
         out.push(Action::Roads);
@@ -730,9 +766,9 @@ pub fn view_items(app: &App, ui: &mut egui::Ui, out: &mut Vec<Action>) {
     }
     ui.separator();
     let s = app.state.as_ref();
-    command(ui, s, "Frame selection", "F", Command::FrameSelection);
+    command(ui, s, "Frame selection", &bindings::label("editor.frame"), Command::FrameSelection);
     command(ui, s, "Reset camera", "", Command::ResetCamera);
-    if item_why(ui, "Top view", "T", none) {
+    if item_why(ui, "Top view", &bindings::label("editor.top"), none) {
         out.push(Action::Goal(super::views::Goal::Top));
     }
     if item_why(ui, "Isometric view", "", none) {
@@ -823,14 +859,14 @@ pub fn view_items(app: &App, ui: &mut egui::Ui, out: &mut Vec<Action>) {
         Some(s) if s.selection.is_empty() => Some("Select a prop first"),
         Some(_) => None,
     };
-    if item_why(ui, "Hide selected", "H", sel) {
+    if item_why(ui, "Hide selected", &bindings::label("editor.hide"), sel) {
         out.push(Action::HideSelected);
     }
-    if item_why(ui, "Isolate selected", "Shift+H", sel) {
+    if item_why(ui, "Isolate selected", &bindings::label("editor.isolate"), sel) {
         out.push(Action::IsolateSelected);
     }
     let any = s.is_some_and(|s| s.filter.hidden.len() + s.filter.isolated.as_ref().map_or(0, |i| i.len().max(1)) > 0);
-    if item_why(ui, "Show all", "Alt+H", if open { (!any).then_some("Nothing is hidden") } else { none }) {
+    if item_why(ui, "Show all", &bindings::label("editor.show_all"), if open { (!any).then_some("Nothing is hidden") } else { none }) {
         out.push(Action::ShowAll);
     }
     let only = s.is_some_and(|s| s.filter.mod_only);
@@ -1025,7 +1061,7 @@ fn part_job(
     _r: &Races,
     tool: Tool,
 ) -> Option<egui::text::LayoutJob> {
-    let key = |t: Tool| (tier == 0).then(|| t.key().name());
+    let key = |t: Tool| (tier == 0).then(|| t.key_text());
     // World: no race tools (the race tools' slot is not drawn).
     if s.focus == Focus::World
         && matches!(
@@ -1146,7 +1182,7 @@ pub fn toolbar(app: &mut App, ui: &mut egui::Ui, out: &mut Vec<Action>) {
                     let resp = ui.add_enabled(why.is_none(), egui::Button::selectable(tool == t, j));
                     let resp = match why {
                         Some(why) => resp.on_disabled_hover_text(why),
-                        None => resp.on_hover_text(format!("{} ({})", t.what(), t.key().name())),
+                        None => resp.on_hover_text(format!("{} ({})", t.what(), t.key_text())),
                     };
                     if resp.clicked() {
                         out.push(Action::Tool(t));
@@ -1264,13 +1300,11 @@ pub fn toolbar(app: &mut App, ui: &mut egui::Ui, out: &mut Vec<Action>) {
 }
 
 /// What the hint line says for `tool`.
-pub fn tool_hint(tool: Tool, r: &Races) -> &'static str {
+pub fn tool_hint(tool: Tool, r: &Races) -> String {
     match tool {
-        Tool::Select => "Click a prop or a race point to select it · Ctrl+click: add to the selection",
-        Tool::Move => "Drag an arrow to move the selection · Shift or Alt+drag: copy",
-        Tool::Rotate => {
-            "Drag the ring to turn the selection · right-click a prop: Rotate 90°, Face camera"
-        }
+        Tool::Select => "Click a prop or a race point to select it · Ctrl+click: add to the selection".to_string(),
+        Tool::Move => "Drag an arrow to move the selection · Shift or Alt+drag: copy".to_string(),
+        Tool::Rotate => "Drag the ring to turn the selection · right-click a prop: Rotate 90°, Face camera".to_string(),
         _ => r.hint(),
     }
 }
@@ -1305,17 +1339,19 @@ pub fn hint_job_in(s: &EditorState, p: &Props, r: &Races, plan: bool) -> egui::t
         chip(&mut job, "Esc", 14.0);
         job.append(" back to Select", 0.0, egui::TextFormat::simple(small.clone(), theme::ink()));
     }
-    let words = match (drawing, tool, s.focus) {
-        (Some(d), _, _) => super::collision::draw_words(d),
-        (None, Tool::Select, _) if s.wall.is_some() => "A wall is selected · Del removes it · click another wall to pick it",
-        (None, Tool::Select, Focus::World) => "Click a prop to select it · Ctrl+click: add to the selection",
-        (None, Tool::Select, Focus::Races) => "Click a race point to select it",
+    let words: String = match (drawing, tool, s.focus) {
+        (Some(d), _, _) => super::collision::draw_words(d).to_string(),
+        (None, Tool::Select, _) if s.wall.is_some() => {
+            format!("A wall is selected · {} removes it · click another wall to pick it", bindings::label("editor.delete"))
+        }
+        (None, Tool::Select, Focus::World) => "Click a prop to select it · Ctrl+click: add to the selection".to_string(),
+        (None, Tool::Select, Focus::Races) => "Click a race point to select it".to_string(),
         _ => tool_hint(tool, r),
     };
-    job.append(words, 18.0, egui::TextFormat::simple(small.clone(), theme::ink()));
+    job.append(&words, 18.0, egui::TextFormat::simple(small.clone(), theme::ink()));
     // Turning a prop: the key and the menu, where the tool is not Rotate.
     if matches!(tool, Tool::Select | Tool::Move) && s.mode == Mode::Props && !s.selection.is_empty() {
-        chip(&mut job, "E", 18.0);
+        chip(&mut job, Tool::Rotate.key_text(), 18.0);
         job.append(
             " rotate · right-click: Rotate 90°, Face camera",
             0.0,
@@ -1337,7 +1373,7 @@ pub fn hint_job_in(s: &EditorState, p: &Props, r: &Races, plan: bool) -> egui::t
     if plan {
         chip(&mut job, "RMB", 18.0);
         job.append(" drag pan · wheel zoom · ", 0.0, egui::TextFormat::simple(small.clone(), theme::ink()));
-        chip(&mut job, "Home", 0.0);
+        chip(&mut job, &bindings::label("editor.fit"), 0.0);
         job.append(" fit · double-click: fly there", 0.0, egui::TextFormat::simple(small, theme::ink()));
         return job;
     }
@@ -1615,6 +1651,65 @@ mod tests {
             frame_with(&mut app, vec![key(Key::L)]);
             assert_eq!(app.state.as_ref().unwrap().collision, want);
         }
+    }
+
+    /// A map editor key given another key in Settings is read at once, in the editor's own frame, and the old key does
+    /// nothing; the menu and the Controls dialog show the key as set.
+    #[test]
+    fn an_editor_key_changed_in_settings_is_the_one_read() {
+        use crate::studio::bindings::{self, Overrides};
+        use crate::studio::nav::Key as Chord;
+        struct Restore;
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                bindings::set(Overrides::default());
+            }
+        }
+        let _g = crate::editor::theme::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _r = Restore;
+        let dir = crate::testkit::Scratch::new("editor-rebound-key");
+        let mut app = App::new(
+            dir.path().join("game"),
+            dir.path().join("maps"),
+            Box::new(|_: &std::path::Path, _: &str| Ok(world())),
+        );
+        app.new_mod("rebound", "Rebound", "L4RA").unwrap();
+        frame_with(&mut app, Vec::new());
+        let drawing = |app: &App| app.state.as_ref().unwrap().draw.is_some();
+        // The default: Shift+B draws ground.
+        frame_with(&mut app, vec![press_with(Key::B, Modifiers::SHIFT)]);
+        assert!(drawing(&app), "Shift+B is Draw ground");
+        frame_with(&mut app, vec![key(Key::Escape), key(Key::Escape)]);
+        assert!(!drawing(&app));
+        // Another key: F9 draws ground, Shift+B no longer does.
+        let f9 = Key::from_name("F9").unwrap();
+        let mut o = Overrides::default();
+        o.set_key("editor.ground", Some(Chord { key: f9, ctrl: false, shift: false, alt: false }));
+        bindings::set(o);
+        frame_with(&mut app, vec![press_with(Key::B, Modifiers::SHIFT)]);
+        assert!(!drawing(&app), "the old key does nothing");
+        frame_with(&mut app, vec![key(f9)]);
+        assert!(drawing(&app), "the new key draws ground");
+        frame_with(&mut app, vec![key(Key::Escape), key(Key::Escape)]);
+        // Cleared: no key draws it.
+        let mut o = Overrides::default();
+        o.set_key("editor.ground", None);
+        bindings::set(o);
+        frame_with(&mut app, vec![key(f9), press_with(Key::B, Modifiers::SHIFT)]);
+        assert!(!drawing(&app));
+        // The Controls dialog's row follows what is set.
+        let mut o = Overrides::default();
+        o.set_key("editor.ground", Some(Chord { key: f9, ctrl: false, shift: false, alt: false }));
+        bindings::set(o);
+        let rows: Vec<(String, &str)> = controls().into_iter().flat_map(|(_, r)| r).collect();
+        assert!(rows.iter().any(|(k, w)| k == "B / F9" && w.starts_with("Draw wall")), "{rows:?}");
+        bindings::set(Overrides::default());
+        let rows: Vec<(String, &str)> = controls().into_iter().flat_map(|(_, r)| r).collect();
+        assert!(rows.iter().any(|(k, w)| k == "B / Shift+B" && w.starts_with("Draw wall")), "the table's words again");
+    }
+
+    fn press_with(k: Key, m: Modifiers) -> egui::Event {
+        egui::Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: m }
     }
 
     /// The tools' keys pick tools; a race tool needs a race and stays armed

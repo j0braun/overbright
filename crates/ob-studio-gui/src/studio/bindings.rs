@@ -1,8 +1,10 @@
 //! The keys and pad buttons as the player set them. One list of every command ([`entries`]) is made from the three
 //! tables that hold them: the shell's ([`super::keymap::SHELL`] and the workspaces' Ctrl keys), the pages' own
-//! ([`super::keymap::LOCAL`]) and the map editor's (`editor::menu::KEYS` and its tools, fixed). The shell's and the
-//! pages' commands can be given another key (and the shell's another pad button); the roles the keys and the pad keep
-//! (Enter, Esc, Tab, the arrows, A, B, X, the D-pad) and the map editor's keys are fixed and only count when two meet.
+//! ([`super::keymap::LOCAL`]) and the map editor's ([`super::keymap::EDITOR`], its tools, and `editor::menu::KEYS` for
+//! the keys that stay fixed). Every command of the three can be given another key; the shell's and the pages' another
+//! pad button too (a page's button works while that page's rows have the focus). The roles the keys and the pad keep
+//! (Enter, Esc, Tab, the arrows, A, B, X, the D-pad) and the map editor's keys that hold the mouse or belong to the
+//! shell are fixed and only count when two meet.
 //!
 //! What the player changed is kept in `studio-settings.toml`, Studio's own settings file (`[keys]` and `[pads]`:
 //! the command's id and the key or button, empty for "none"), never in a mod. The handlers read the keys through
@@ -14,7 +16,7 @@ use std::sync::{Mutex, OnceLock};
 use egui::Key as K;
 use ob_look::legends::{Dir, Glyph, GlyphSet};
 
-use super::keymap::{LOCAL, SHELL};
+use super::keymap::{EDITOR, LOCAL, SHELL};
 use super::nav::{Command, Key, Pad};
 use super::words;
 use super::workspace::{Kind, Workspace as W};
@@ -79,6 +81,21 @@ fn fixed(id: &str, what: &'static str, scope: Scope, chords: Vec<Key>, pads: Vec
         pad_free: false,
         chords,
         pads,
+    }
+}
+
+fn editor_entry(id: &str, what: &'static str, key: Key) -> Entry {
+    Entry {
+        id: id.into(),
+        what,
+        scope: Scope::Editor,
+        command: None,
+        key: Some(key),
+        pad: None,
+        key_free: true,
+        pad_free: false,
+        chords: vec![],
+        pads: vec![],
     }
 }
 
@@ -154,7 +171,7 @@ pub fn entries() -> &'static [Entry] {
                 key: Some(l.key),
                 pad: None,
                 key_free: true,
-                pad_free: false,
+                pad_free: true,
                 chords: vec![],
                 pads: vec![],
             });
@@ -200,20 +217,18 @@ pub fn entries() -> &'static [Entry] {
             vec![k(K::C, true, false, false), k(K::V, true, false, false), k(K::X, true, false, false)],
             vec![],
         ));
-        for (i, b) in crate::editor::menu::KEYS.iter().enumerate() {
-            let chords = editor_chords(b.keys);
-            if !chords.is_empty() {
-                v.push(fixed(&format!("editor.{i}"), b.what, Scope::Editor, chords, vec![]));
-            }
+        // The map editor: the commands that can be given another key, then the keys that stay as they are.
+        for c in EDITOR {
+            v.push(editor_entry(c.id, c.what, c.key));
         }
         for t in crate::editor::menu::Tool::ALL {
-            v.push(fixed(
-                &format!("editor.tool.{}", t.key().name()),
-                t.what(),
-                Scope::Editor,
-                vec![k(t.key(), false, false, false)],
-                vec![],
-            ));
+            v.push(editor_entry(t.id(), t.short(), k(t.key(), false, false, false)));
+        }
+        for (i, b) in crate::editor::menu::KEYS.iter().enumerate() {
+            let chords = editor_chords(b.keys);
+            if !chords.is_empty() && b.ids.is_empty() {
+                v.push(fixed(&format!("editor.{i}"), b.what, Scope::Editor, chords, vec![]));
+            }
         }
         v
     })
@@ -434,8 +449,9 @@ impl Overrides {
     }
 
     /// What `chord` would meet if `id` took it: other commands that read it where `id` is read, and the keys that
-    /// stay fixed. A chord equal to the command's own default never meets a fixed key of the map editor (the
-    /// documented ones: `keymap::SHELL_OVER_EDITOR`).
+    /// stay fixed. A page's own default key that is also an editor key is by design (the page takes it while its own
+    /// rows have the focus, `Local::over_editor`, checked by `keys_tests`) and the shell's documented chords the
+    /// editor shares (`keymap::SHELL_OVER_EDITOR`) are too: neither is a clash.
     pub fn key_clashes(&self, id: &str, chord: Key) -> Vec<Clash> {
         let Some(me) = entry(id) else { return vec![] };
         let mut v = vec![];
@@ -443,25 +459,35 @@ impl Overrides {
             if e.id == id || !overlap(me.scope, e.scope) {
                 continue;
             }
+            let page_and_editor = matches!((me.scope, e.scope), (Scope::Pages(_), Scope::Editor) | (Scope::Editor, Scope::Pages(_)));
+            let by_design = if e.key_free {
+                // Both have it by default (a page's key the page takes over the editor's while its rows have the focus).
+                page_and_editor && me.key == Some(chord) && e.key == Some(chord)
+            } else {
+                e.scope == Scope::Editor && me.scope != Scope::Editor && me.key == Some(chord)
+            };
             if e.key_free {
-                if self.key(e) == Some(chord) {
+                if self.key(e) == Some(chord) && !by_design {
                     v.push(Clash { id: e.id.clone(), what: e.what, fixed: false });
                 }
-            } else if e.chords.contains(&chord) && !(e.scope == Scope::Editor && me.key == Some(chord)) {
+            } else if e.chords.contains(&chord) && !by_design {
                 v.push(Clash { id: e.id.clone(), what: e.what, fixed: true });
             }
         }
         v
     }
 
+    /// What `pad` would meet if `id` took it: the commands that have it where `id` is read (a page's button is read
+    /// while that page's rows have the focus, so two pages never meet) and the roles the pad keeps.
     pub fn pad_clashes(&self, id: &str, pad: Pad) -> Vec<Clash> {
+        let me = entry(id).map(|e| e.scope);
         let mut v = vec![];
         for e in entries() {
             if e.id == id {
                 continue;
             }
             if e.pad_free {
-                if self.pad(e) == Some(pad) {
+                if self.pad(e) == Some(pad) && me.is_none_or(|m| overlap(m, e.scope)) {
                     v.push(Clash { id: e.id.clone(), what: e.what, fixed: false });
                 }
             } else if e.pads.contains(&pad) {
@@ -482,7 +508,7 @@ pub struct Clash {
 }
 
 /// Whether `key` can be the key of `id` at all: the shell's keys need Ctrl or Alt (or a function key) so that typing
-/// is never taken; a page's key too, unless the page's own default is a plain key.
+/// is never taken; a page's or the map editor's key too, unless its own default is a plain key.
 pub fn key_allowed(id: &str, c: Key) -> bool {
     let Some(e) = entry(id) else { return false };
     if c.ctrl
@@ -493,7 +519,7 @@ pub fn key_allowed(id: &str, c: Key) -> bool {
     {
         return true;
     }
-    matches!(e.scope, Scope::Pages(_)) && e.key.is_some_and(|d| !d.ctrl && !d.alt)
+    matches!(e.scope, Scope::Pages(_) | Scope::Editor) && e.key.is_some_and(|d| !d.ctrl && !d.alt)
         || matches!(c.key, K::PageUp | K::PageDown | K::Menu | K::Insert) && e.scope == Scope::Shell
 }
 
@@ -552,6 +578,35 @@ pub fn hit(id: &str, key: egui::Key, m: &egui::Modifiers) -> bool {
     key_of(id) == Some(Key { key, ctrl: m.command, shift: m.shift, alt: m.alt })
 }
 
+/// Whether the input has the key of command `id` pressed this frame, with exactly its modifiers.
+pub fn pressed(i: &egui::InputState, id: &str) -> bool {
+    let Some(c) = key_of(id) else { return false };
+    i.events.iter().any(|e| matches!(e, egui::Event::Key { key, pressed: true, modifiers, .. } if chord_of_event(*key, modifiers) == c))
+}
+
+/// [`pressed`], and the press is taken: nothing that reads the input later sees it.
+pub fn consume(i: &mut egui::InputState, id: &str) -> bool {
+    let Some(c) = key_of(id) else { return false };
+    let before = i.events.len();
+    i.events.retain(|e| !matches!(e, egui::Event::Key { key, pressed: true, modifiers, .. } if chord_of_event(*key, modifiers) == c));
+    i.events.len() != before
+}
+
+fn chord_of_event(key: egui::Key, m: &egui::Modifiers) -> Key {
+    Key { key, ctrl: m.command, shift: m.shift, alt: m.alt }
+}
+
+/// The page command (by id) a pad button is while `w` is shown (None: it has none there).
+pub fn pad_local(b: Pad, w: W) -> Option<&'static str> {
+    with(|o| {
+        entries()
+            .iter()
+            .filter(|e| e.pad_free && e.command.is_none() && matches!(e.scope, Scope::Pages(ws) if ws.contains(&w)))
+            .find(|e| o.pad(e) == Some(b))
+            .map(|e| e.id.as_str())
+    })
+}
+
 /// The Runs list's command a key event is, as the key that command has by default (the list reads those).
 pub fn runs_action(key: egui::Key, m: &egui::Modifiers) -> Option<egui::Key> {
     LOCAL.iter().filter(|l| l.on == [W::Runs]).find(|l| hit(l.id, key, m)).map(|l| l.key.key)
@@ -560,6 +615,17 @@ pub fn runs_action(key: egui::Key, m: &egui::Modifiers) -> Option<egui::Key> {
 /// A shell command's key as written now ("" when it has none).
 pub fn label(id: &str) -> String {
     key_of(id).map(chord_text).unwrap_or_default()
+}
+
+/// The key text of a map editor row: the table's own words while none of its commands was changed, else the keys as
+/// set (two joined with " / ").
+pub fn editor_keys_now(ids: &[&str], written: &str) -> String {
+    if ids.iter().any(|i| with(|o| o.keys.contains_key(*i))) {
+        let parts: Vec<String> = ids.iter().map(|i| label(i)).filter(|s| !s.is_empty()).collect();
+        if parts.is_empty() { words::t(words::NO_KEY).to_string() } else { parts.join(" / ") }
+    } else {
+        written.to_string()
+    }
 }
 
 /// A workspace's key as written now.

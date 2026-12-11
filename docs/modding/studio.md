@@ -254,7 +254,7 @@ Ctrl+8 (MAKE ▸ Bench, `ob://<mod id>/@bench`) tests one car as the game has it
 
 The mod's car values are held to the range the game's own cars use unless the mod turned on *Beyond the original's limits*; a value outside it is shown at the range's end and the Launch test lists which ones were held, so a launch is never shown for a car the Dyno would have refused. The numbers of a car with a turbo include the turbo curve, as the game's set-up adds it. Keys: ← → ↑ ↓, Enter, Esc; R runs the launch test, P checks two runs at every frame rate, F finds the broken mod, Space turns or holds the car (all are in Settings ▸ Keys and pads). The pad: D-pad, A and B. The command line has the numbers: `bench launch`, `bench compare`, `bench runs` and `bench find`, with `dyno show`, `dyno set` and `dyno beyond` for the Dyno ([studio-cli.md](studio-cli.md)).
 
-**How the Bench is checked.** `ob_studio::bench` tests the figures against the garage's own loop (every car of the game, with the game's files), the range rule and the playback at 30, 60, 120 and 200 frames a second, with irregular frames and with stalls; `studio::bench::tests` draws every view at the window sizes, walks the rows with keys, plays the launch at the same schedules and edits through the hosted Dyno; the run compare and the search are tested without a game (`ob_studio::bench_runs` and `ob_studio::bisect`: a comparison made at the four rates against stand-in games, a search over eight packs for one mod and for two that need each other, with the player's folder checked unchanged); `tests/cli.rs` holds the command line's output.
+**How the Bench is checked.** `ob_studio::bench` tests the figures against the garage's own loop (every car of the game, with the game's files), the range rule and the playback at 30, 60, 120 and 200 frames a second, with irregular frames and with stalls; `studio::bench::tests` draws every view at the window sizes, walks the rows with keys, plays the launch at the same schedules and edits through the hosted Dyno; the run compare and the search are tested without a game (`ob_studio::bench_runs` and `ob_studio::bisect`: a comparison made at the four rates against stand-in games, a search over eight packs for one mod and for two that need each other, with the player's folder checked unchanged) and, with the game's files and the built game program, on the real game: `studio::bench::game_tests` has the game record two runs headless from a driver's inputs, then starts the Bench's rate check on them (both replayed at 30, 60, 120 and 200 frames a second) and requires the identical verdict, and a record with one position edited to be told apart at the first rate (a picture of the view with that data is in `docs/evidence/bench-run-compare/`); `tests/cli.rs` holds the command line's output.
 
 ## Looks
 
@@ -977,20 +977,36 @@ takes the next one, and a click takes the one clicked. A change is in force at o
 | Keys and pads | Change… | Opens the section below. |
 
 **Keys and pads.** Change… on the Keys and pads row opens a list of every command that can be given another key or pad
-button: the shell's (Test, Find, Undo, Redo, the workspaces' keys, the areas and the places) and each page's own (Data,
-Browser, Looks, Runs), each with its key, its pad button, and a mark that clears each. ↑ ↓ move between commands, ← →
-between the cells of a row (Key, clear, Pad, clear, Reset), Enter (A) takes the cell: a key or pad cell then waits for the
-new key or button (Esc or B cancels the wait), a clear mark clears it, Reset puts the command back. Back and Reset all are
-at the top, and Esc (B) leaves the section. Keyboard-only and pad-only both work: a pad-only player changes pad buttons, a
-keyboard-only player changes keys. A key or button that another command reads in the same place is a clash: a banner says
-what has it, and the change waits there until it is resolved (Take it from the other command, which then has none, or
-Cancel); nothing that meets another command is saved. Enter, Esc, Tab, the arrows, the pad's A, B, X and D-pad and the map
-editor's keys keep their roles and cannot be taken; a shell command needs Ctrl or Alt (or a function key) so that typing is
-never taken. The changes are kept in `studio-settings.toml` (`[keys]` and `[pads]`: the command's id and the key or button,
-empty for none), never in a mod; a file edited by hand into a clash keeps the first of the pair. The map editor's own keys are
-not rebindable yet. `studio::keys_tests` checks that the defaults meet nowhere and that every key is read through the table;
-`studio::keys_page_tests` draws the section at the six matrix sizes for the mouse, keys and pad (with a clash shown) and
-changes a key by keyboard alone and a pad button by the pad alone.
+button: the shell's (Test, Find, Undo, Redo, the workspaces' keys, the areas and the places), each page's own (Data,
+Browser, Looks, Runs, Bench, World's Streaming tab) and the map editor's (the tools, Frame the selection, the top view
+and its fit, Hide, Isolate and Show all, the collision layer, the snap mode, Draw wall and Draw ground, Drop to the
+ground, Delete, the previous and next checkpoint, and Play / pause), each with its key, its pad button, and a mark that
+clears each. ↑ ↓ move between commands, ← → between the cells of a row (Key, clear, Pad, clear, Reset), Enter (A) takes
+the cell: a key or pad cell then waits for the new key or button (Esc or B cancels the wait), a clear mark clears it,
+Reset puts the command back. Back and Reset all are at the top, and Esc (B) leaves the section. Keyboard-only and
+pad-only both work: a pad-only player changes pad buttons, a keyboard-only player changes keys. A key or button that
+another command reads in the same place is a clash: a banner says what has it, and the change waits there until it is
+resolved (Take it from the other command, which then has none, or Cancel); nothing that meets another command is saved.
+Where a command is read decides what it meets: the shell's commands everywhere, a page's while that page is shown, the
+map editor's in World and Races (and so a page's key meets the editor's on those workspaces); two pages that are never
+shown together can have the same key or button. Enter, Esc, Tab, the arrows, the pad's A, B, X and D-pad keep their roles
+and cannot be taken; so do the map editor's keys that hold the mouse (flying, dragging, the prop menu), its Esc, Enter,
+Backspace and arrows, its file keys, Ctrl+D, undo and redo and the test keys (the shell's Test, Undo and Redo are in the
+list); a shell command needs Ctrl or Alt (or a function key) so that typing is never taken, a page's or the map
+editor's key may be a plain key where its own default is one. A page's command can have a pad button too: it works while
+that page's rows have the focus and does what its key does. The nine buttons that can change are all a shell command's
+by default (Find, the workspaces, the areas, Test, the last place, Undo and Redo), so a page command has none until it is
+given one, and taking one from a shell command asks first. The map editor's commands have keys only: the pad drives the
+editor through the shell's own commands and its rows. The changes are kept in `studio-settings.toml`
+(`[keys]` and `[pads]`: the command's id and the key or button, empty for none), never in a mod; a file edited by hand into a clash
+keeps one of the pair. What is set shows where the player looks for it: Studio's Help tab and Help ▸ Controls, the
+legend row, the menus' key text, Find, the tooltips and the toolbar, and in the map editor Help ▸ Controls, its menus,
+the tools' tooltips and the hint line; the tables of defaults in these docs are the defaults.
+`studio::keys_tests` checks that the defaults meet nowhere, that every key is read through the table and, for the map
+editor's commands, that each is in the table with the key its key table shows, what each meets and that a press is read
+with exactly the key as set; `studio::keys_page_tests` draws the section at the six matrix sizes for the mouse, keys and
+pad (with a clash shown), changes a key by keyboard alone (a map editor command too) and a pad button by the pad alone
+(and presses it on its page), and `editor::menu::tests` presses a changed editor key in the editor's own frame.
 
 A status is never shown by colour alone. Each mark has a shape of its own, a disc with a tick (passed), a ring with a
 dot (note), a triangle with an exclamation mark (warning), a rounded square with a cross (problem) and an open arc

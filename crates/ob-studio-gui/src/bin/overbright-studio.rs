@@ -614,7 +614,7 @@ fn run_shot(cli: &Cli) -> Result<()> {
         if cli.bench_go.is_some() {
             shot::frames(&mut s, size, scale, 3);
             let mut waited = 0;
-            while (s.bench.runs.job.is_some() || s.bench.find.job.is_some()) && waited < 600 {
+            while (s.bench.runs.job.is_some() || s.bench.find.job.is_some()) && waited < 4800 {
                 std::thread::sleep(std::time::Duration::from_millis(50));
                 shot::frames(&mut s, size, scale, 1);
                 waited += 1;

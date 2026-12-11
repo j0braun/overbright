@@ -234,3 +234,178 @@ fn the_key_table_shows_the_keys_as_set() {
     assert_eq!(row.keys_now(), "Ctrl+Shift+F");
     bindings::set(Overrides::default());
 }
+
+fn plain(key: egui::Key) -> Key {
+    Key { key, ctrl: false, shift: false, alt: false }
+}
+
+/// Puts the default keys back when a test that changed them ends (even by a panic).
+struct Restore;
+impl Drop for Restore {
+    fn drop(&mut self) {
+        bindings::set(Overrides::default());
+    }
+}
+
+/// Every command of the map editor that can change is in the table, with the key its own key table shows, and no fixed
+/// row repeats it.
+#[test]
+fn the_map_editors_commands_are_in_the_table_with_the_keys_its_key_table_shows() {
+    use super::bindings::Scope;
+    for c in super::keymap::EDITOR {
+        let e = bindings::entry(c.id).unwrap_or_else(|| panic!("{} is not in the table", c.id));
+        assert!(e.key_free && !e.pad_free && e.scope == Scope::Editor, "{}", c.id);
+        assert_eq!(e.key, Some(c.key), "{}", c.id);
+        assert!(bindings::listed().iter().any(|l| l.id == c.id), "{} is on the Settings page", c.id);
+    }
+    for t in Tool::ALL {
+        let e = bindings::entry(t.id()).unwrap_or_else(|| panic!("the {} tool is not in the table", t.name()));
+        assert!(e.key_free && e.key == Some(plain(t.key())), "{}", t.id());
+    }
+    // A row of the editor's key table that names its commands: each is there, with the chord the row's text shows.
+    let mut named = 0;
+    for b in EDITOR_KEYS.iter().filter(|b| !b.ids.is_empty()) {
+        let chords = editor_chords(b.keys);
+        assert_eq!(chords.len(), b.ids.len(), "{}: one chord for each command", b.keys);
+        for (id, chord) in b.ids.iter().zip(chords) {
+            assert_eq!(bindings::entry(id).and_then(|e| e.key), Some(chord), "{id}: the row says {}", b.keys);
+            named += 1;
+        }
+    }
+    assert_eq!(named, super::keymap::EDITOR.len(), "every command of the table is in a row of the key table");
+    // What stays fixed is still listed as fixed, and is not on the Settings page.
+    let fixed: Vec<_> = bindings::entries().iter().filter(|e| e.scope == Scope::Editor && !e.free()).collect();
+    assert!(fixed.len() >= 8 && fixed.iter().all(|e| !e.chords.is_empty()), "{}", fixed.len());
+    assert!(fixed.iter().all(|e| !EDITOR_KEYS.iter().any(|b| !b.ids.is_empty() && e.what == b.what)));
+}
+
+/// The clash rules of an editor command: the other editor commands, the pages and the shell that read the key where
+/// the editor is, and the fixed keys; a page's own default key over the editor's is no clash either way.
+#[test]
+fn an_editor_key_meets_what_reads_it_where_the_editor_is_and_a_fixed_key_cannot_be_taken() {
+    let o = Overrides::default();
+    let c = o.key_clashes("editor.hide", plain(egui::Key::K));
+    assert_eq!(c.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["editor.snap"]);
+    assert!(!c[0].fixed);
+    // A page on a tool workspace reads F2 (Runs' Rename).
+    assert!(o.key_clashes("editor.top", plain(egui::Key::F2)).iter().any(|c| c.id == "runs.rename" && !c.fixed));
+    // The shell's.
+    let ctrl_k = Key { key: egui::Key::K, ctrl: true, shift: false, alt: false };
+    assert!(o.key_clashes("editor.frame", ctrl_k).iter().any(|c| c.id == "find"));
+    // Fixed: the editor's Ctrl+S, Esc, and the arrows the shell moves with.
+    let ctrl_s = Key { key: egui::Key::S, ctrl: true, shift: false, alt: false };
+    let c = o.key_clashes("editor.frame", ctrl_s);
+    assert!(!c.is_empty() && c.iter().all(|c| c.fixed), "{c:?}");
+    assert!(o.key_clashes("editor.frame", plain(egui::Key::Escape)).iter().all(|c| c.fixed));
+    assert!(!o.key_clashes("editor.frame", plain(egui::Key::ArrowUp)).is_empty());
+    // A page's default key over the editor's: the Runs list's C against the Checkpoint tool.
+    assert!(o.key_clashes("runs.compare", plain(egui::Key::C)).is_empty());
+    assert!(o.key_clashes("editor.tool.checkpoint", plain(egui::Key::C)).is_empty());
+    // But a page's key moved onto an editor key is one.
+    assert!(o.key_clashes("runs.rename", plain(egui::Key::F)).iter().any(|c| c.id == "editor.frame"));
+    // A plain key is allowed for an editor command (its default is plain), as for a page's; a shell command needs Ctrl.
+    assert!(bindings::key_allowed("editor.frame", plain(egui::Key::Q)));
+    assert!(!bindings::key_allowed("find", plain(egui::Key::Q)));
+    // Take, clear and reset by hand: the other command loses the key, the command has it, reset puts it back.
+    let mut o = Overrides::default();
+    for id in ["editor.snap"] {
+        o.set_key(id, None);
+    }
+    o.set_key("editor.hide", Some(plain(egui::Key::K)));
+    assert_eq!(o.key(bindings::entry("editor.hide").unwrap()), Some(plain(egui::Key::K)));
+    assert_eq!(o.key(bindings::entry("editor.snap").unwrap()), None);
+    o.reset("editor.hide");
+    o.reset("editor.snap");
+    assert!(o.is_default());
+}
+
+/// A press of an editor command's key is found, and taken, as the key is set; with the other modifiers it is not.
+#[test]
+fn the_editor_reads_its_keys_through_the_table_with_exactly_their_modifiers() {
+    let _g = crate::editor::theme::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _r = Restore;
+    let press = |key, m: egui::Modifiers| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: m };
+    let input = |events: Vec<egui::Event>| {
+        let mut i = egui::InputState::default();
+        i.events = events;
+        i
+    };
+    let mut i = input(vec![press(egui::Key::B, egui::Modifiers::SHIFT), press(egui::Key::B, egui::Modifiers::NONE)]);
+    assert!(bindings::pressed(&i, "editor.ground") && bindings::pressed(&i, "editor.wall"));
+    assert!(bindings::consume(&mut i, "editor.ground"));
+    assert!(!bindings::consume(&mut i, "editor.ground"), "taken once");
+    assert!(bindings::pressed(&i, "editor.wall"), "the plain B is still there");
+    let ctrl = egui::Modifiers { ctrl: true, command: true, ..Default::default() };
+    assert!(!bindings::pressed(&input(vec![press(egui::Key::H, ctrl)]), "editor.hide"), "Ctrl+H is not H");
+    // Set to another key (and cleared): the new one is read, the old one is not.
+    let mut o = Overrides::default();
+    o.set_key("editor.wall", Some(plain(egui::Key::F9)));
+    o.set_key("editor.ground", None);
+    bindings::set(o);
+    let i = input(vec![press(egui::Key::B, egui::Modifiers::NONE), press(egui::Key::B, egui::Modifiers::SHIFT)]);
+    assert!(!bindings::pressed(&i, "editor.wall") && !bindings::pressed(&i, "editor.ground"));
+    let i = input(vec![press(egui::Key::F9, egui::Modifiers::NONE)]);
+    assert!(bindings::pressed(&i, "editor.wall"));
+    assert_eq!(bindings::label("editor.wall"), "F9");
+    assert_eq!(bindings::label("editor.ground"), "");
+    assert_eq!(bindings::editor_keys_now(&["editor.wall", "editor.ground"], "B / Shift+B"), "F9");
+    bindings::set(Overrides::default());
+    assert_eq!(bindings::editor_keys_now(&["editor.wall", "editor.ground"], "B / Shift+B"), "B / Shift+B");
+}
+
+/// A page's command can have a pad button: the clash with the shell's, pages that are never shown together sharing
+/// one, the same page not, and the button found only where the page is.
+#[test]
+fn a_page_command_can_have_a_pad_button_and_two_pages_may_share_it() {
+    use super::nav::Pad;
+    let _g = crate::editor::theme::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _r = Restore;
+    let mut o = Overrides::default();
+    for id in ["bench.run", "looks.blank", "runs.rename", "data.export"] {
+        let e = bindings::entry(id).unwrap();
+        assert!(e.pad_free && e.pad.is_none(), "{id}: a pad button can be given, none is by default");
+    }
+    // Every button that can change is a shell command's by default: Y is Find's.
+    let c = o.pad_clashes("bench.run", Pad::Y);
+    assert_eq!(c.len(), 1);
+    assert_eq!((c[0].id.as_str(), c[0].fixed), ("find", false));
+    assert!(o.pad_clashes("bench.run", Pad::A).iter().all(|c| c.fixed), "A keeps its role");
+    // Take it: Find loses it.
+    o.set_pad("find", None);
+    o.set_pad("bench.run", Some(Pad::Y));
+    assert_eq!(o.pad_clashes("bench.prove", Pad::Y).iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["bench.run"]);
+    assert!(o.pad_clashes("looks.blank", Pad::Y).is_empty(), "the Bench and Looks are never shown together");
+    assert_eq!(o.pad_clashes("find", Pad::Y).len(), 1, "the shell reads it everywhere");
+    // It is read where the page is.
+    bindings::set(o.clone());
+    assert_eq!(bindings::pad_local(Pad::Y, Workspace::Bench), Some("bench.run"));
+    assert_eq!(bindings::pad_local(Pad::Y, Workspace::Looks), None);
+    assert_eq!(super::nav::pad_command(Pad::Y), None, "Find gave it up");
+    // The settings file keeps it, and a file that makes two commands of one page share a button keeps one.
+    assert_eq!(Overrides::from_text(&o.to_text()), o);
+    assert!(o.to_text().contains("\"bench.run\" = \"Y\""));
+    let both = Overrides::from_text("[pads]\nfind = \"\"\n\"bench.run\" = \"Y\"\n\"bench.prove\" = \"Y\"\n");
+    assert_eq!(both.pads.values().filter(|p| **p == Some(Pad::Y)).count(), 1, "{:?}", both.pads);
+    // Reset puts the shell's button back.
+    let mut o = o;
+    o.reset("bench.run");
+    o.reset("find");
+    assert!(o.is_default());
+}
+
+/// The changes of editor and page commands round-trip through the settings file, with the cleared ones.
+#[test]
+fn the_editor_and_page_changes_round_trip_through_the_settings_file() {
+    let mut o = Overrides::default();
+    o.set_key("editor.frame", Some(plain(egui::Key::F9)));
+    o.set_key("editor.delete", None);
+    o.set_key("editor.tool.grid", Some(Key { key: egui::Key::G, ctrl: false, shift: true, alt: false }));
+    o.set_pad("prev_area", None);
+    o.set_pad("bench.prove", Some(super::nav::Pad::LT));
+    let text = o.to_text();
+    assert!(text.contains("\"editor.frame\" = \"F9\"") && text.contains("\"editor.delete\" = \"\""), "{text}");
+    assert_eq!(Overrides::from_text(&text), o);
+    // A fixed row of the editor's has no command to change, and a pad button on an editor command is dropped.
+    assert_eq!(Overrides::from_text("[keys]\n\"editor.0\" = \"F9\"\n"), Overrides::default());
+    assert_eq!(Overrides::from_text("[pads]\n\"editor.frame\" = \"Y\"\n"), Overrides::default());
+}

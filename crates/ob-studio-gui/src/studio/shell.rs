@@ -965,8 +965,81 @@ impl Studio {
                 return;
             }
         }
+        // A page's own command on a pad button: read while that page's rows have the focus.
+        if let Some(id) = bindings::pad_local(b, self.nav.workspace)
+            && self.local_ready(id)
+        {
+            self.nav.input = kind;
+            self.run_local(id);
+            return;
+        }
         if let Some(c) = nav::pad_command(b) {
             self.command(c, Some(kind));
+        }
+    }
+
+    /// Whether page command `id` is read now: the page is shown and its rows (not a text field) have the focus, as for
+    /// its key.
+    fn local_ready(&self, id: &str) -> bool {
+        match id.split('.').next() {
+            Some("data") => self.on_data_rows() && !self.data.typing(),
+            Some("bench") => self.on_bench_rows() && !self.bench.typing(),
+            Some("browser") => self.on_browser_rows(),
+            Some("looks") => self.on_looks_rows(),
+            Some("runs") => self.nav.workspace == Workspace::Runs && self.runs.row_focused(&self.ctx),
+            Some("stream") => self.editing() && self.nav.workspace == Workspace::World,
+            _ => false,
+        }
+    }
+
+    /// Page command `id`, as its key does it (the key and the pad button both come here).
+    fn run_local(&mut self, id: &str) {
+        match id {
+            "data.select_all" => {
+                self.data.select_all();
+            }
+            "data.export" => self.data_ask(Some(data::Ask::Export)),
+            "data.import" => self.data_ask(Some(data::Ask::Import)),
+            "data.add_language" => self.data_ask(Some(data::Ask::AddLanguage)),
+            "data.add_string" => self.data_ask(Some(data::Ask::AddString)),
+            "data.dyno_prev" | "data.dyno_next" => {
+                if self.data.on_dyno() {
+                    self.data.dyno.step_car(if id == "data.dyno_prev" { -1 } else { 1 });
+                }
+            }
+            "bench.run" => self.bench.run(),
+            "bench.prove" => self.bench.go_key(bench::Start::Prove),
+            "bench.find" => self.bench.go_key(bench::Start::Find),
+            "bench.spin" => self.bench.turn_key(),
+            "stream.open" => {
+                self.bottom_tab = BottomTab::Editor;
+                self.editor_pick_tab(crate::editor::stream_tab::TAB);
+            }
+            "browser.export" => match self.browser.export_act() {
+                Some(a) => self.browser_act(a),
+                None => self.verdict = Some(words::t(words::CHOOSE_A_MODEL_OR_SOUND_TO_EXPORT).into()),
+            },
+            "browser.export_area" => self.browser_act(browser::Act::ExportArea),
+            "browser.import" => match self.browser.import_act() {
+                Some(a) => self.browser_act(a),
+                None => self.verdict = Some(words::t(words::CHOOSE_A_MODEL_TO_BRING_BACK).into()),
+            },
+            "looks.blank" => {
+                if let Some(a) = self.looks.blank_act() {
+                    self.looks_act(a);
+                }
+            }
+            "looks.pick" => {
+                if let Some(a) = self.looks.pick_act() {
+                    self.looks_act(a);
+                }
+            }
+            "looks.swap" => self.looks.swap_sides(),
+            "looks.layout" => self.looks.toggle_layout(),
+            _ if id.starts_with("runs.") => {
+                self.runs.key = super::keymap::LOCAL.iter().find(|l| l.id == id).map(|l| l.key.key);
+            }
+            _ => {}
         }
     }
 
@@ -2716,16 +2789,11 @@ impl Studio {
             self.nav.input = InputKind::Keyboard;
             self.browser.step_chip(d);
         }
-        if export_key {
-            self.nav.input = InputKind::Keyboard;
-            match self.browser.export_act() {
-                Some(a) => self.browser_act(a),
-                None => self.verdict = Some(words::t(words::CHOOSE_A_MODEL_OR_SOUND_TO_EXPORT).into()),
+        for (on, id) in [(export_key, "browser.export"), (area_key, "browser.export_area")] {
+            if on {
+                self.nav.input = InputKind::Keyboard;
+                self.run_local(id);
             }
-        }
-        if area_key {
-            self.nav.input = InputKind::Keyboard;
-            self.browser_act(browser::Act::ExportArea);
         }
         if pick_cancel {
             self.nav.input = InputKind::Keyboard;
@@ -2742,48 +2810,21 @@ impl Studio {
                 _ => self.looks.to_end(true),
             }
         }
-        if stream_key {
-            self.nav.input = InputKind::Keyboard;
-            self.bottom_tab = BottomTab::Editor;
-            self.editor_pick_tab(crate::editor::stream_tab::TAB);
-        }
-        if bench_run_key {
-            self.nav.input = InputKind::Keyboard;
-            self.bench.run();
-        }
-        if let Some(what) = bench_go {
-            self.nav.input = InputKind::Keyboard;
-            self.bench.go_key(what);
-        }
-        if bench_spin_key {
-            self.nav.input = InputKind::Keyboard;
-            self.bench.turn_key();
-        }
-        if swap_key {
-            self.nav.input = InputKind::Keyboard;
-            self.looks.swap_sides();
-        }
-        if layout_key {
-            self.nav.input = InputKind::Keyboard;
-            self.looks.toggle_layout();
-        }
-        if blank_key {
-            self.nav.input = InputKind::Keyboard;
-            if let Some(a) = self.looks.blank_act() {
-                self.looks_act(a);
-            }
-        }
-        if pick_key {
-            self.nav.input = InputKind::Keyboard;
-            if let Some(a) = self.looks.pick_act() {
-                self.looks_act(a);
-            }
-        }
-        if import_key {
-            self.nav.input = InputKind::Keyboard;
-            match self.browser.import_act() {
-                Some(a) => self.browser_act(a),
-                None => self.verdict = Some(words::t(words::CHOOSE_A_MODEL_TO_BRING_BACK).into()),
+        for (on, id) in [
+            (stream_key, "stream.open"),
+            (bench_run_key, "bench.run"),
+            (bench_go == Some(bench::Start::Prove), "bench.prove"),
+            (bench_go == Some(bench::Start::Find), "bench.find"),
+            (bench_spin_key, "bench.spin"),
+            (swap_key, "looks.swap"),
+            (layout_key, "looks.layout"),
+            (blank_key, "looks.blank"),
+            (pick_key, "looks.pick"),
+            (import_key, "browser.import"),
+        ] {
+            if on {
+                self.nav.input = InputKind::Keyboard;
+                self.run_local(id);
             }
         }
         for act in data_acts {

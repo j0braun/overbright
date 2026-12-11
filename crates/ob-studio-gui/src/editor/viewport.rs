@@ -708,7 +708,7 @@ impl Viewport {
         if !ctx.egui_wants_keyboard_input()
             && !self.flying
             && response.hovered()
-            && ctx.input(|i| i.key_pressed(egui::Key::T) && i.modifiers.is_none())
+            && ctx.input(|i| crate::studio::bindings::pressed(i, "editor.top"))
         {
             if self.persp.is_some() {
                 self.leave_top(s, None);
@@ -761,7 +761,7 @@ impl Viewport {
             let step = (self.fly.speed * 0.25).max(1.0) * notches;
             s.camera.position += s.camera.forward() * step;
         }
-        if !typing && response.hovered() && ctx.input(|i| i.key_pressed(egui::Key::F) && i.modifiers.is_none()) {
+        if !typing && response.hovered() && ctx.input(|i| crate::studio::bindings::pressed(i, "editor.frame")) {
             self.frame_selection(s);
         }
 
@@ -844,7 +844,7 @@ impl Viewport {
         }
         if response.hovered()
             && !ctx.egui_wants_keyboard_input()
-            && ctx.input(|i| i.key_pressed(egui::Key::Home) && i.modifiers.is_none())
+            && ctx.input(|i| crate::studio::bindings::pressed(i, "editor.fit"))
         {
             self.fit_top(s);
         }
