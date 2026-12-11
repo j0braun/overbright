@@ -153,6 +153,7 @@ pub fn from_text(text: &str) -> Access {
 pub fn load() {
     if let Ok(t) = std::fs::read_to_string(crate::editor::weak::path()) {
         set(from_text(&t));
+        super::bindings::load_text(&t);
     }
 }
 

@@ -154,3 +154,12 @@ fn every_studio_flag_and_workspace_is_in_the_usage_block_both_ways() {
         assert!(line.contains(&n), "the --workspace list does not name `{n}`");
     }
 }
+
+/// The page says how the keys are set and where they are kept, and every Settings row is in its table.
+#[test]
+fn the_settings_section_for_keys_and_pads_is_documented() {
+    let doc = doc();
+    assert!(doc.contains("Settings ▸ Keys and pads"));
+    assert!(doc.contains("`[keys]` and `[pads]`"));
+    assert!(doc.contains("| Keys and pads | Change… |"));
+}

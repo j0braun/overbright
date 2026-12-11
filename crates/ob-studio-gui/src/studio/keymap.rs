@@ -5,12 +5,15 @@
 
 use egui::Key as K;
 
-use super::nav::Key;
+use super::nav::{Command, Key, Pad};
+use super::words;
 use super::workspace::Workspace as W;
 
 /// One page-local key.
 #[derive(Clone, Copy, Debug)]
 pub struct Local {
+    /// The command's id: what the settings file and the Settings page name it by.
+    pub id: &'static str,
     /// The workspaces where it is read.
     pub on: &'static [W],
     pub key: Key,
@@ -26,45 +29,92 @@ const fn ctrl(key: K) -> Key {
 const fn shift(key: K) -> Key {
     Key { key, ctrl: false, shift: true, alt: false }
 }
+const fn alt(key: K) -> Key {
+    Key { key, ctrl: false, shift: false, alt: true }
+}
+const fn ctrl_shift(key: K) -> Key {
+    Key { key, ctrl: true, shift: true, alt: false }
+}
 const fn plain(key: K) -> Key {
     Key { key, ctrl: false, shift: false, alt: false }
 }
+
+/// One shell command the player can give another key or pad button.
+#[derive(Clone, Copy, Debug)]
+pub struct ShellCmd {
+    pub id: &'static str,
+    /// What it does, as the table words it (shown through `words::t`).
+    pub word: &'static str,
+    pub command: Command,
+    pub key: Key,
+    /// The pad button (None: the pad has no button for it; a button the pad keeps for a role is not here).
+    pub pad: Option<Pad>,
+}
+
+const fn sc(id: &'static str, word: &'static str, command: Command, key: Key, pad: Option<Pad>) -> ShellCmd {
+    ShellCmd { id, word, command, key, pad }
+}
+
+/// The shell's commands that can be given another key (and pad button). The workspaces' Ctrl+number keys are made
+/// from [`super::workspace::Workspace::ctrl_key`] in [`super::bindings`]; Enter, Esc, Tab, the arrows and the pad's
+/// A, B, X and D-pad keep their roles and are not here.
+pub const SHELL: &[ShellCmd] = &[
+    sc("menu", words::MENU, Command::Menu, Key { key: K::F10, ctrl: false, shift: true, alt: false }, None),
+    sc("find", words::FIND, Command::Find, ctrl(K::K), Some(Pad::Y)),
+    sc("prev_workspace", words::PREVIOUS_WORKSPACE, Command::PrevWorkspace, ctrl(K::PageUp), Some(Pad::LB)),
+    sc("next_workspace", words::NEXT_WORKSPACE, Command::NextWorkspace, ctrl(K::PageDown), Some(Pad::RB)),
+    sc("prev_area", words::PREVIOUS_AREA, Command::PrevArea, shift(K::F6), Some(Pad::LT)),
+    sc("next_area", words::NEXT_AREA, Command::NextArea, plain(K::F6), Some(Pad::RT)),
+    sc("test", words::TEST, Command::Test, plain(K::F5), Some(Pad::Start)),
+    sc("last_place", words::LAST_PLACE, Command::LastPlace, alt(K::ArrowLeft), Some(Pad::View)),
+    sc("next_place", words::NEXT_PLACE, Command::NextPlace, alt(K::ArrowRight), None),
+    sc("edit_address", words::ADDRESS, Command::EditAddress, ctrl(K::L), None),
+    sc("copy_address", words::COPY_ADDRESS, Command::CopyAddress, ctrl_shift(K::C), None),
+    sc("undo", words::UNDO, Command::Undo, ctrl(K::Z), Some(Pad::L4)),
+    sc("redo", words::REDO, Command::Redo, ctrl(K::Y), Some(Pad::R4)),
+    sc("new_mod", words::NEW_MOD_TITLE, Command::NewMod, ctrl(K::N), None),
+    sc("tutorial", words::TUTORIAL, Command::Tutorial, plain(K::F1), None),
+    sc("shading", words::SHADING, Command::Shading, plain(K::F8), None),
+    sc("pop_out", words::POP_OUT, Command::PopOut, ctrl_shift(K::P), None),
+];
 
 /// The Browser's keys: in its workspace, and in the Browser tab of a tool workspace's dock while that has the focus.
 const BROWSER: &[W] = &[W::Browser, W::World, W::Races, W::Runs];
 
 pub const LOCAL: &[Local] = &[
-    Local { on: &[W::Data], key: ctrl(K::A), what: "Select every cell", over_editor: false },
-    Local { on: &[W::Data], key: ctrl(K::E), what: "Export the records", over_editor: false },
-    Local { on: &[W::Data], key: ctrl(K::I), what: "Import records", over_editor: false },
+    Local { id: "data.select_all", on: &[W::Data], key: ctrl(K::A), what: "Select every cell", over_editor: false },
+    Local { id: "data.export", on: &[W::Data], key: ctrl(K::E), what: "Export the records", over_editor: false },
+    Local { id: "data.import", on: &[W::Data], key: ctrl(K::I), what: "Import records", over_editor: false },
     Local {
+        id: "data.add_language",
         on: &[W::Data],
         key: Key { key: K::L, ctrl: true, shift: true, alt: false },
         what: "Strings: add a language",
         over_editor: false,
     },
     Local {
+        id: "data.add_string",
         on: &[W::Data],
         key: Key { key: K::N, ctrl: true, shift: true, alt: false },
         what: "Strings: add a string",
         over_editor: false,
     },
-    Local { on: &[W::Data], key: plain(K::PageUp), what: "Dyno: the previous car", over_editor: false },
-    Local { on: &[W::Data], key: plain(K::PageDown), what: "Dyno: the next car", over_editor: false },
-    Local { on: BROWSER, key: ctrl(K::E), what: "Export the shown item", over_editor: false },
-    Local { on: BROWSER, key: Key { key: K::E, ctrl: true, shift: true, alt: false }, what: "Export the area", over_editor: false },
-    Local { on: BROWSER, key: ctrl(K::I), what: "Import", over_editor: false },
-    Local { on: &[W::Looks], key: ctrl(K::B), what: "Show a blank picture", over_editor: false },
-    Local { on: &[W::Looks], key: ctrl(K::P), what: "Pick a surface in the world", over_editor: false },
-    Local { on: &[W::Looks], key: ctrl(K::R), what: "Swap the sides of the before / after", over_editor: false },
-    Local { on: &[W::Looks], key: ctrl(K::T), what: "Slider or side by side", over_editor: false },
-    Local { on: &[W::Runs], key: plain(K::C), what: "Compare with the run shown", over_editor: true },
-    Local { on: &[W::Runs], key: plain(K::R), what: "Replay check", over_editor: false },
-    Local { on: &[W::Runs], key: plain(K::T), what: "Take over here", over_editor: true },
-    Local { on: &[W::Runs], key: plain(K::G), what: "Race against it", over_editor: true },
-    Local { on: &[W::Runs], key: plain(K::M), what: "Make a race", over_editor: false },
-    Local { on: &[W::Runs], key: plain(K::F2), what: "Rename", over_editor: false },
-    Local { on: &[W::Runs], key: plain(K::Delete), what: "Delete", over_editor: true },
+    Local { id: "data.dyno_prev", on: &[W::Data], key: plain(K::PageUp), what: "Dyno: the previous car", over_editor: false },
+    Local { id: "data.dyno_next", on: &[W::Data], key: plain(K::PageDown), what: "Dyno: the next car", over_editor: false },
+    Local { id: "browser.export", on: BROWSER, key: ctrl(K::E), what: "Export the shown item", over_editor: false },
+    Local { id: "browser.export_area", on: BROWSER, key: Key { key: K::E, ctrl: true, shift: true, alt: false }, what: "Export the area", over_editor: false },
+    Local { id: "browser.import", on: BROWSER, key: ctrl(K::I), what: "Import", over_editor: false },
+    Local { id: "looks.blank", on: &[W::Looks], key: ctrl(K::B), what: "Show a blank picture", over_editor: false },
+    Local { id: "looks.pick", on: &[W::Looks], key: ctrl(K::P), what: "Pick a surface in the world", over_editor: false },
+    Local { id: "looks.swap", on: &[W::Looks], key: ctrl(K::R), what: "Swap the sides of the before / after", over_editor: false },
+    Local { id: "looks.layout", on: &[W::Looks], key: ctrl(K::T), what: "Slider or side by side", over_editor: false },
+    Local { id: "runs.compare", on: &[W::Runs], key: plain(K::C), what: "Compare with the run shown", over_editor: true },
+    Local { id: "runs.replay", on: &[W::Runs], key: plain(K::R), what: "Replay check", over_editor: false },
+    Local { id: "runs.take_over", on: &[W::Runs], key: plain(K::T), what: "Take over here", over_editor: true },
+    Local { id: "runs.race_against", on: &[W::Runs], key: plain(K::G), what: "Race against it", over_editor: true },
+    Local { id: "runs.make_race", on: &[W::Runs], key: plain(K::M), what: "Make a race", over_editor: false },
+    Local { id: "runs.rename", on: &[W::Runs], key: plain(K::F2), what: "Rename", over_editor: false },
+    Local { id: "runs.delete", on: &[W::Runs], key: plain(K::Delete), what: "Delete", over_editor: true },
 ];
 
 /// The keys every page shares for moving about (not page-local).

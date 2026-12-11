@@ -1,6 +1,7 @@
 //! No two shortcuts meet: the shell's key table, every page's own keys ([`super::keymap::LOCAL`]) and the map
 //! editor's table and tool keys, checked against each other for every workspace.
 
+use super::bindings::{self, Overrides, editor_chords};
 use super::keymap::{LOCAL, SHARED, SHELL_OVER_EDITOR};
 use super::nav::{KEYS, Key, key_command};
 use super::workspace::{Kind, Workspace};
@@ -8,37 +9,6 @@ use crate::editor::menu::{KEYS as EDITOR_KEYS, Tool};
 
 fn text(k: Key) -> String {
     format!("{}{}{}{}", if k.ctrl { "Ctrl+" } else { "" }, if k.shift { "Shift+" } else { "" }, if k.alt { "Alt+" } else { "" }, k.key.name())
-}
-
-/// The chords of one editor key cell ("Ctrl+Z, Ctrl+Y (Ctrl+Shift+Z)", "[ / ]", "Esc, Backspace"). A binding that
-/// needs the mouse held or the wheel gives none (its letters are not free-standing keys).
-fn editor_chords(cell: &str) -> Vec<Key> {
-    let low = cell.to_ascii_lowercase();
-    if ["rmb", "lmb", "wheel", "drag", "while flying", "click"].iter().any(|w| low.contains(w)) {
-        return vec![];
-    }
-    let mut out = vec![];
-    for part in cell.replace(['(', ')'], ",").split([',', '/']) {
-        let part = part.trim();
-        let (mut ctrl, mut shift, mut alt) = (false, false, false);
-        let mut rest = part;
-        loop {
-            if let Some(r) = rest.strip_prefix("Ctrl+") {
-                (ctrl, rest) = (true, r);
-            } else if let Some(r) = rest.strip_prefix("Shift+") {
-                (shift, rest) = (true, r);
-            } else if let Some(r) = rest.strip_prefix("Alt+") {
-                (alt, rest) = (true, r);
-            } else {
-                break;
-            }
-        }
-        let rest = if rest.trim() == "Del" { "Delete" } else { rest.trim() };
-        if let Some(key) = egui::Key::from_name(rest) {
-            out.push(Key { key, ctrl, shift, alt });
-        }
-    }
-    out
 }
 
 /// Every chord of the map editor: its key table and its tools' keys.
@@ -161,4 +131,106 @@ fn every_key_the_shell_takes_for_a_page_is_in_the_table() {
         }
         assert!(table.contains(&name), "the shell takes the key {name} for a page: add it to keymap::LOCAL");
     }
+}
+
+/// The defaults meet nowhere: no command's key or pad button is another's, apart from the documented shell-over-editor
+/// chords.
+#[test]
+fn the_defaults_are_clash_free() {
+    let o = Overrides::default();
+    for e in bindings::entries().iter().filter(|e| e.key_free) {
+        if let Some(c) = e.key {
+            assert!(o.key_clashes(&e.id, c).is_empty(), "{}: {} meets {:?}", e.id, text(c), o.key_clashes(&e.id, c));
+        }
+        if let Some(p) = e.pad {
+            assert!(o.pad_clashes(&e.id, p).is_empty(), "{}: {p:?} meets {:?}", e.id, o.pad_clashes(&e.id, p));
+        }
+    }
+}
+
+/// The shell reads the keys through the table and the table has every default of the old fixed one.
+#[test]
+fn the_shell_reads_the_keys_through_the_table() {
+    use super::nav::{Command, Pad, key_command, pad_command};
+    let k = |key, ctrl, shift, alt| key_command(Key { key, ctrl, shift, alt });
+    assert_eq!(k(egui::Key::F5, false, false, false), Some(Command::Test));
+    assert_eq!(k(egui::Key::K, true, false, false), Some(Command::Find));
+    assert_eq!(k(egui::Key::F6, false, true, false), Some(Command::PrevArea));
+    assert_eq!(k(egui::Key::Num2, true, false, false), Some(Command::Workspace(Workspace::World)));
+    assert_eq!(k(egui::Key::Comma, true, false, false), Some(Command::Workspace(Workspace::Settings)));
+    assert_eq!(k(egui::Key::Enter, false, false, false), Some(Command::Select));
+    assert_eq!(pad_command(Pad::RB), Some(Command::NextWorkspace));
+    assert_eq!(pad_command(Pad::Y), Some(Command::Find));
+    assert_eq!(pad_command(Pad::X), Some(Command::Menu));
+}
+
+#[test]
+fn a_rebound_key_is_read_and_the_old_one_is_not() {
+    use super::nav::{Command, key_command};
+    let mut o = Overrides::default();
+    let new = Key { key: egui::Key::F9, ctrl: false, shift: false, alt: false };
+    assert!(o.key_clashes("test", new).is_empty());
+    o.set_key("test", Some(new));
+    bindings::set(o);
+    assert_eq!(key_command(new), Some(Command::Test));
+    assert_eq!(key_command(Key { key: egui::Key::F5, ctrl: false, shift: false, alt: false }), None);
+    assert_eq!(bindings::label("test"), "F9");
+    bindings::set(Overrides::default());
+    assert_eq!(bindings::label("test"), "F5");
+}
+
+#[test]
+fn clashes_are_found_in_scope_and_fixed_roles_cannot_be_taken() {
+    let o = Overrides::default();
+    let ctrl_k = Key { key: egui::Key::K, ctrl: true, shift: false, alt: false };
+    let c = o.key_clashes("test", ctrl_k);
+    assert_eq!(c.len(), 1);
+    assert_eq!(c[0].id, "find");
+    assert!(!c[0].fixed);
+    // Enter is a role the keys keep; a map editor key (Q, the select tool) is fixed too.
+    let enter = Key { key: egui::Key::Enter, ctrl: false, shift: false, alt: false };
+    assert!(o.key_clashes("runs.rename", enter).iter().all(|c| c.fixed));
+    assert!(!o.key_clashes("runs.rename", enter).is_empty());
+    // The same chord on two pages that never show together is no clash: Data's Ctrl+E and the Browser's.
+    let ctrl_e = Key { key: egui::Key::E, ctrl: true, shift: false, alt: false };
+    assert!(o.key_clashes("looks.blank", ctrl_e).is_empty());
+    assert!(!o.key_clashes("data.import", ctrl_e).is_empty());
+    // A pad button another command has, and one that keeps its role.
+    assert_eq!(o.pad_clashes("test", super::nav::Pad::Y)[0].id, "find");
+    assert!(o.pad_clashes("test", super::nav::Pad::A)[0].fixed);
+    // Typing keys need Ctrl or Alt for the shell's commands.
+    assert!(!bindings::key_allowed("find", Key { key: egui::Key::Q, ctrl: false, shift: false, alt: false }));
+    assert!(bindings::key_allowed("find", Key { key: egui::Key::F9, ctrl: false, shift: false, alt: false }));
+}
+
+#[test]
+fn the_changes_round_trip_through_the_settings_file() {
+    let mut o = Overrides::default();
+    o.set_key("find", Some(Key { key: egui::Key::F, ctrl: true, shift: true, alt: false }));
+    o.set_key("undo", None);
+    o.set_key("runs.rename", Some(Key { key: egui::Key::F3, ctrl: false, shift: false, alt: false }));
+    o.set_pad("find", None);
+    o.set_pad("test", Some(super::nav::Pad::Y));
+    let text = o.to_text();
+    assert_eq!(Overrides::from_text(&text), o);
+    // Setting a command back to its default is no change; garbage and unknown ids are dropped.
+    let mut p = o.clone();
+    p.set_key("find", Some(Key { key: egui::Key::K, ctrl: true, shift: false, alt: false }));
+    assert!(!p.keys.contains_key("find"));
+    assert_eq!(Overrides::from_text("[keys]\nnope = \"Ctrl+K\"\nfind = \"Ctrl+Banana\"\n"), Overrides::default());
+    assert_eq!(Overrides::from_text("[[[["), Overrides::default());
+    // A hand-edited file that makes two commands meet keeps the first.
+    let both = Overrides::from_text("[keys]\nfind = \"F9\"\ntest = \"F9\"\n");
+    assert_eq!(both.keys.len(), 1);
+}
+
+#[test]
+fn the_key_table_shows_the_keys_as_set() {
+    let mut o = Overrides::default();
+    let row = KEYS.iter().find(|r| r.command == super::nav::Command::Find).unwrap();
+    assert_eq!(row.keys_now(), "Ctrl+K");
+    o.set_key("find", Some(Key { key: egui::Key::F, ctrl: true, shift: true, alt: false }));
+    bindings::set(o);
+    assert_eq!(row.keys_now(), "Ctrl+Shift+F");
+    bindings::set(Overrides::default());
 }

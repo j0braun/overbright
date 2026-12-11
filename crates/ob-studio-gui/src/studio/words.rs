@@ -73,6 +73,38 @@ pub const OFF_IN_GAME: &str = "Off · Turn on in the launcher";
 pub const SAVED: &str = "Saved automatically";
 pub const SAVING_BEHIND: &str = "Saving is behind";
 pub const SAVING: &str = "Saving…";
+pub const PREVIOUS_WORKSPACE: &str = "Previous workspace";
+pub const NEXT_WORKSPACE: &str = "Next workspace";
+pub const PREVIOUS_AREA: &str = "Previous area";
+pub const NEXT_AREA: &str = "Next area";
+pub const TEXT_EDITING: &str = "Text editing";
+pub const NO_KEY: &str = "No key";
+pub const NO_BUTTON: &str = "No button";
+pub const KEYS_AND_PADS: &str = "KEYS AND PADS";
+pub const KEYS_AND_PADS_LINE: &str = "Every command's key and pad button. Change one, clear it, or put it back. The map editor's keys and the keys that move, select and leave stay as they are.";
+pub const KEYS_CHANGE: &str = "Change…";
+pub const KEYS_KEY: &str = "Key";
+pub const KEYS_PAD: &str = "Pad";
+pub const KEYS_CLEAR: &str = "Clear";
+pub const KEYS_RESET_ALL: &str = "Reset all";
+pub const PRESS_A_KEY: &str = "Press the new key (Esc cancels)";
+pub const PRESS_A_BUTTON: &str = "Press the new button (B cancels)";
+pub const KEYS_CLEAR_MARK: &str = "×";
+pub const KEYS_WAITING: &str = "…";
+pub const KEYS_CHANGED_NOTE: &str = "Kept in Studio's settings, for every mod";
+pub const KEY_NEEDS_CTRL: &str = "That key types text: add Ctrl or Alt, or use a function key";
+pub const BUTTON_IS_FIXED: &str = "That button keeps its role";
+pub const KEYS_CLASH_OPEN: &str = "Keys and pads, open";
+/// The clash banner: what the new key or button meets.
+pub fn clash_line(chord: &str, with: &str) -> String {
+    format!("{chord} is already {with}.")
+}
+pub fn keys_range(from: usize, to: usize, of: usize) -> String {
+    format!("{from}–{to} of {of}")
+}
+pub fn take_from(with: &str) -> String {
+    format!("Take it from {with}")
+}
 pub const SETTINGS_PAGE: &str =
     "Studio's settings: the world view, the size of the window, contrast and motion. Keys and pads come next.";
 pub const WORLD_VIEW: &str = "WORLD VIEW";
@@ -547,10 +579,10 @@ pub const NOTHING_TO_TEST_YET: &str = "Nothing to test yet: choose Test race in 
 pub const OPEN_A_MOD_TO_TEST: &str = "Open a mod to test it";
 /// The status bar's target: "F5: Test race 'Docks sprint'", "F5: Drive here (120, -40)", then the car and clock.
 pub fn f5_race(name: &str) -> String {
-    format!("F5: {TEST_RACE} '{name}'")
+    format!("{}: {TEST_RACE} '{name}'", super::bindings::label("test"))
 }
 pub fn f5_here(x: f32, y: f32) -> String {
-    format!("F5: {DRIVE_HERE} ({x:.0}, {y:.0})")
+    format!("{}: {DRIVE_HERE} ({x:.0}, {y:.0})", super::bindings::label("test"))
 }
 pub fn f5_car(car: &str) -> String {
     format!(" · {car}")
@@ -1039,6 +1071,28 @@ pub fn dyno_was(v: &str) -> String {
     SAVING_BEHIND,
     SAVING,
     SETTINGS_PAGE,
+    PREVIOUS_WORKSPACE,
+    NEXT_WORKSPACE,
+    PREVIOUS_AREA,
+    NEXT_AREA,
+    TEXT_EDITING,
+    NO_KEY,
+    NO_BUTTON,
+    KEYS_AND_PADS,
+    KEYS_AND_PADS_LINE,
+    KEYS_CHANGE,
+    KEYS_KEY,
+    KEYS_PAD,
+    KEYS_CLEAR,
+    KEYS_RESET_ALL,
+    PRESS_A_KEY,
+    PRESS_A_BUTTON,
+    KEYS_CLEAR_MARK,
+    KEYS_WAITING,
+    KEYS_CHANGED_NOTE,
+    KEY_NEEDS_CTRL,
+    BUTTON_IS_FIXED,
+    KEYS_CLASH_OPEN,
     UI_SIZE,
     UI_SIZE_LINE,
     UI_SIZE_AUTO,
@@ -1843,7 +1897,7 @@ mod tests {
         for e in std::fs::read_dir(dir).unwrap() {
             let p = e.unwrap().path();
             let name = p.file_name().unwrap().to_string_lossy().to_string();
-            if !name.ends_with(".rs") || name.ends_with("_tests.rs") || ["words.rs", "matrix.rs", "tests.rs", "keymap.rs"].contains(&name.as_str()) {
+            if !name.ends_with(".rs") || name.ends_with("_tests.rs") || ["words.rs", "matrix.rs", "tests.rs", "keymap.rs", "bindings.rs"].contains(&name.as_str()) {
                 continue;
             }
             seen += 1;

@@ -24,6 +24,13 @@ pub enum Area {
     Bottom,
 }
 
+impl KeyRow {
+    /// The keys as set now (the table's own words while nothing of it was changed).
+    pub fn keys_now(&self) -> String {
+        super::bindings::keys_now(self.command, self.keys)
+    }
+}
+
 impl Area {
     pub const ALL: [Area; 7] =
         [Area::Rail, Area::Address, Area::Toolbar, Area::Left, Area::View, Area::Right, Area::Bottom];
@@ -320,23 +327,16 @@ pub enum Pad {
     R4,
 }
 
-/// What a pad button does (single presses only: a chord is never the only way).
-pub fn pad_command(b: Pad) -> Command {
+/// What a pad button does (single presses only: a chord is never the only way). A, B, X and the D-pad keep their
+/// roles; the other buttons are the ones [`super::bindings`] holds (None: it has no command now).
+pub fn pad_command(b: Pad) -> Option<Command> {
     match b {
-        Pad::A => Command::Select,
-        Pad::B => Command::Back,
-        Pad::X => Command::Menu,
-        Pad::Y => Command::Find,
-        Pad::LB => Command::PrevWorkspace,
-        Pad::RB => Command::NextWorkspace,
-        Pad::LT => Command::PrevArea,
-        Pad::RT => Command::NextArea,
-        Pad::Up | Pad::Down => Command::Move,
-        Pad::Left | Pad::Right => Command::Change,
-        Pad::Start => Command::Test,
-        Pad::View => Command::LastPlace,
-        Pad::L4 => Command::Undo,
-        Pad::R4 => Command::Redo,
+        Pad::A => Some(Command::Select),
+        Pad::B => Some(Command::Back),
+        Pad::X => Some(Command::Menu),
+        Pad::Up | Pad::Down => Some(Command::Move),
+        Pad::Left | Pad::Right => Some(Command::Change),
+        _ => super::bindings::pad_command(b),
     }
 }
 
@@ -349,54 +349,18 @@ pub struct Key {
     pub alt: bool,
 }
 
-/// What a key press does in Studio's shell (None: it is the focused control's).
+/// What a key press does in Studio's shell (None: it is the focused control's). Enter, Esc, Tab and the arrows keep
+/// their roles; every other command's key is the one [`super::bindings`] holds.
 pub fn key_command(k: Key) -> Option<Command> {
     use egui::Key as K;
     Some(match (k.key, k.ctrl, k.shift, k.alt) {
-        (K::F6, false, false, false) => Command::NextArea,
-        (K::F6, false, true, false) => Command::PrevArea,
-        (K::F10, false, true, false) | (K::Menu, false, false, false) => Command::Menu,
-        (K::F5, false, false, false) => Command::Test,
-        (K::F1, false, false, false) => Command::Tutorial,
-        (K::F8, false, false, false) => Command::Shading,
-        (K::P, true, true, false) => Command::PopOut,
-        (K::K, true, false, false) => Command::Find,
-        (K::L, true, false, false) => Command::EditAddress,
-        (K::C, true, true, false) => Command::CopyAddress,
-        (K::PageUp, true, false, false) => Command::PrevWorkspace,
-        (K::PageDown, true, false, false) => Command::NextWorkspace,
-        (K::ArrowLeft, false, false, true) => Command::LastPlace,
-        (K::ArrowRight, false, false, true) => Command::NextPlace,
-        (K::Z, true, false, false) => Command::Undo,
-        (K::N, true, false, false) => Command::NewMod,
-        (K::D, true, false, false) => Command::Workspace(Workspace::Changes),
-        (K::G, true, false, false) => Command::Workspace(Workspace::Data),
-        (K::J, true, false, false) => Command::Workspace(Workspace::Agents),
-        (K::M, true, false, false) => Command::Workspace(Workspace::Conflicts),
-        (K::H, true, false, false) => Command::Workspace(Workspace::Extensions),
-        (K::U, true, false, false) => Command::Workspace(Workspace::Automation),
-        (K::Y, true, false, false) => Command::Redo,
+        (K::Menu, false, false, false) => Command::Menu,
         (K::Escape, false, false, false) => Command::Back,
         (K::Enter, false, false, false) => Command::Select,
         (K::Tab, false, _, false) => Command::Move,
         (K::ArrowUp | K::ArrowDown, false, _, false) => Command::Move,
         (K::ArrowLeft | K::ArrowRight, false, _, false) => Command::Change,
-        (key, true, false, false) => {
-            let name = match key {
-                K::Num0 => "0",
-                K::Num1 => "1",
-                K::Num2 => "2",
-                K::Num3 => "3",
-                K::Num4 => "4",
-                K::Num5 => "5",
-                K::Num6 => "6",
-                K::Num7 => "7",
-                K::Comma => ",",
-                _ => return None,
-            };
-            Command::Workspace(Workspace::for_ctrl_key(name)?)
-        }
-        _ => return None,
+        _ => return super::bindings::shell_command(k),
     })
 }
 
@@ -594,12 +558,12 @@ mod tests {
         let (mut k, mut p) = (Nav::new(Workspace::World), Nav::new(Workspace::World));
         for (key, pad) in [(Command::NextArea, Pad::RT), (Command::NextArea, Pad::RT), (Command::PrevArea, Pad::LT)] {
             k.run(key, None, &l);
-            p.run(pad_command(pad), Some(InputKind::Xbox), &l);
+            p.run(pad_command(pad).unwrap(), Some(InputKind::Xbox), &l);
             assert_eq!(k.area, p.area);
         }
         // Every pad button is one press; each has a key that does the same.
         for b in [Pad::A, Pad::B, Pad::X, Pad::Y, Pad::LB, Pad::RB, Pad::LT, Pad::RT, Pad::Start, Pad::View] {
-            let c = pad_command(b);
+            let c = pad_command(b).unwrap();
             assert!(KEYS.iter().any(|r| r.command == c
                 || (matches!(c, Command::PrevWorkspace) && r.command == Command::NextWorkspace)
                 || (matches!(c, Command::PrevArea) && r.command == Command::NextArea)));
@@ -657,7 +621,7 @@ mod tests {
     fn workspaces_by_keys_and_bumpers() {
         let l = world(1536.0, 864.0);
         let mut n = Nav::new(Workspace::Home);
-        assert_eq!(n.run(pad_command(Pad::RB), Some(InputKind::Deck), &l), Some(Workspace::World));
+        assert_eq!(n.run(pad_command(Pad::RB).unwrap(), Some(InputKind::Deck), &l), Some(Workspace::World));
         let k = |key, ctrl| key_command(Key { key, ctrl, shift: false, alt: false });
         assert_eq!(k(egui::Key::PageDown, true), Some(Command::NextWorkspace));
         assert_eq!(k(egui::Key::Num3, true), Some(Command::Workspace(Workspace::Races)));

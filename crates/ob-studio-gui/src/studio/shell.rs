@@ -25,6 +25,7 @@ use super::looks;
 use super::layout::{self, Dock, Layout, Memory, Want};
 use super::memory::Memories;
 use super::mod_page::{self, Act};
+use super::bindings;
 use super::nav::{self, Area, Command, KEYS, Level, Nav, Pad};
 use super::new_mod;
 use super::settings;
@@ -828,6 +829,10 @@ impl Studio {
                 return;
             }
         }
+        if self.on_settings_rows() && self.settings.pad(b) {
+            self.nav.input = kind;
+            return;
+        }
         if self.on_settings_rows() {
             let act = match b {
                 Pad::Up => Some(self.settings.step_focus(-1)).map(|_| None),
@@ -835,6 +840,7 @@ impl Studio {
                 Pad::Left => Some(self.settings.change(-1)),
                 Pad::Right => Some(self.settings.change(1)),
                 Pad::A => Some(self.settings.activate()),
+                Pad::B if self.settings.back() => Some(None),
                 _ => None,
             };
             if let Some(act) = act {
@@ -919,7 +925,9 @@ impl Studio {
                 return;
             }
         }
-        self.command(nav::pad_command(b), Some(kind));
+        if let Some(c) = nav::pad_command(b) {
+            self.command(c, Some(kind));
+        }
     }
 
     // --- a new mod -------------------------------------------------------------------------------------------
@@ -2293,7 +2301,15 @@ impl Studio {
         let mut data_acts: Vec<DataKey> = vec![];
         let mut spot_keys = vec![];
         let mut find_keys = vec![];
+        let capturing = self.nav.workspace == Workspace::Settings && self.settings.in_keys && self.settings.keys.capturing();
+        let mut captured: Vec<nav::Key> = vec![];
         raw.events.retain(|e| match e {
+            // The Keys and pads section waits for a key: it is every key's, Esc cancels.
+            egui::Event::Key { key, pressed: true, modifiers, .. } if capturing => {
+                captured.push(nav::Key { key: *key, ctrl: modifiers.command, shift: modifiers.shift, alt: modifiers.alt });
+                false
+            }
+            egui::Event::Text(_) | egui::Event::Copy | egui::Event::Cut | egui::Event::Paste(_) if capturing => false,
             egui::Event::Paste(t) if data_rows => {
                 data_acts.push(DataKey::Paste(t.clone()));
                 false
@@ -2304,26 +2320,28 @@ impl Studio {
             }
             egui::Event::Key { key, pressed: true, modifiers, .. }
                 if data_rows
-                    && modifiers.command
-                    && !modifiers.alt
-                    && !modifiers.shift
-                    && matches!(key, egui::Key::A | egui::Key::E | egui::Key::I) =>
+                    && ["data.select_all", "data.export", "data.import", "data.add_language", "data.add_string"]
+                        .iter()
+                        .any(|id| bindings::hit(id, *key, modifiers)) =>
             {
-                data_acts.push(match key {
-                    egui::Key::A => DataKey::All,
-                    egui::Key::E => DataKey::Export,
-                    _ => DataKey::Import,
+                data_acts.push(if bindings::hit("data.select_all", *key, modifiers) {
+                    DataKey::All
+                } else if bindings::hit("data.export", *key, modifiers) {
+                    DataKey::Export
+                } else if bindings::hit("data.import", *key, modifiers) {
+                    DataKey::Import
+                } else if bindings::hit("data.add_language", *key, modifiers) {
+                    DataKey::AddLanguage
+                } else {
+                    DataKey::AddString
                 });
                 false
             }
+            // The Dyno's car steps: the page reads them as Page Up / Page Down.
             egui::Event::Key { key, pressed: true, modifiers, .. }
-                if data_rows
-                    && modifiers.command
-                    && modifiers.shift
-                    && !modifiers.alt
-                    && matches!(key, egui::Key::L | egui::Key::N) =>
+                if data_rows && (bindings::hit("data.dyno_prev", *key, modifiers) || bindings::hit("data.dyno_next", *key, modifiers)) =>
             {
-                data_acts.push(if *key == egui::Key::L { DataKey::AddLanguage } else { DataKey::AddString });
+                row_keys.push((if bindings::hit("data.dyno_prev", *key, modifiers) { egui::Key::PageUp } else { egui::Key::PageDown }, false));
                 false
             }
             egui::Event::Key { key, pressed: true, .. } if places_menu && *key == egui::Key::Escape => {
@@ -2357,8 +2375,7 @@ impl Studio {
                 pick_cancel = true;
                 false
             }
-            egui::Event::Key { key: egui::Key::B, pressed: true, modifiers, .. }
-                if looks_rows && modifiers.command && !modifiers.alt && !modifiers.shift =>
+            egui::Event::Key { key, pressed: true, modifiers, .. } if looks_rows && bindings::hit("looks.blank", *key, modifiers) =>
             {
                 blank_key = true;
                 false
@@ -2372,38 +2389,32 @@ impl Studio {
                 divider_keys.push((*key, modifiers.shift));
                 false
             }
-            egui::Event::Key { key: egui::Key::R, pressed: true, modifiers, .. }
-                if looks_rows && modifiers.command && !modifiers.alt && !modifiers.shift =>
+            egui::Event::Key { key, pressed: true, modifiers, .. } if looks_rows && bindings::hit("looks.swap", *key, modifiers) =>
             {
                 swap_key = true;
                 false
             }
-            egui::Event::Key { key: egui::Key::T, pressed: true, modifiers, .. }
-                if looks_rows && modifiers.command && !modifiers.alt && !modifiers.shift =>
+            egui::Event::Key { key, pressed: true, modifiers, .. } if looks_rows && bindings::hit("looks.layout", *key, modifiers) =>
             {
                 layout_key = true;
                 false
             }
-            egui::Event::Key { key: egui::Key::P, pressed: true, modifiers, .. }
-                if looks_rows && modifiers.command && !modifiers.alt && !modifiers.shift =>
+            egui::Event::Key { key, pressed: true, modifiers, .. } if looks_rows && bindings::hit("looks.pick", *key, modifiers) =>
             {
                 pick_key = true;
                 false
             }
-            egui::Event::Key { key: egui::Key::E, pressed: true, modifiers, .. }
-                if browser_rows && modifiers.command && !modifiers.alt && !modifiers.shift =>
+            egui::Event::Key { key, pressed: true, modifiers, .. } if browser_rows && bindings::hit("browser.export", *key, modifiers) =>
             {
                 export_key = true;
                 false
             }
-            egui::Event::Key { key: egui::Key::E, pressed: true, modifiers, .. }
-                if browser_rows && modifiers.command && !modifiers.alt && modifiers.shift =>
+            egui::Event::Key { key, pressed: true, modifiers, .. } if browser_rows && bindings::hit("browser.export_area", *key, modifiers) =>
             {
                 area_key = true;
                 false
             }
-            egui::Event::Key { key: egui::Key::I, pressed: true, modifiers, .. }
-                if browser_rows && modifiers.command && !modifiers.alt && !modifiers.shift =>
+            egui::Event::Key { key, pressed: true, modifiers, .. } if browser_rows && bindings::hit("browser.import", *key, modifiers) =>
             {
                 import_key = true;
                 false
@@ -2420,11 +2431,9 @@ impl Studio {
             }
             // The list's own keys: the editor must not see them (Delete would delete its selection).
             egui::Event::Key { key, pressed: true, modifiers, .. }
-                if runs_rows
-                    && modifiers.is_none()
-                    && matches!(key, egui::Key::Delete | egui::Key::F2 | egui::Key::C | egui::Key::G | egui::Key::M | egui::Key::R | egui::Key::T) =>
+                if runs_rows && bindings::runs_action(*key, modifiers).is_some() =>
             {
-                runs_key = Some(*key);
+                runs_key = bindings::runs_action(*key, modifiers);
                 false
             }
             egui::Event::Key { key, pressed: true, modifiers, .. }
@@ -2434,8 +2443,7 @@ impl Studio {
                     && (matches!(
                         key,
                         egui::Key::ArrowUp | egui::Key::ArrowDown | egui::Key::Enter | egui::Key::Tab
-                    ) || ((data_rows || hud_rows || agents_rows || settings_rows || self.on_lists_rows()) && matches!(key, egui::Key::ArrowLeft | egui::Key::ArrowRight))
-                        || (data_rows && matches!(key, egui::Key::PageUp | egui::Key::PageDown))) =>
+                    ) || ((data_rows || hud_rows || agents_rows || settings_rows || self.on_lists_rows()) && matches!(key, egui::Key::ArrowLeft | egui::Key::ArrowRight))) =>
             {
                 row_keys.push((*key, modifiers.shift));
                 false
@@ -2489,6 +2497,10 @@ impl Studio {
             }
             _ => true,
         });
+        for chord in captured.into_iter().take(1) {
+            self.nav.input = InputKind::Keyboard;
+            self.settings.keys.capture_key(chord);
+        }
         for key in find_keys {
             self.nav.input = InputKind::Keyboard;
             match key {
@@ -2751,6 +2763,9 @@ impl Studio {
             }
         }
         for c in cmds {
+            if self.nav.workspace == Workspace::Settings && c == Command::Back && self.settings.back() {
+                continue;
+            }
             if self.nav.workspace == Workspace::Hud && c == Command::Back && self.on_hud_rows() && self.hud.back() {
                 continue;
             }
@@ -2990,7 +3005,7 @@ impl Studio {
                 ui.style_mut().visuals.button_frame = false;
                 let short = l.menu.short_menus;
                 ui.menu_button(words::t(words::FILE), |ui| {
-                    if ui.add(egui::Button::new(words::t(words::NEW_MOD)).shortcut_text(words::CTRL_N)).clicked() {
+                    if ui.add(egui::Button::new(words::t(words::NEW_MOD)).shortcut_text(bindings::label("new_mod"))).clicked() {
                         self.open_new_mod();
                     }
                     ui.separator();
@@ -3012,26 +3027,26 @@ impl Studio {
                         app.menu_items(ui, menu::edit_items);
                         ui.separator();
                     } else {
-                        let _ = ui.add_enabled(false, egui::Button::new(ob_look::words::t(ob_look::words::UNDO)).shortcut_text(words::CTRL_Z));
-                        let _ = ui.add_enabled(false, egui::Button::new(ob_look::words::t(ob_look::words::REDO)).shortcut_text(words::CTRL_Y));
+                        let _ = ui.add_enabled(false, egui::Button::new(ob_look::words::t(ob_look::words::UNDO)).shortcut_text(bindings::label("undo")));
+                        let _ = ui.add_enabled(false, egui::Button::new(ob_look::words::t(ob_look::words::REDO)).shortcut_text(bindings::label("redo")));
                     }
                     if self.nav.workspace == Workspace::Data && self.data.kind == ob_studio::strings::KIND {
                         ui.separator();
                         if ui
-                            .add(egui::Button::new(words::t(words::ADD_LANGUAGE)).shortcut_text(words::CTRL_SHIFT_L))
+                            .add(egui::Button::new(words::t(words::ADD_LANGUAGE)).shortcut_text(bindings::label("data.add_language")))
                             .clicked()
                         {
                             self.strings_form_open(super::strings_form::Mode::Language);
                         }
                         if ui
-                            .add(egui::Button::new(words::t(words::ADD_STRING)).shortcut_text(words::CTRL_SHIFT_N))
+                            .add(egui::Button::new(words::t(words::ADD_STRING)).shortcut_text(bindings::label("data.add_string")))
                             .clicked()
                         {
                             self.strings_form_open(super::strings_form::Mode::String);
                         }
                         ui.separator();
                     }
-                    if ui.add(egui::Button::new(words::t(words::COPY_ADDRESS)).shortcut_text(words::CTRL_SHIFT_C)).clicked() {
+                    if ui.add(egui::Button::new(words::t(words::COPY_ADDRESS)).shortcut_text(bindings::label("copy_address"))).clicked() {
                         self.command(Command::CopyAddress, None);
                     }
                 });
@@ -3043,7 +3058,7 @@ impl Studio {
                     self.shading_menu(ui);
                     if let Some(d) = self.focused_dock() {
                         let (word, pop) = if self.popped(d) { (words::DOCK_BACK, false) } else { (words::POP_OUT, true) };
-                        if ui.add(egui::Button::new(format!("{} · {}", words::t(word), d.name())).shortcut_text(words::CTRL_SHIFT_P)).clicked() {
+                        if ui.add(egui::Button::new(format!("{} · {}", words::t(word), d.name())).shortcut_text(bindings::label("pop_out"))).clicked() {
                             if pop { self.pop_out(d) } else { self.dock_back(d) }
                         }
                     }
@@ -3054,16 +3069,16 @@ impl Studio {
                 ui.menu_button(words::t(words::GO), |ui| {
                     // Every place: the rail's, then Changes and Data (the pages that open over World).
                     for w in Workspace::ALL.into_iter().chain(Workspace::PAGES) {
-                        if ui.add(egui::Button::new(w.name()).shortcut_text(format!("Ctrl+{}", w.ctrl_key()))).clicked()
+                        if ui.add(egui::Button::new(w.name()).shortcut_text(bindings::workspace_label(w))).clicked()
                         {
                             self.workspace(w);
                         }
                     }
                     ui.separator();
-                    if ui.add(egui::Button::new(words::t(words::FIND_2)).shortcut_text(words::CTRL_K)).clicked() {
+                    if ui.add(egui::Button::new(words::t(words::FIND_2)).shortcut_text(bindings::label("find"))).clicked() {
                         self.command(Command::Find, None);
                     }
-                    if ui.add(egui::Button::new(words::t(words::ADDRESS)).shortcut_text(words::CTRL_L)).clicked() {
+                    if ui.add(egui::Button::new(words::t(words::ADDRESS)).shortcut_text(bindings::label("edit_address"))).clicked() {
                         self.command(Command::EditAddress, None);
                     }
                     if short {
@@ -3175,14 +3190,14 @@ impl Studio {
             }
             // The Ctrl+L hint only where the names leave room for it (a long address would run into it).
             let hint_w = p
-                .layout_no_wrap(words::t(words::CTRL_L).to_string(), font(SEMI, 11.0), rgb(t.dim))
+                .layout_no_wrap(bindings::label("edit_address"), font(SEMI, 11.0), rgb(t.dim))
                 .size()
                 .x;
             if a.width() > 240.0 && x + 12.0 + hint_w <= a.right() - 10.0 {
                 p.text(
                     pos2(a.right() - 10.0, a.center().y),
                     Align2::RIGHT_CENTER,
-                    words::t(words::CTRL_L),
+                    &bindings::label("edit_address"),
                     font(SEMI, 11.0),
                     rgb(t.dim),
                 );
@@ -3196,10 +3211,10 @@ impl Studio {
         self.spot(&p, Area::Address, Spot::Find, f, false);
         p.rect_filled(f, 4.0, theme::over(t.field, t.page));
         p.rect_stroke(f, 4.0, Stroke::new(1.0, theme::over(t.field_edge, t.page)), StrokeKind::Inside);
-        let cap_w = draw::glyph_width(&p, ob_look::legends::Glyph::Key(words::t(words::CTRL_K)));
+        let cap_w = draw::glyph_width(&p, ob_look::legends::Glyph::Key(bindings::intern_label("find")));
         let show_cap = f.width() > cap_w + 70.0;
         if show_cap {
-            draw::key_cap_right(&p, words::t(words::CTRL_K), f.right() - 4.0, f.center().y);
+            draw::key_cap_right(&p, bindings::intern_label("find"), f.right() - 4.0, f.center().y);
         }
         let text_r = Rect::from_min_max(
             f.min + vec2(8.0, 2.0),
@@ -3327,12 +3342,12 @@ impl Studio {
                 p.text(
                     pos2(slot.center().x, slot.top() + 67.0),
                     Align2::CENTER_CENTER,
-                    format!("Ctrl+{}", w.ctrl_key()),
+                    bindings::workspace_label(w),
                     font("body", 11.0),
                     rgb(t.dim),
                 );
             } else {
-                resp.clone().on_hover_text(format!("{} · Ctrl+{}", w.name(), w.ctrl_key()));
+                resp.clone().on_hover_text(format!("{} · {}", w.name(), bindings::workspace_label(w)));
             }
             if resp.clicked() {
                 self.nav.mouse();
@@ -3546,6 +3561,12 @@ impl Studio {
                 access::set_perf_overlay(k == 1);
                 self.perf.clear();
             }
+            settings::Row::Keys => {
+                self.settings.in_keys = true;
+                self.settings.keys.row = 1;
+                self.settings.keys.cell = 0;
+                return;
+            }
         }
         access::apply(&self.ctx);
         access::save();
@@ -3711,7 +3732,7 @@ impl Studio {
                     draw::label_font(16.0),
                     rgb(t.ink),
                 );
-                let key = format!("Ctrl+{}", w.ctrl_key());
+                let key = bindings::workspace_label(w);
                 p.text(
                     pos2(row.right() - 8.0, row.top() + name_y),
                     Align2::RIGHT_CENTER,
@@ -3937,7 +3958,7 @@ impl Studio {
         } else if let Some(tb) = l.toolbar {
             let pill_r = Rect::from_min_size(pos2(tb.right() - 160.0, tb.top() + 6.0), vec2(150.0, 28.0));
             self.spot(&p, Area::Toolbar, Spot::Test, pill_r.expand(3.0), false);
-            if ui.put(pill_r, theme::main_action(words::t(words::TEST_F5))).clicked() {
+            if ui.put(pill_r, theme::main_action(&bindings::test_label())).clicked() {
                 self.command(Command::Test, None);
             }
             p.text(
@@ -4285,7 +4306,7 @@ impl Studio {
                     }
                     self.spot(&clip, Area::Right, Spot::RightRow(i), row, true);
                     let cy = row.center().y;
-                    clip.text(pos2(body.left(), cy), Align2::LEFT_CENTER, words::t(k.keys), font(SEMI, 13.0), rgb(t.ink));
+                    clip.text(pos2(body.left(), cy), Align2::LEFT_CENTER, k.keys_now(), font(SEMI, 13.0), rgb(t.ink));
                     clip.text(
                         pos2(body.left() + 150.0, cy),
                         Align2::LEFT_CENTER,
@@ -4564,7 +4585,7 @@ impl Studio {
         let keys: Vec<String> = items
             .iter()
             .map(|i| match i {
-                FindItem::Go(ws) => format!("Ctrl+{}", ws.ctrl_key()),
+                FindItem::Go(ws) => bindings::workspace_label(*ws),
                 FindItem::Mod(i) => {
                     if Some(*i) == self.open {
                         "open".to_string()
@@ -4572,7 +4593,7 @@ impl Studio {
                         String::new()
                     }
                 }
-                FindItem::Run(c) => KEYS.iter().find(|k| k.command == *c).map_or("", |k| words::t(k.keys)).to_string(),
+                FindItem::Run(c) => KEYS.iter().find(|k| k.command == *c).map_or(String::new(), |k| k.keys_now()),
                 FindItem::Place(_) | FindItem::Hood(_) => String::new(),
             })
             .collect();
@@ -4671,8 +4692,8 @@ impl Studio {
             .show(ui.ctx(), |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_min_width(240.0);
-                    let _ = ui.add_enabled(false, egui::Button::new(ob_look::words::t(ob_look::words::UNDO)).shortcut_text(words::CTRL_Z));
-                    let _ = ui.add_enabled(false, egui::Button::new(ob_look::words::t(ob_look::words::REDO)).shortcut_text(words::CTRL_Y));
+                    let _ = ui.add_enabled(false, egui::Button::new(ob_look::words::t(ob_look::words::UNDO)).shortcut_text(bindings::label("undo")));
+                    let _ = ui.add_enabled(false, egui::Button::new(ob_look::words::t(ob_look::words::REDO)).shortcut_text(bindings::label("redo")));
                     ui.separator();
                     let _ = ui.add_enabled(false, egui::Button::new(words::t(words::TEST_HERE)).shortcut_text(words::SHIFT_F5));
                     if self.nav.workspace == Workspace::Changes && self.nav.area == Area::View {
@@ -4727,20 +4748,20 @@ impl Studio {
                     if self.nav.workspace == Workspace::Data && self.data.kind == ob_studio::strings::KIND {
                         ui.separator();
                         if ui
-                            .add(egui::Button::new(words::t(words::ADD_LANGUAGE)).shortcut_text(words::CTRL_SHIFT_L))
+                            .add(egui::Button::new(words::t(words::ADD_LANGUAGE)).shortcut_text(bindings::label("data.add_language")))
                             .clicked()
                         {
                             pick_form = Some(super::strings_form::Mode::Language);
                         }
                         if ui
-                            .add(egui::Button::new(words::t(words::ADD_STRING)).shortcut_text(words::CTRL_SHIFT_N))
+                            .add(egui::Button::new(words::t(words::ADD_STRING)).shortcut_text(bindings::label("data.add_string")))
                             .clicked()
                         {
                             pick_form = Some(super::strings_form::Mode::String);
                         }
                         ui.separator();
                     }
-                    if ui.add(egui::Button::new(words::t(words::COPY_ADDRESS)).shortcut_text(words::CTRL_SHIFT_C)).clicked() {
+                    if ui.add(egui::Button::new(words::t(words::COPY_ADDRESS)).shortcut_text(bindings::label("copy_address"))).clicked() {
                         pick = Some(Command::CopyAddress);
                     }
                     ui.label(RichText::new(self.address().to_string()).font(font("body", 12.0)).color(rgb(t.dim)));
@@ -4792,7 +4813,7 @@ impl Studio {
         egui::Window::new(words::t(words::CONTROLS)).open(&mut open).collapsible(false).resizable(false).show(ui.ctx(), |ui| {
             egui::Grid::new("controls").striped(true).show(ui, |ui| {
                 for k in KEYS {
-                    ui.label(RichText::new(words::t(k.keys)).font(font(SEMI, 13.0)));
+                    ui.label(RichText::new(k.keys_now()).font(font(SEMI, 13.0)));
                     ui.label(RichText::new(words::t(k.word)).font(draw::label_font(14.0)));
                     ui.label(words::t(k.help));
                     ui.end_row();

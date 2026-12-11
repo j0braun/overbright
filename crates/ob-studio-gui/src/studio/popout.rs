@@ -173,7 +173,7 @@ impl Studio {
         let mut steps = vec![];
         let mut runs_key = None;
         raw.events.retain(|e| match e {
-            egui::Event::Key { key: egui::Key::P, pressed: true, modifiers, .. } if modifiers.command && modifiers.shift => {
+            egui::Event::Key { key, pressed: true, modifiers, .. } if super::bindings::hit("pop_out", *key, modifiers) => {
                 back = true;
                 false
             }
@@ -187,15 +187,11 @@ impl Studio {
                 match key {
                     egui::Key::ArrowUp => steps.push(-1),
                     egui::Key::ArrowDown => steps.push(1),
-                    egui::Key::Enter
-                    | egui::Key::C
-                    | egui::Key::R
-                    | egui::Key::T
-                    | egui::Key::G
-                    | egui::Key::M
-                    | egui::Key::F2
-                    | egui::Key::Delete => runs_key = Some(*key),
-                    _ => return true,
+                    egui::Key::Enter => runs_key = Some(*key),
+                    _ => match super::bindings::runs_action(*key, modifiers) {
+                        Some(canonical) => runs_key = Some(canonical),
+                        None => return true,
+                    },
                 }
                 false
             }
