@@ -104,6 +104,9 @@ impl Game {
         let assigned = ob_assets::engine_sounds::assigned(&d.car.car_type.name, engine::level(&perf));
         Self::engine_load(a, &self.game_data.root, entry, assigned);
         let Some((_, h, _)) = a.engine.as_mut() else { return };
+        let roam_kind = self.sim.roam_camera.as_ref().filter(|_| matches!(self.mode, Mode::Explore)).map(|c| c.events.kind);
+        // Engine +0x138 (0x46F460) is updated before HM (0x47C3D0), which reads it for the GIN voices' cutoff.
+        h.set_engine_cutoff(Self::engine_cam_cutoff(d, &self.mode, roam_kind));
         let input = Self::engine_input(d, &self.game_data.career, &perf, car_type);
         // CareerNis1 has no audio events, but its contexts are scripted
         // (observed under Wine, 2026-11-04: 403 scripted updates of the
@@ -122,8 +125,7 @@ impl Game {
             &input,
             dt,
         );
-        let roam_kind = self.sim.roam_camera.as_ref().filter(|_| matches!(self.mode, Mode::Explore)).map(|c| c.events.kind);
-        Self::engine_post(a, d, &self.mode, roam_kind, dt);
+        Self::engine_post(a, dt);
     }
 
     /// The engine entry's recording loaded into the mixer's two engine voices
@@ -299,8 +301,19 @@ impl Game {
         }
     }
 
-    /// The chain's voices, send and pan posted to the mixer (`engine_sound`).
-    fn engine_post(a: &mut Audio, d: &Drive, mode: &Mode, roam_kind: Option<u8>, dt: f32) {
+    /// Engine +0x138 (0x46F460): the camera-distance low-pass the CAR event gets as p21 and the GIN voices through
+    /// HM +0xBC (`engine_sound`).
+    fn engine_cam_cutoff(d: &Drive, mode: &Mode, roam_kind: Option<u8>) -> i32 {
+        let far_cam = matches!(mode, Mode::Race(r) if matches!(r.camera.events.kind, 6 | 7))
+            || matches!(roam_kind, Some(6 | 7));
+        let cam_dist = (((d.camera.position.x - d.state.position.x) as f64).powi(2)
+            + ((d.camera.position.y - d.state.position.y) as f64).powi(2))
+        .sqrt() as i32;
+        ob_audio::audio::hybrid::HybridMotor::engine_cutoff(cam_dist, far_cam)
+    }
+
+    /// The chain's voices, send, pan and cutoff posted to the mixer (`engine_sound`).
+    fn engine_post(a: &mut Audio, dt: f32) {
         let Some((_, h, min)) = a.engine.as_mut() else { return };
         // CARSFX_PlayerEngine's slot 0 (0x473E60 / 0x474310): the level
         // and the azimuth the mix map gives it.
@@ -310,12 +323,7 @@ impl Game {
             (h.abk_path(), h.abk_first_block(), h.abk_block_fx(level0, a.reverb.out[2], a.reverb.out[3]));
         block[15] = az;
         // p21 = Engine +0x138 (0x46F460): the camera-distance low-pass.
-        let far_cam = matches!(mode, Mode::Race(r) if matches!(r.camera.events.kind, 6 | 7))
-            || matches!(roam_kind, Some(6 | 7));
-        let cam_dist = (((d.camera.position.x - d.state.position.x) as f64).powi(2)
-            + ((d.camera.position.y - d.state.position.y) as f64).powi(2))
-        .sqrt() as i32;
-        block[21] = ob_audio::audio::hybrid::HybridMotor::engine_cutoff(cam_dist, far_cam);
+        block[21] = h.eng_cutoff;
         a.car_sfx.engine_abk(&mut a.mixer, &path, &first, &block, dt);
         a.mixer.engine(0, rpm, bytes[0] as f32 / 127.0);
         a.mixer.engine(1, rpm, bytes[1] as f32 / 127.0);
@@ -326,6 +334,9 @@ impl Game {
         a.mixer.engine_send(1, send, dry);
         a.mixer.engine_pan(0, az as u16);
         a.mixer.engine_pan(1, az as u16);
+        // 0x473F9A / 0x47416F: both GIN voices get trunc(HM +0xBC).
+        a.mixer.engine_cutoff(0, h.gin_cutoff());
+        a.mixer.engine_cutoff(1, h.gin_cutoff());
     }
 }
 

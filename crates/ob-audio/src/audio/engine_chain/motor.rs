@@ -75,6 +75,11 @@ pub struct HybridMotor {
     pub gain_b: f32,
     /// HM +0x7C / +0x80 / +0x84 / +0xB8 (0..0x7FFF).
     pub out: [i32; 4],
+    /// HM +0xBC: the GIN voices' cutoff ([`HybridMotor::gin_cutoff`]).
+    pub cutoff: f32,
+    /// Engine +0x138, the camera-distance cutoff (0x46F460; [`HybridMotor::engine_cutoff`]), set by the caller
+    /// before the update ([`HybridMotor::set_engine_cutoff`]).
+    pub eng_cutoff: i32,
     /// The transients: SFXCTL_Shifting and SFXCTL_AccelTrans, the
     /// Physics fields they read, Engine +0xE0 (volume, 0x7FFF outside
     /// shifts), the wobble outputs +0x140 (volume) / +0x144 (rpm) with
@@ -111,6 +116,8 @@ impl HybridMotor {
             gain_a: 0.0,
             gain_b: 0.0,
             out: [0; 4],
+            cutoff: 0.0,
+            eng_cutoff: 24000,
             shift: Shifting::default(),
             accel: AccelTrans::default(),
             phys: Physics::default(),
@@ -393,6 +400,8 @@ impl HybridMotor {
             _ => (decel, false),
         };
         self.smooth(a, b, snap);
+        // +0xBC = Engine +0x138 (0x47083C), no throttle term.
+        self.cutoff = self.eng_cutoff as f32;
         let v = self.eng_throttle;
         let s = self.trapezoid(self.rpm_map);
         let f = v * 0.01 + (1.0 - v * 0.01) * s;
@@ -426,11 +435,28 @@ impl HybridMotor {
             _ => (fixed, false),
         };
         self.smooth(a, b, snap);
+        // +0xBC (0x470346..0x4704AB): x = rec80 +0x48 + v · (24000 − rec80 +0x48) · 0.01 (v the Engine throttle %,
+        // slot 0x38), at least +0x48, at most 24000 and Engine +0x138; ±6000 an update toward it when the gains
+        // move by ±0.2, else taken at once. Off the throttle the recording is low-passed at the record's +0x48.
+        let floor = r.cutoff as f32;
+        let x =
+            (floor + self.eng_throttle * (24000.0 - floor) * 0.01).max(floor).min(24000.0).min(self.eng_cutoff as f32);
+        self.cutoff = if snap { x } else { x.clamp(self.cutoff - 6000.0, self.cutoff + 6000.0) };
         let g = e0 as f32 * (1.0 / 32000.0);
         self.out[0] = t(r.vol_a as f32 * self.gain_a * g);
         self.out[1] = t(r.vol_b as f32 * self.gain_b * g);
         self.out[2] = 0;
         self.out[3] = t(r.vol_a as f32 * g);
+    }
+
+    /// Engine +0x138 for the next update (the camera-distance cutoff, [`HybridMotor::engine_cutoff`]).
+    pub fn set_engine_cutoff(&mut self, cutoff: i32) {
+        self.eng_cutoff = cutoff;
+    }
+
+    /// The cutoff the GIN voices get (0x473F87 / 0x47415C: trunc(HM +0xBC) to 0x72403E).
+    pub fn gin_cutoff(&self) -> i32 {
+        self.cutoff as i32
     }
 
     /// The shift outputs the car's effect sounds read

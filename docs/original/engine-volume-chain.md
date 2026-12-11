@@ -144,7 +144,7 @@ Idle-sweetener gate that moves HM+0x4 toward 0x7FFF or 0 by at most +0x3D7 / −
   - **Volume:** level0 = level[0]; vol = clamp(((HM.+0x80 × level0) >> 15) >> 8, 0, 127).
   - **rpm** = max(HM.F8, +0xDC); SetRPM(rpm, 60.0).
   - **Pitch:** 0x723D9B gets trunc(min(F8 / +0xDC, 1) × +0xBC (= 1) × 4096).
-  - **Cutoff:** 0x72403E gets trunc(HM.+0xBC).
+  - **Cutoff:** 0x72403E gets trunc(HM.+0xBC): voice parameter kind 6 (0x817F30[6] = 0x720992, clamp 0..0xFFFF) → the voice type's +0x78 handler 0x729EA3, f = c / (0x8B44C6 · 0.5) → 0x72D3EC per channel: f ≥ 1 frees the channel's filter module, below it a one-pole low-pass (0x72AA98, a = 2·c / 44100, y = (1 − a)·y₁ + a·x, 0x72AABE / 0x72D8B0). Clone: `HybridMotor::gin_cutoff` → `Mixer::engine_cutoff` (`voice_low_pass`).
   - Master and aux are as you had them.
   - The trailing +0x104 = obj.24 / 0x4669D0(obj.40 + 0.5) · ratio · 120 is a readback that the next update overwrites (consumers **open**).
 - **0x474030 (hybrid):**

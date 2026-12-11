@@ -3251,7 +3251,9 @@ traffic engine's level for given position fields).
   quieter, as the original's option curves give (round 2, item 8).
 * **Check aids:** `--flow engine` (fresh career and the finished-career save in free roam, a
   Quick Race: the CAR event, its levels and the output's RMS; run by
-  `tests/engine_audible.rs`); `--flow soak` with NFSU2_SOAK_FPS (frame
+  `tests/engine_audible.rs`); `--flow lift OUT.tsv` (a Quick Race with the game folder's Car Sound Tuner
+  records: the throttle held and released twice, HM +0x7C / +0x80 / +0x84, the gains and the GIN bytes per
+  update; docs/evidence/tuner-lift); `--flow soak` with NFSU2_SOAK_FPS (frame
   rate), NFSU2_SOAK_WINDOW (an offscreen window: frames drawn, the
   preload run), NFSU2_AUDIO_RATE (the capture's rate), NFSU2_AUDIO_REALTIME
   (a render thread at real time with lock-wait / late-block stats);
