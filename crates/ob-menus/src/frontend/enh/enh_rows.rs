@@ -347,7 +347,7 @@ pub fn detail(category: Category, id: RowId, s: &Settings) -> Option<String> {
             "Holds full-screen bright flashes to a quarter of their strength. Off: as the original."
         }
         RowId::PadLayout => {
-            "Auto (default): Modern for pads known as standard gamepads (Xbox, PlayStation, Switch Pro, Steam Deck…), Original for older DirectInput-style pads, wheels and pads with your own Original bindings in this profile. Modern: any pad as a standard one: right trigger throttle, left trigger brake (analog), left stick steers, A nitrous, X handbrake, B look back, Y camera, bumpers shift, Start pause, Back world map, d-pad up Enter Race / Shop and down Read SMS; in menus A select, B back, bumpers page, the d-pad edits the profile name; help-bar names of your pad. Original: the pad as Windows and the original game present it (on many pads the triggers do nothing). A device setting: Restore Native and the presets leave it."
+            "Auto: Modern for standard gamepads (Xbox, PlayStation…), Original for older pads, wheels and pads with your own bindings. Modern: right trigger throttle, left trigger brake, stick steers, A nitrous, X handbrake; in menus A select, B back. Original: as the original game (triggers often do nothing)."
         }
         RowId::PadDeadzone => "Stick travel around the centre that reads as centred, the rest rescaled. Native: 0%.",
         RowId::PadTriggerDeadzone => "Trigger travel that reads as released, the rest rescaled. Native: 0%.",

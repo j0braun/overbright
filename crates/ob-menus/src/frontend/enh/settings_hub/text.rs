@@ -142,7 +142,7 @@ pub fn text(t: Text) -> &'static str {
         Text::LevelCost => "~{} ms of GPU time at {} in the heaviest scene.",
         Text::HelpLevels => "Levels differ in cost, not in style; Advanced has every row.",
         Text::HelpUpscale => "Renders fewer pixels and rebuilds the screen's from several frames (turns on TAA). FSR 1 and FSR 2 are on Advanced (Performance).",
-        Text::HelpAa => "Edge smoothing: the original's MSAA, TAA, or SSAA (2x to 16x, only with Upscaling Off). MSAA with alpha-to-coverage, FXAA, SMAA and sharpening are on Advanced (Image Quality).",
+        Text::HelpAa => "The original's MSAA, TAA, or SSAA (2x to 16x, only with Upscaling Off). Other filters: Advanced (Image Quality).",
         Text::HelpRayTracing => {
             "Ray-traced shadows from every nearby light and ray-traced reflections of what the screen misses (Modern + RT lighting, Ray Traced reflections). Vulkan desktop GPUs; applies after a restart. Outside the quality levels."
         }

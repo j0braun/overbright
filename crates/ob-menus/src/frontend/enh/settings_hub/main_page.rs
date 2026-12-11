@@ -272,7 +272,11 @@ pub fn main_detail(category: Category, id: RowId, s: &Settings) -> Option<String
 /// A main row's line: its own lead, then the Advanced row's status (origin,
 /// cost, the rule in force) and tier text.
 fn main_row_detail(row: RowId, lead: Text, s: &Settings) -> String {
-    let rest = detail(Category::Settings(UxGroup::ImageQuality), row, s).unwrap_or_default();
+    let mut rest = detail(Category::Settings(UxGroup::ImageQuality), row, s).unwrap_or_default();
+    // The lead says what the row does: the Advanced row's own description would say it twice.
+    if let Some(r) = graphics_table::row(row) {
+        rest = rest.replacen(r.help, "", 1).split_whitespace().collect::<Vec<_>>().join(" ");
+    }
     format!("{} {rest}", text(lead))
 }
 

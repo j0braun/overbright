@@ -159,7 +159,7 @@ pub(super) const ROWS: &[GraphicsRow] = &[
         id: RowId::HeadlightBeams,
         label: HEADLIGHT_BEAMS,
         group: GraphicsGroup::Lighting,
-        help: "Every car's headlights light the road and walls ahead as a soft beam with a bright centre. Next-Gen: every car's lights also glow in the air (rain, fog, smoke), tail, brake and neon light the road and the cars, with lens streaks.",
+        help: "Every car's headlights light the road and walls ahead as a soft beam. Next-Gen adds light in the air and from tail, brake and neon lights.",
         tiers: &[
             t("Off", "Off: as the original (your car's projected headlight only)."),
             tc(
@@ -171,7 +171,7 @@ pub(super) const ROWS: &[GraphicsRow] = &[
             // Next-Gen car lights (docs/notes/graphics/car-lights.md "Cost").
             tc(
                 "Next-Gen",
-                "The beams plus volumetric headlight cones and tail / brake halos in rain, fog and smoke, tail, brake and underglow light on the road and the cars' bodies, other cars' lights on your paint, lens streaks (integrated GPU: ~+8 ms).",
+                "The beams plus headlight cones and tail / brake halos in rain, fog and smoke, and underglow light on the cars (integrated GPU: ~+8 ms).",
                 CAR_LIGHTS_COST_4K,
                 0.0,
             ),
@@ -252,7 +252,7 @@ pub(super) const ROWS: &[GraphicsRow] = &[
             ),
             tc(
                 "Next-Gen",
-                "A volumetric haze over the whole city: light shafts under the lamps through trees and bridges, coloured glows round neon and signs, distance haze in the night's own colour, heavier and lower in rain, hiding behind smoke (integrated GPU: ~4–5 ms).",
+                "A haze over the whole city: light shafts under the lamps, coloured glows round neon and signs, distance haze, heavier in rain (integrated GPU: ~4–5 ms).",
                 VOLUMETRIC_NEXT_COST_4K,
                 0.0,
             ),

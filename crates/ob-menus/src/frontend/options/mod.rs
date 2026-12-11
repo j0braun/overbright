@@ -1230,3 +1230,79 @@ mod overlay_row_tests {
         assert_eq!(s.overlay, crate::overlay::Settings::default());
     }
 }
+
+/// No help text is clipped: the detail box holds four lines on the settings pages and two on the
+/// old group pages, and words past that are not drawn. The wrap is the one the screen draws with
+/// ([`wrap_detail`]); the cost line carries the output size, so the sizes of the resolution matrix
+/// (scripts/checks/resolutions.py) are tried as the window size.
+#[cfg(test)]
+mod help_fit_tests {
+    use super::*;
+
+    fn matrix() -> Vec<(u32, u32)> {
+        let src = include_str!("../../../../../scripts/checks/resolutions.py");
+        let body = &src[src.find("MATRIX = [").unwrap()..];
+        let body = &body[..body.find("\n]").unwrap()];
+        let mut out = Vec::new();
+        for part in body.split('(').skip(1) {
+            let mut nums = part.split(',').take(2).map(|n| n.trim().parse::<u32>().unwrap());
+            out.push((nums.next().unwrap(), nums.next().unwrap()));
+        }
+        assert!(out.len() > 20, "the matrix did not parse");
+        out
+    }
+
+    /// The pages the player reaches. The old Graphics page, its group pages and the HD UI page are no
+    /// longer linked from any row (docs/developing/settings-page.md), so they are left out.
+    fn pages() -> Vec<Category> {
+        use super::super::settings_model::UxGroup::*;
+        let mut v = vec![
+            Category::Audio,
+            Category::Display,
+            Category::Gameplay,
+            Category::Player,
+            Category::CustomDisplay,
+            Category::Wheel,
+            Category::Enhancements,
+            Category::Advanced,
+        ];
+        v.extend(
+            [Display, ImageQuality, LightingEffects, WeatherWater, Performance, GameplayAccessibility, Controller, Packs]
+                .map(Category::Settings),
+        );
+        v
+    }
+
+    #[test]
+    fn no_help_text_is_clipped() {
+        let mut clipped = std::collections::BTreeSet::new();
+        for size in matrix() {
+            let base = Settings { resolution: size, ..Settings::default() };
+            let mut states = vec![base.clone()];
+            // Every tier of every graphics row: the tier's own help joins the line.
+            for r in graphics_table::ROWS {
+                for tier in 0..r.tiers.len() {
+                    let mut s = base.clone();
+                    (r.set)(&mut s, tier);
+                    states.push(s);
+                }
+            }
+            for s in &states {
+                for category in pages() {
+                    let max_lines = if category.visible() == PAGE_VISIBLE { 4 } else { 2 };
+                    for row in rows_in(category, s, 0, true, None) {
+                        let Some(text) = detail(category, row.id, s) else { continue };
+                        if wrap_detail(&text, max_lines).1 {
+                            // One entry per row and text: the size only changes the cost line's digits.
+                            let key = format!("{category:?} / {:?}", row.id);
+                            let words = text.split_whitespace().skip(6).take(8).collect::<Vec<_>>().join(" ");
+                            let _ = words;
+                            clipped.insert(format!("{:04} {key} {text}", text.len()));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(clipped.is_empty(), "{} help texts do not fit their box:\n{}", clipped.len(), clipped.into_iter().collect::<Vec<_>>().join("\n"));
+    }
+}

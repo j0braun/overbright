@@ -26,7 +26,7 @@ pub(super) const ROWS: &[GraphicsRow] = &[
         id: RowId::Upscale,
         label: UPSCALE,
         group: GraphicsGroup::Performance,
-        help: "Renders fewer pixels and rebuilds the screen's: from several frames (turns on TAA), AMD FSR 1 from one frame, or AMD FSR 2 from several frames (replaces SSAA / MSAA).",
+        help: "Renders fewer pixels and rebuilds the screen: from several frames (turns on TAA), AMD FSR 1 from one frame, or AMD FSR 2 from several (replaces SSAA / MSAA).",
         tiers: &[
             t("Off", "Off: the scene at the Render Scale."),
             tc("Quality", "67% of each side, reconstructed; close to native sharpness.", UPSCALE_COSTS_4K[0], 0.0),
@@ -51,7 +51,7 @@ pub(super) const ROWS: &[GraphicsRow] = &[
             // row (SSAA, MSAA, filters) is off under it.
             tc(
                 "FSR 2 Native AA",
-                "AMD FSR 2 at the screen's resolution: temporal anti-aliasing with FSR 2's reconstruction, sharper than TAA. Replaces SSAA / MSAA.",
+                "AMD FSR 2 at the screen's resolution: temporal anti-aliasing sharper than TAA. Replaces SSAA / MSAA.",
                 FSR2_COSTS_4K[0],
                 0.0,
             ),
@@ -85,7 +85,7 @@ pub(super) const ROWS: &[GraphicsRow] = &[
         id: RowId::DetailDistance,
         label: 0xBDE2_E94B, // World Detail
         group: GraphicsGroup::Performance,
-        help: "Scenery detail and draw distance. Ultra and Extreme keep all of Bayview loaded (the old Keep All Loaded row is part of them) and stop pop-in: scenery and cars drawn until they are specks, with LOD Fade section swaps, lamp lights and traffic fade in.",
+        help: "Scenery detail and draw distance. Ultra and Extreme keep all of Bayview loaded and stop pop-in.",
         tiers: &[
             t("Lowest", "Original value: low-detail scenery models."),
             t("Low", "Original value: low-detail scenery models."),
@@ -94,7 +94,7 @@ pub(super) const ROWS: &[GraphicsRow] = &[
             tc("Very High", "Small scenery drawn 1.5x as far (pop-in 19% -> 6% of frames).", 0.0, 0.0),
             tc(
                 "Ultra",
-                "Keep All Loaded: scenery and cars drawn down to a few pixels at any resolution, nearby sections drawn early; with LOD Fade the swaps, lamp lights and traffic fade in (no visible pops on the test drives).",
+                "Keep All Loaded: scenery and cars drawn down to a few pixels, nearby sections drawn early; with LOD Fade the swaps, lamp lights and traffic fade in.",
                 0.0,
                 0.1,
             ),

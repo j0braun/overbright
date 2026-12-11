@@ -8,7 +8,7 @@ pub(super) const ROWS: &[GraphicsRow] = &[
         group: GraphicsGroup::Image,
         help: "Edge smoothing.",
         tiers: &[
-            t("Native", "Native: Customize Display's Full Screen Anti-Aliasing (8x MSAA at World Detail 5)."),
+            t("Native", "Native: Customize Display's Full Screen Anti-Aliasing (8x MSAA)."),
             tc("FXAA", "Fast post filter; also softens texture detail.", 0.11, 0.0),
             tc("SMAA 1x", "Morphological filter; sharper than FXAA.", 0.36, 0.0),
             tc("MSAA 2x", "2 samples a pixel plus alpha-to-coverage on foliage and fences.", 0.01, 0.0),
@@ -115,12 +115,12 @@ pub(super) const ROWS: &[GraphicsRow] = &[
         id: RowId::TexturePack,
         label: TEXTURE_PACK,
         group: GraphicsGroup::Image,
-        help: "The textures Generate Texture Pack upscales from your game files (applies at the next city or car load). TexMod packages from the launcher's Mods apply on or off.",
+        help: "The textures Generate Texture Pack upscales (next city or car load). TexMod packages from the launcher apply on or off.",
         tiers: &[
             t("Off", "Off: the original textures."),
             t(
                 "On",
-                "Roads, signs, buildings, decals, rims and traffic skins at up to 4x; buildings held to 2x on GPUs under 8 GB. About +0.6 GB of video memory.",
+                "Roads, signs, buildings, decals, rims and traffic skins up to 4x; buildings 2x on GPUs under 8 GB. About +0.6 GB of video memory.",
             ),
             t("Lean", "Buildings and car parts held to 2x (less video memory); roads, signs and decals keep 4x."),
         ],
