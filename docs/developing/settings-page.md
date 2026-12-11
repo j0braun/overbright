@@ -48,6 +48,7 @@ in force from the settings model ("Overridden by Modern Lighting: Modern Lightin
 itself…"), then what the row and its tier do. Overridden / needing / blocked rows are greyed with the reason in
 their value ("Overridden by FSR 2", "Needs Particle System") exactly as the settings model's `settings_model::shown`; their
 stored value is kept, so switching the other row back restores it (the settings model's test `switching_back_restores_the_value`).
+The box holds four lines of about 94 characters (two lines of 100 on the old group pages) and a word past that is not drawn, so a help text is written to fit it: the test `help_fit_tests::no_help_text_is_clipped` lays out every row's line on every linked page, with every tier of every graphics row and at every size of the resolution matrix (the cost line carries the output size), and fails on any that needs a fifth line.
 
 ## Graphics mode and quality levels (the main page)
 

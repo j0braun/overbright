@@ -22,14 +22,14 @@ pub(super) const ROWS: &[GraphicsRow] = &[
         id: RowId::RainDetail,
         label: RAIN_DETAIL,
         group: GraphicsGroup::Weather,
-        help: "Finer, denser rain streaks lit by lamps and headlights, splashes on the ground, a glow around lamps in the wet air.",
+        help: "Finer, denser rain lit by lamps and headlights, ground splashes, lamp glow.",
         tiers: &[
             t("Off", "Off: the original's rain only."),
             tc("On", "Fine lit rain, ground splashes, lamp glow (integrated GPU: ~0.7 ms).", RAIN_DETAIL_COST_4K, 0.0),
             tc("High", "Twice the drops and splashes (integrated GPU: ~2 ms).", RAIN_DETAIL_HIGH_COST_4K, 0.0),
             tc(
                 "Next-Gen",
-                "A simulated rain volume around you: streaks blurred by your speed, blown by gusts, bright in lamp light and headlight beams, hidden under bridges; splashes on every surface incl. car roofs; rain haze with halos around lamps; rain hitting the cars (integrated GPU: ~4 ms).",
+                "A simulated rain volume: streaks blurred by speed, blown by gusts, hidden under bridges; splashes on every surface, lamp halos, rain on the cars (integrated GPU: ~4 ms).",
                 RAIN_DETAIL_NEXT_GEN_COST_4K,
                 0.0,
             ),
@@ -60,7 +60,7 @@ pub(super) const ROWS: &[GraphicsRow] = &[
         id: RowId::WetInteraction,
         label: WET_INTERACTION,
         group: GraphicsGroup::Weather,
-        help: "Cars interact with the wet road: volumetric rooster tails and mist behind them lit by the street lamps and the cars' lights, puddle splashes, dry tyre tracks and wakes, their lights mirrored in it, spray on the lens.",
+        help: "Cars interact with the wet road: rooster tails and mist lit by lamps and car lights, puddle splashes, tyre tracks, wakes, mirrored lights, spray on the lens.",
         tiers: &[
             t("Off", "Off: as the original (the road and spray ignore the cars)."),
             tc(
