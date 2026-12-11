@@ -32,6 +32,7 @@ mod menu_repeat;
 mod pad_navigation;
 #[cfg(test)]
 mod countdown_brake;
+mod countdown_timing;
 #[cfg(test)]
 mod human_road_path;
 #[cfg(test)]

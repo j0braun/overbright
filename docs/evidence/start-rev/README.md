@@ -26,3 +26,28 @@ the Wine session, below the engine's 0.15 dead zone.
 Tests: `ob-sim` `drive::tests::start_line_gas_matches_native_drag_countdown` replays every frame of the
 capture at both rates through the clone's pedal update (within 1e-4), and `start_line_gas_is_not_cut_in_neutral` checks
 the same rules without data.
+
+## Countdown length
+
+A countdown-armed capture of the career's first circuit went green about 50 frames later in the clone
+(frame 221 at 60 fps) than in the original (frame 171), while the first drag lined up. The gap is the
+start scene, not the countdown: each race start draws its scene at random (0x436840 case 0, 0x43C1C0 on
+the shared generator; the candidates depend on the track, the racer count and the player's grid slot),
+and the countdown step is the scene's own, (mark 1 − mark 2) / 90 (0x437910). That original run played
+IntroNis13 (85 frames between the marks: 170 frames of countdown at 60 fps), the clone run, with its player
+on grid slot 3, IntroNis26 (111: 222 frames). Neither the scene draw nor the grid slot is reproduced
+between the two games in a parity capture (the shared generator is seeded at boot), so the countdown's
+length from its first frame is not comparable between two captures unless both played the same scene.
+Read the step (race status +0xC) before comparing.
+
+- `countdown-scene.tsv` (private): the original recorded from the start scene's first frame (race status
+  2) for the career's first circuit, sprint and drag and a Quick Race circuit (Lap KO): the scene's length
+  in game time matches the clone's (mark 2 / 30 s), the countdown's start +0x08 is the world tick of the
+  first record with race status 3 (the tick the update passing the cut ends on), and the green is the first
+  update that starts three steps or more past it.
+
+What it did show: the clone started the countdown from the tick the cut's update starts from, one scene
+update (1/30 s) early, so its green came two 60 fps frames early. Fixed in
+`src/bin/game/sim/session/race_scene.rs`; tests in `src/bin/game/tests/countdown_timing.rs` (the start
+tick, the four captures' update counts from the cut to the green replayed with their tick patterns, and
+the same ticks, start and green at 30, 60, 120 and 200 fps).

@@ -35,12 +35,16 @@ impl Session<'_> {
             let was = run.frame;
             run.frame += dt * ob_assets::world::SCENE_FPS;
             // The countdown starts with the update that passes the cut, at
-            // the tick it starts from (race status +0x08; **observed** under
-            // Wine, `streetx_qr_scene`: +0x08 is the world tick of the first
-            // record with race status 3, and the rivals' countdown revs start
-            // in the update from there in both games).
+            // the tick that update ends on: the scene's StartCountdown calls
+            // 0x5FC910(3), which sets race status 3 and +0x08 = the world
+            // clock 0x865188 together, after the update's world step
+            // (**observed** under Wine, a career sprint, drag and Quick Race
+            // Street X recorded from the scene's first frame: +0x08 is the
+            // world tick of the first record with race status 3, one update's
+            // ticks past the tick the update passing the cut starts from).
             if was < cut && run.frame >= cut && race.timing.countdown_start.is_none() {
-                race.timing.countdown_start = Some(tick);
+                race.timing.countdown_start =
+                    Some(tick.wrapping_add(ob_sim::ai::encounter_controller::WorldClock::ticks(dt)));
             }
             // SCREEN_FLASH (event type 10, 0x4395F0 → 0x4392E0 →
             // 0x5DBD80(1)): the scene's white flashes.
