@@ -2822,6 +2822,48 @@
       ]
     },
     {
+      "name": "bench.launch",
+      "kind": "read",
+      "summary": "One car's standing start as the game works it out (the garage's figures): 0-60 and 0-100 mph, the quarter mile and its speed, the gear changes; the car as the mod has it (held to the game's own range unless the mod opted in) or as the original",
+      "args": [
+        {
+          "key": "car",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The car type's name, as `data show --kind car` gives it (350Z)"
+        },
+        {
+          "key": "version",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "mod (the default) or original"
+        }
+      ]
+    },
+    {
+      "name": "bench.compare",
+      "kind": "read",
+      "summary": "Two cars' numbers side by side with what changed in play, B read against A: the car as the original has it (A) and as the mod has it (B), or with `--with` the car as the mod has it (A) and another car (B)",
+      "args": [
+        {
+          "key": "car",
+          "type": "text",
+          "required": "yes",
+          "merge": false,
+          "label": "The car type's name (A)"
+        },
+        {
+          "key": "with",
+          "type": "text",
+          "required": "no",
+          "merge": false,
+          "label": "Another car's name (B); without it B is the same car as the mod has it"
+        }
+      ]
+    },
+    {
       "name": "dyno.show",
       "kind": "read",
       "summary": "One car's engine and gearbox as the dyno shows them: the torque and power curves over rpm, the shift points and speeds per gear, the original's values beside the mod's, and the range each value may take",

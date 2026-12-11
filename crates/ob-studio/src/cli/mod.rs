@@ -22,6 +22,7 @@ pub mod browser;
 pub mod collision;
 pub mod data;
 pub mod diff;
+pub mod bench;
 pub mod dyno;
 pub mod find;
 pub mod hud;
@@ -258,6 +259,8 @@ fn dispatch(line: &args::Line, env: &Env) -> Done {
         "strings.export" => with_mod(line, |m| strings::export(line, env, m)),
         "strings.import" => with_mod(line, |m| strings::import(line, env, m)),
         "data.set" | "data.import" if data::is_record_edit(line) => with_mod(line, |m| data::edit_records(line, env, m)),
+        "bench.launch" => with_mod(line, |m| bench::launch(line, env, m)),
+        "bench.compare" => with_mod(line, |m| bench::compare(line, env, m)),
         "dyno.show" => with_mod(line, |m| dyno::show(line, env, m)),
         "dyno.set" | "dyno.beyond" => with_mod(line, |m| data::edit_records(line, env, m)),
         "data.export" => with_mod(line, |m| data::export(line, env, m)),

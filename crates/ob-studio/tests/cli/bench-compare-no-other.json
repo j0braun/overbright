@@ -1,0 +1,11 @@
+{
+  "command": "bench.compare",
+  "error": {
+    "kind": "usage",
+    "message": "--with: no car `NOPE` (see `data show --kind car`)",
+    "reason": "bad_row"
+  },
+  "exit": 2,
+  "format": 1,
+  "ok": false
+}

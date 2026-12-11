@@ -401,7 +401,7 @@ impl Layout {
 
 /// The rail's entry height with names (the icon, the name and the key), at its largest and at its smallest.
 pub const RAIL_ITEM_H: f32 = 82.0;
-pub const RAIL_ITEM_MIN: f32 = 74.0;
+pub const RAIL_ITEM_MIN: f32 = 70.0;
 
 /// Where the rail's entries and the MAKE / SHARE headings go in `rail`: the entries from the top (Home, then MAKE
 /// and its workspaces) and from the bottom (Settings, Mod, with SHARE over them). With names the entries share

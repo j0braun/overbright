@@ -190,6 +190,9 @@ impl Studio {
             Workspace::Looks if a == Area::View => {
                 self.looks.focus = if end { self.looks.lines().saturating_sub(1) } else { 0 }
             }
+            Workspace::Bench if a == Area::View => {
+                self.bench.focus = if end { self.bench.lines().saturating_sub(1) } else { 0 }
+            }
             Workspace::Hud if a == Area::View => {
                 self.hud.focus = if end { self.hud.lines().saturating_sub(1) } else { 0 }
             }
@@ -232,6 +235,7 @@ impl Studio {
             _ if self.in_agents_dock() => self.agents.step_focus(d),
             Workspace::Looks => self.looks.step_focus(d),
             Workspace::Hud => self.hud.step_focus(d),
+            Workspace::Bench => self.bench.step_focus(d),
             Workspace::Changes => {
                 let before = self.changes.focus;
                 self.changes.step_focus(d, false);

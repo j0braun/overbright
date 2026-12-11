@@ -1799,6 +1799,46 @@
       "words": "data set"
     },
     {
+      "command": "bench.launch",
+      "flags": [
+        {
+          "flag": "--car",
+          "label": "The car type's name, as `data show --kind car` gives it (350Z)",
+          "needed": true,
+          "type": "text"
+        },
+        {
+          "flag": "--version",
+          "label": "mod (the default) or original",
+          "needed": false,
+          "type": "text"
+        }
+      ],
+      "kind": "read",
+      "summary": "One car's standing start as the game works it out (the garage's figures): 0-60 and 0-100 mph, the quarter mile and its speed, the gear changes; the car as the mod has it (held to the game's own range unless the mod opted in) or as the original",
+      "words": "bench launch"
+    },
+    {
+      "command": "bench.compare",
+      "flags": [
+        {
+          "flag": "--car",
+          "label": "The car type's name (A)",
+          "needed": true,
+          "type": "text"
+        },
+        {
+          "flag": "--with",
+          "label": "Another car's name (B); without it B is the same car as the mod has it",
+          "needed": false,
+          "type": "text"
+        }
+      ],
+      "kind": "read",
+      "summary": "Two cars' numbers side by side with what changed in play, B read against A: the car as the original has it (A) and as the mod has it (B), or with `--with` the car as the mod has it (A) and another car (B)",
+      "words": "bench compare"
+    },
+    {
       "command": "dyno.show",
       "flags": [
         {

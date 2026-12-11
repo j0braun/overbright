@@ -6,9 +6,10 @@
 //! overbright-studio [--mod <name|folder>] [--maps <dir>]  the window, with that mod open (its folder name in the
 //!                                                        mods folder, or its folder's path)
 //! overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>]
-//!                   [--workspace home|world|races|looks|browser|runs|hud|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck]
+//!                   [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck]
 //!                   [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address]
 //!                   [--run NAME] [--compare NAME] [--car ID] [--at SECONDS] [--dyno CAR]
+//!                   [--bench-view turntable|launch|dyno|compare] [--bench-car CAR] [--bench-with CAR]
 //!                   [--select N] [--preview N] [--collision off|invisible|all] [--search WORDS] [--kind models|textures|sounds|strings (Browser) | placement|race|car|part|preset (Data)] [--row N] [--places] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--editor-tab telemetry|performance] [--shading game|textured|unlit|vertex|wire] [--popout runs|log|browser|view] [--open-row] [--new-mod NAME] [--add-language NAME | --add-string LABEL (with --kind strings)]
 //!                                   the whole window drawn off-screen into a PNG (no window)
 //! ```
@@ -36,7 +37,7 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
-const USAGE: &str = "usage: overbright-studio [--mod <folder>] [--maps <dir>]\n       overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>] [--workspace home|world|races|looks|browser|runs|hud|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck] [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--keys N [--keys-clash]] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--open-row] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial 1-6] [--race-tutorial 1-7] [--dyno CAR]";
+const USAGE: &str = "usage: overbright-studio [--mod <folder>] [--maps <dir>]\n       overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>] [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck] [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--keys N [--keys-clash]] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--open-row] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial 1-6] [--race-tutorial 1-7] [--dyno CAR] [--bench-view turntable|launch|dyno|compare] [--bench-car CAR] [--bench-with CAR]";
 
 #[derive(Default)]
 struct Cli {
@@ -69,6 +70,10 @@ struct Cli {
     collision: Option<ob_studio_gui::editor::collision::Show>,
     kind: Option<String>,
     dyno: Option<String>,
+    /// The Bench's view, car and the car it is compared with (a `--shot`).
+    bench_view: Option<String>,
+    bench_car: Option<String>,
+    bench_with: Option<String>,
     /// Runs: the run opened, the run compared with it, the car whose telemetry shows, the time shown (a `--shot`).
     run: Option<String>,
     compare: Option<String>,
@@ -154,6 +159,9 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Cli> {
             "--access" => c.access = Some(val("--access")?),
             "--row" => c.row = Some(val("--row")?.parse()?),
             "--dyno" => c.dyno = Some(val("--dyno")?),
+            "--bench-view" => c.bench_view = Some(val("--bench-view")?),
+            "--bench-car" => c.bench_car = Some(val("--bench-car")?),
+            "--bench-with" => c.bench_with = Some(val("--bench-with")?),
             "--places" => c.places = true,
             "--keys" => c.keys = Some(val("--keys")?.parse()?),
             "--keys-clash" => c.keys_clash = true,
@@ -492,6 +500,20 @@ fn run_shot(cli: &Cli) -> Result<()> {
         }
         if let Some(t) = cli.editor_tab.as_deref().and_then(|t| ["telemetry", "performance"].into_iter().find(|k| *k == t)) {
             s.editor_pick_tab(t);
+        }
+        shot::frames(&mut s, size, scale, 3);
+    } else if s.nav.workspace == Workspace::Bench {
+        // The cars come from the game's records at once; the turntable stands still at its first angle, the launch is
+        // shown whole.
+        s.bench.spin = false;
+        if let Some(v) = cli.bench_view.as_deref().and_then(ob_studio_gui::studio::bench::View::from_word) {
+            s.bench.view = v;
+        }
+        s.bench.car = cli.bench_car.clone();
+        s.bench.other = cli.bench_with.clone();
+        shot::frames(&mut s, size, scale, 3);
+        if let Some(i) = cli.select {
+            s.bench.focus_row(i);
         }
         shot::frames(&mut s, size, scale, 3);
     } else if s.nav.workspace == Workspace::Hud {

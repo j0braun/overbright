@@ -595,7 +595,7 @@ pub fn keys_now(command: Command, written: &'static str) -> String {
         Command::Workspace(_) => {
             // Home's row stands for the numbered places: the table's words, or the numbers as set.
             let ids: Vec<String> =
-                [W::Home, W::World, W::Races, W::Browser, W::Runs, W::Looks, W::Hud, W::Mod, W::Settings]
+                [W::Home, W::World, W::Races, W::Browser, W::Runs, W::Looks, W::Hud, W::Bench, W::Mod, W::Settings]
                     .iter()
                     .map(|w| format!("go.{}", &w.view()[1..]))
                     .collect();

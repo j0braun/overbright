@@ -1464,6 +1464,59 @@ fn the_dyno_reads_a_car_and_holds_edits_to_the_games_range_until_the_mod_opts_in
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+fn bench_env() -> Env {
+    use ob_asset_format::records as rec;
+    let car = |name: &str, k: f64| {
+        let mut r = vec![0u8; rec::CAR_SIZE];
+        r[..name.len()].copy_from_slice(name.as_bytes());
+        let mut set = |key: &str, v: f64| rec::write(rec::field(rec::CAR, key).unwrap(), &mut r, v);
+        set("mass", 1.3);
+        set("aero.drag", 0.0004);
+        set("engine.idle_rpm", 900.0);
+        set("engine.redline_rpm", 7000.0);
+        set("engine.max_rpm", 7600.0);
+        for i in 0..9 {
+            set(&format!("engine.torque.{i}"), (0.18 + 0.02 * i as f64) * k);
+        }
+        set("gearbox.gears", 5.0);
+        for g in 1..=5 {
+            set(&format!("gearbox.ratio.{g}"), 4.0 - 0.6 * g as f64);
+        }
+        set("gearbox.final_drive_rear", 3.5);
+        set("gearbox.final_drive_front", 3.5);
+        set("gearbox.rear_split", 1.0);
+        for w in ["fl", "fr", "rr", "rl"] {
+            set(&format!("wheel.{w}.radius"), 0.32);
+        }
+        r
+    };
+    let records = vec![car("ALPHA", 1.0), car("BRAVO", 1.4)];
+    Env { records: Box::new(move |_, kind| Ok(if kind == rec::CAR { records.clone() } else { Vec::new() })), ..env() }
+}
+
+#[test]
+fn the_bench_works_a_launch_and_compares_cars_and_holds_the_mod_to_the_games_range() {
+    let (s, dir) = fixture("cli-bench", false);
+    let e = bench_env();
+    let set = |v: &'static str| ["dyno", "set", "--mod", "<mod>", "--car", "ALPHA", "--field", "engine.torque.4", "--value", v];
+    let cases: &[(&str, &[&str], i32)] = &[
+        ("bench-launch", &["bench", "launch", "--mod", "<mod>", "--car", "ALPHA"], cli::OK),
+        ("bench-launch-no-car", &["bench", "launch", "--mod", "<mod>", "--car", "NOPE"], cli::USAGE),
+        ("bench-compare-same", &["bench", "compare", "--mod", "<mod>", "--car", "ALPHA"], cli::OK),
+        ("dyno-set-for-bench", &set("0.33"), cli::OK),
+        ("bench-compare-changed", &["bench", "compare", "--mod", "<mod>", "--car", "ALPHA"], cli::OK),
+        ("bench-compare-other-car", &["bench", "compare", "--mod", "<mod>", "--car", "ALPHA", "--with", "BRAVO"], cli::OK),
+        ("bench-compare-no-other", &["bench", "compare", "--mod", "<mod>", "--car", "ALPHA", "--with", "NOPE"], cli::USAGE),
+    ];
+    for (case, words, code) in cases {
+        assert_eq!(golden(case, words, &s, &dir, &e), *code, "{case}");
+    }
+    let (_, out, _) = run(&["bench", "launch", "--mod", "<mod>", "--car", "ALPHA", "--version", "original", "--json"], &dir, &e);
+    let (_, mine, _) = run(&["bench", "launch", "--mod", "<mod>", "--car", "ALPHA", "--json"], &dir, &e);
+    assert_ne!(out, mine, "the mod's stronger engine launches differently from the original");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn the_car_records_are_data_rows_whose_edits_are_overlay_steps() {
     let (s, dir) = fixture("cli-cars", false);

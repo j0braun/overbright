@@ -20,6 +20,8 @@ use super::focus::{self, Spot, Spots};
 use super::guide::{self, Guide};
 use super::home::{self, ModSummary, Saved};
 use super::inside::{FindItem, PLACES_SHOWN};
+use super::bench;
+use super::bench_stage;
 use super::hud;
 use super::looks;
 use super::layout::{self, Dock, Layout, Memory, Want};
@@ -37,13 +39,14 @@ use ob_studio::create::Template;
 /// The menus, left to right (Test and Mod fold into Go and File on narrow windows).
 const MENUS: [&str; 7] = [words::FILE, words::EDIT, words::VIEW, words::GO, words::TEST, words::MOD, words::HELP];
 /// Home's "what each place does" rows, in rail order.
-pub(super) const PLACES: [Workspace; 12] = [
+pub(super) const PLACES: [Workspace; 13] = [
     Workspace::World,
     Workspace::Races,
     Workspace::Looks,
     Workspace::Browser,
     Workspace::Runs,
     Workspace::Hud,
+    Workspace::Bench,
     Workspace::Data,
     Workspace::Changes,
     Workspace::Agents,
@@ -161,6 +164,10 @@ pub struct Studio {
     /// The Looks workspace.
     pub looks: looks::Page,
     pub hud: hud::Page,
+    /// The Bench workspace: a car on a turntable, its launch test, the dyno, two cars side by side.
+    pub bench: bench::Page,
+    /// The game's car models for the Bench's pictures.
+    pub bench_stage: bench_stage::Stage,
     /// The game folder the Browser's sounds and language files are read from, looked up on first use.
     pub(super) game: Option<Option<std::path::PathBuf>>,
     /// The game's records of each record kind (the Data page's Cars, Parts and Preset cars), read once per game
@@ -277,6 +284,8 @@ impl Studio {
             stack_from: None,
             looks: looks::Page::new(),
             hud: hud::Page::new(),
+            bench: bench::Page::new(),
+            bench_stage: Default::default(),
             game: None,
             record_originals: Vec::new(),
             text_originals: None,
@@ -361,6 +370,11 @@ impl Studio {
         }
         if self.nav.workspace == Workspace::Hud
             && let Some(n) = self.hud.crumb()
+        {
+            v.push(n);
+        }
+        if self.nav.workspace == Workspace::Bench
+            && let Some(n) = self.bench.crumb()
         {
             v.push(n);
         }
@@ -810,6 +824,25 @@ impl Studio {
                 return;
             }
         }
+        if self.on_bench_rows() {
+            let act = match b {
+                Pad::Up => Some(self.bench.vertical(-1, false)),
+                Pad::Down => Some(self.bench.vertical(1, false)),
+                Pad::Left => Some(self.bench.horizontal(-1, false)),
+                Pad::Right => Some(self.bench.horizontal(1, false)),
+                Pad::A => Some(self.bench.activate()),
+                Pad::B if self.bench.back() => Some(None),
+                _ => None,
+            };
+            if let Some(act) = act {
+                self.nav.input = kind;
+                self.nav.level = Level::Row;
+                if let Some(a) = act {
+                    self.bench_ask(a);
+                }
+                return;
+            }
+        }
         if self.on_hud_rows() {
             let act = match b {
                 Pad::Up => Some(self.hud.step_focus(-1)).map(|_| None),
@@ -1155,6 +1188,50 @@ impl Studio {
 
     /// Do what the Looks page asks: open a texture in the paint program (and watch it), or wait in World for a
     /// click on a surface.
+    /// The Bench rows have the keys (↑ ↓ ← →, Enter / A, Esc / B; R and Space).
+    pub(super) fn on_bench_rows(&self) -> bool {
+        self.nav.workspace == Workspace::Bench
+            && self.nav.area == Area::View
+            && self.nav.level != Level::Menu
+            && !self.nav.find_open
+            && !self.nav.address_text
+            && self.verdict.is_none()
+            && self.new_mod.is_none()
+    }
+
+    /// The mod's car overlay file as its history holds it now (the editor's, when it has the mod open).
+    fn bench_text(&self) -> Option<String> {
+        let folder = self.open_mod()?.folder.clone();
+        let file = ob_studio::records::file_of(ob_studio::records::CAR);
+        let hosted = self
+            .editor
+            .as_ref()
+            .and_then(|h| h.app.state.as_ref())
+            .filter(|s| s.session.folder == folder)
+            .and_then(|s| s.session.history.as_ref());
+        match hosted {
+            Some(h) => h.doc(file).map(str::to_string),
+            None => std::fs::read_to_string(self.maps.join(&folder).join(file)).ok(),
+        }
+    }
+
+    /// What the Bench's Dyno asks: the same edits, opt-in and test drive as the Data page's, with the note shown on
+    /// the Bench.
+    pub(super) fn bench_ask(&mut self, a: data::Ask) {
+        match a {
+            data::Ask::Dyno { edits, label } => {
+                self.dyno_edits(&edits, &label);
+                self.bench.note = self.data.note.take();
+            }
+            data::Ask::Beyond(on) => {
+                self.dyno_beyond(on);
+                self.bench.note = self.data.note.take();
+            }
+            data::Ask::TestDrive => self.command(Command::Test, None),
+            _ => {}
+        }
+    }
+
     /// The HUD rows have the keys (↑ ↓ ← →, Enter / A, Esc / B).
     pub(super) fn on_hud_rows(&self) -> bool {
         self.nav.workspace == Workspace::Hud
@@ -2255,7 +2332,8 @@ impl Studio {
             || self.conflicts.typing() && self.nav.workspace == Workspace::Conflicts
             || self.extensions.typing() && self.nav.workspace == Workspace::Extensions
             || (self.nav.workspace == Workspace::Automation && self.automation.is_typing())
-            || (self.nav.workspace == Workspace::Data && self.data.typing());
+            || (self.nav.workspace == Workspace::Data && self.data.typing())
+            || (self.nav.workspace == Workspace::Bench && self.bench.typing());
         // In World and Races the map editor has its own keys: its undo, redo and F5 (its shortcuts read them),
         // and while its view, tree or docks have focus the keys that act inside an area.
         let editing = self.editing() && !typing;
@@ -2269,12 +2347,16 @@ impl Studio {
             || self.on_browser_rows()
             || self.on_looks_rows()
             || self.on_hud_rows()
+            || (self.on_bench_rows() && !self.bench.typing())
             || self.on_settings_rows();
         let settings_rows = self.on_settings_rows();
         let data_rows = self.on_data_rows() && !self.data.typing();
         let agents_rows = self.on_agents_rows() || (self.on_automation_rows() && !self.automation.is_typing());
         let browser_rows = self.on_browser_rows();
-        let hud_rows = self.on_hud_rows();
+        let hud_rows = self.on_hud_rows() || (self.on_bench_rows() && !self.bench.typing());
+        let bench_keys = self.on_bench_rows() && !self.bench.typing();
+        let mut bench_run_key = false;
+        let mut bench_spin_key = false;
         let browser_chips = browser_rows && self.browser.focus < browser::FIRST_RESULT;
         let mut chip_keys = vec![];
         let mut export_key = false;
@@ -2373,6 +2455,14 @@ impl Studio {
             }
             egui::Event::Key { key: egui::Key::Escape, pressed: true, .. } if pick_armed => {
                 pick_cancel = true;
+                false
+            }
+            egui::Event::Key { key, pressed: true, modifiers, .. } if bench_keys && bindings::hit("bench.run", *key, modifiers) => {
+                bench_run_key = true;
+                false
+            }
+            egui::Event::Key { key, pressed: true, modifiers, .. } if bench_keys && bindings::hit("bench.spin", *key, modifiers) => {
+                bench_spin_key = true;
                 false
             }
             egui::Event::Key { key, pressed: true, modifiers, .. } if looks_rows && bindings::hit("looks.blank", *key, modifiers) =>
@@ -2550,6 +2640,14 @@ impl Studio {
                 _ => self.looks.to_end(true),
             }
         }
+        if bench_run_key {
+            self.nav.input = InputKind::Keyboard;
+            self.bench.run();
+        }
+        if bench_spin_key {
+            self.nav.input = InputKind::Keyboard;
+            self.bench.turn_key();
+        }
         if swap_key {
             self.nav.input = InputKind::Keyboard;
             self.looks.swap_sides();
@@ -2661,6 +2759,19 @@ impl Studio {
                 }
                 continue;
             }
+            if self.nav.workspace == Workspace::Bench {
+                let act = match key {
+                    egui::Key::ArrowUp => self.bench.vertical(-1, shift),
+                    egui::Key::ArrowDown => self.bench.vertical(1, shift),
+                    egui::Key::ArrowLeft => self.bench.horizontal(-1, shift),
+                    egui::Key::ArrowRight => self.bench.horizontal(1, shift),
+                    _ => self.bench.activate(),
+                };
+                if let Some(a) = act {
+                    self.bench_ask(a);
+                }
+                continue;
+            }
             if self.nav.workspace == Workspace::Hud {
                 let act = match key {
                     egui::Key::ArrowUp => {
@@ -2768,6 +2879,17 @@ impl Studio {
             }
             if self.nav.workspace == Workspace::Hud && c == Command::Back && self.on_hud_rows() && self.hud.back() {
                 continue;
+            }
+            if self.nav.workspace == Workspace::Bench && self.on_bench_rows() {
+                if c == Command::Back && self.bench.back() {
+                    continue;
+                }
+                if c == Command::Select && self.bench.typing() {
+                    if let Some(a) = self.bench.activate() {
+                        self.bench_ask(a);
+                    }
+                    continue;
+                }
             }
             if self.nav.workspace == Workspace::Automation && c == Command::Back && self.automation.back() {
                 continue;
@@ -3329,18 +3451,20 @@ impl Studio {
                 p.rect_filled(slot, 6.0, theme::over(t.hover, t.page));
             }
             let col = if current { rgb(t.lime) } else { rgb(t.ink) };
-            let icon_c = if names { pos2(slot.center().x, slot.top() + 22.0) } else { slot.center() };
+            // A slot under its full 74 points (ten entries on a short rail) pulls its lines up together.
+            let up = (slot.height() - 74.0).min(0.0);
+            let icon_c = if names { pos2(slot.center().x, slot.top() + 22.0 + up) } else { slot.center() };
             draw::rail_icon(&p, w, icon_c, col);
             if names {
                 p.text(
-                    pos2(slot.center().x, slot.top() + 48.0),
+                    pos2(slot.center().x, slot.top() + 48.0 + up),
                     Align2::CENTER_CENTER,
                     w.name(),
                     draw::label_font(14.0),
                     col,
                 );
                 p.text(
-                    pos2(slot.center().x, slot.top() + 67.0),
+                    pos2(slot.center().x, slot.top() + 67.0 + up),
                     Align2::CENTER_CENTER,
                     bindings::workspace_label(w),
                     font("body", 11.0),
@@ -3418,6 +3542,16 @@ impl Studio {
                 let inner = slab.shrink2(vec2(20.0, 14.0));
                 let focused = self.nav.area == Area::View && self.nav.legend();
                 self.browser_draw(ui, inner, focused, false);
+            }
+            Workspace::Bench => {
+                let inner = slab.shrink2(vec2(20.0, 14.0));
+                let focused = self.nav.area == Area::View && self.nav.legend();
+                let text = self.bench_text();
+                let originals = self.records_of(ob_studio::records::CAR);
+                let src = bench::Source { originals, text: text.as_deref(), has_mod: self.open_mod().is_some() };
+                if let Some(a) = self.bench.draw(ui, inner, focused, src) {
+                    self.bench_ask(a);
+                }
             }
             Workspace::Hud => {
                 let inner = slab.shrink2(vec2(20.0, 14.0));

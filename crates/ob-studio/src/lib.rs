@@ -9,6 +9,7 @@ pub mod automation;
 pub mod browse;
 pub mod browser;
 pub mod changes;
+pub mod bench;
 pub mod chase_view;
 pub mod cli;
 pub mod collision_view;
