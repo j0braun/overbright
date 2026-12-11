@@ -123,7 +123,11 @@ pub(crate) fn open() -> Result<(wgpu::Instance, Gpu)> {
     let reqs = instance.graphics_requirements::<xr::Vulkan>(system).context("OpenXR: Vulkan requirements")?;
     let target = xr::Version::new(VK_TARGET.0 as u16, VK_TARGET.1 as u16, 0);
     if target < reqs.min_api_version_supported {
-        bail!("the OpenXR runtime needs Vulkan {}.{} or newer", reqs.min_api_version_supported.major(), reqs.min_api_version_supported.minor());
+        bail!(
+            "the OpenXR runtime needs Vulkan {}.{} or newer",
+            reqs.min_api_version_supported.major(),
+            reqs.min_api_version_supported.minor()
+        );
     }
     // The runtime's maximum is the newest version it was tested with, not a limit (SteamVR 2.19 names 1.2):
     // 1.3 is kept, as wgpu needs it, and the difference logged.
@@ -142,20 +146,17 @@ pub(crate) fn open() -> Result<(wgpu::Instance, Gpu)> {
     let vk_entry = unsafe { ash::Entry::load() }.context("Vulkan loader")?;
     // The loader's own version, which wgpu-hal hands its instance (`Instance::init`), beside the asked-for one.
     // SAFETY: a plain query.
-    let loader_version = unsafe { vk_entry.try_enumerate_instance_version() }
-        .ok()
-        .flatten()
-        .unwrap_or(vk::API_VERSION_1_0);
+    let loader_version =
+        unsafe { vk_entry.try_enumerate_instance_version() }.ok().flatten().unwrap_or(vk::API_VERSION_1_0);
     let flags = wgpu::InstanceFlags::default().with_env();
     let inst_exts = hal::vulkan::Instance::desired_extensions(&vk_entry, loader_version, flags)
         .map_err(|e| anyhow!("Vulkan instance extensions: {e}"))?;
     let inst_ext_ptrs: Vec<*const c_char> = inst_exts.iter().map(|e| e.as_ptr()).collect();
     let app_name = c"Overbright";
-    let app_info = vk::ApplicationInfo::default()
-        .application_name(app_name)
-        .engine_name(app_name)
-        .api_version(vk_version);
-    let create_info = vk::InstanceCreateInfo::default().application_info(&app_info).enabled_extension_names(&inst_ext_ptrs);
+    let app_info =
+        vk::ApplicationInfo::default().application_name(app_name).engine_name(app_name).api_version(vk_version);
+    let create_info =
+        vk::InstanceCreateInfo::default().application_info(&app_info).enabled_extension_names(&inst_ext_ptrs);
     // SAFETY: the create info and the strings it points at outlive the call; the runtime adds what it needs.
     let raw_instance = unsafe {
         instance.create_vulkan_instance(
@@ -224,7 +225,8 @@ pub(crate) fn open() -> Result<(wgpu::Instance, Gpu)> {
     let queue_info = [vk::DeviceQueueCreateInfo::default()
         .queue_family_index(family_index)
         .queue_priorities(&priorities[..xr_queue_index as usize + 1])];
-    let dev_info = vk::DeviceCreateInfo::default().queue_create_infos(&queue_info).enabled_extension_names(&dev_ext_ptrs);
+    let dev_info =
+        vk::DeviceCreateInfo::default().queue_create_infos(&queue_info).enabled_extension_names(&dev_ext_ptrs);
     let dev_info = phd_features.add_to_device_create(dev_info);
     // SAFETY: the create info and what it points at outlive the call.
     let raw_device = unsafe {
@@ -296,7 +298,11 @@ pub(crate) fn open() -> Result<(wgpu::Instance, Gpu)> {
     let space = session
         .create_reference_space(xr::ReferenceSpaceType::LOCAL, xr::Posef::IDENTITY)
         .context("OpenXR: the reference space")?;
-    log::info!("VR: session made (Vulkan {}.{}, queue family {family_index}, the game's queue 0, the headset's {xr_queue_index}); waiting for the headset", target.major(), target.minor());
+    log::info!(
+        "VR: session made (Vulkan {}.{}, queue family {family_index}, the game's queue 0, the headset's {xr_queue_index}); waiting for the headset",
+        target.major(),
+        target.minor()
+    );
     let _ = SESSION.set(session.clone());
     // The controllers as a pad (NFSU2_VR_CONTROLLERS=0: not read at all).
     let controllers = if std::env::var("NFSU2_VR_CONTROLLERS").is_ok_and(|v| v.trim() == "0") {
@@ -325,9 +331,8 @@ fn indirect_validation_limits(mut limits: wgpu::Limits, flags: wgpu::InstanceFla
     if flags.contains(wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL) {
         limits.max_buffer_size = limits.max_buffer_size.min(u32::MAX as u64);
         limits.max_uniform_buffer_binding_size = limits.max_uniform_buffer_binding_size.min(u32::MAX as u64);
-        limits.max_storage_buffer_binding_size = limits
-            .max_storage_buffer_binding_size
-            .min(u32::MAX as u64 & !(STORAGE_BINDING_SIZE_ALIGNMENT - 1));
+        limits.max_storage_buffer_binding_size =
+            limits.max_storage_buffer_binding_size.min(u32::MAX as u64 & !(STORAGE_BINDING_SIZE_ALIGNMENT - 1));
     }
     limits
 }
@@ -676,7 +681,8 @@ fn dump_eyes(gpu: &Gpu, slot: &EyeSlot) {
     for (eye, texture) in ["left", "right"].iter().zip(&slot.textures) {
         let path = dir.join(format!("eye-{:02}-{eye}.png", d.0));
         let saved = crate::render::read_back_rgba8(gpu, texture).and_then(|rgba| {
-            image::save_buffer(&path, &rgba, texture.width(), texture.height(), image::ColorType::Rgba8).map_err(Into::into)
+            image::save_buffer(&path, &rgba, texture.width(), texture.height(), image::ColorType::Rgba8)
+                .map_err(Into::into)
         });
         match saved {
             Ok(()) => log::info!("VR: saved {}", path.display()),
@@ -867,7 +873,10 @@ fn hand_hud(gpu: &Gpu, black: &wgpu::Texture, white: &wgpu::Texture) -> Result<(
                 view: &tv,
                 depth_slice: None,
                 resolve_target: None,
-                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store },
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    store: wgpu::StoreOp::Store,
+                },
             })],
             ..Default::default()
         });
@@ -917,7 +926,11 @@ fn hand_hud(gpu: &Gpu, black: &wgpu::Texture, white: &wgpu::Texture) -> Result<(
 pub fn vignette_strength() -> f32 {
     static STRENGTH: OnceLock<f32> = OnceLock::new();
     *STRENGTH.get_or_init(|| {
-        let s = std::env::var("NFSU2_VR_VIGNETTE").ok().and_then(|v| v.trim().parse::<f32>().ok()).unwrap_or(0.0).clamp(0.0, 1.0);
+        let s = std::env::var("NFSU2_VR_VIGNETTE")
+            .ok()
+            .and_then(|v| v.trim().parse::<f32>().ok())
+            .unwrap_or(0.0)
+            .clamp(0.0, 1.0);
         if s > 0.0 {
             log::info!("VR: cornering vignette at {s}");
         }
@@ -966,7 +979,14 @@ fn fs(o: Out) -> @location(0) vec4<f32> {
 "#;
 
 /// The cornering vignette over an eye's image (`amount` 0..1: how hard the car turns times the strength).
-pub fn draw_vignette(gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, format: wgpu::TextureFormat, pose: &EyePose, amount: f32) {
+pub fn draw_vignette(
+    gpu: &Gpu,
+    encoder: &mut wgpu::CommandEncoder,
+    target: &wgpu::TextureView,
+    format: wgpu::TextureFormat,
+    pose: &EyePose,
+    amount: f32,
+) {
     if amount <= 0.001 {
         return;
     }
@@ -982,7 +1002,11 @@ pub fn draw_vignette(gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: &wgp
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
                 visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
                 count: None,
             }],
         });
@@ -994,7 +1018,12 @@ pub fn draw_vignette(gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: &wgp
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("vr vignette"),
             layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[] },
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
                 entry_point: Some("fs"),
@@ -1027,11 +1056,14 @@ pub fn draw_vignette(gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: &wgp
         0.0,
         0.0,
     ];
-    let buffer = wgpu::util::DeviceExt::create_buffer_init(device, &wgpu::util::BufferInitDescriptor {
-        label: Some("vr vignette"),
-        contents: bytemuck::cast_slice(&values),
-        usage: wgpu::BufferUsages::UNIFORM,
-    });
+    let buffer = wgpu::util::DeviceExt::create_buffer_init(
+        device,
+        &wgpu::util::BufferInitDescriptor {
+            label: Some("vr vignette"),
+            contents: bytemuck::cast_slice(&values),
+            usage: wgpu::BufferUsages::UNIFORM,
+        },
+    );
     let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("vr vignette"),
         layout: &p.layout,
@@ -1106,7 +1138,8 @@ impl Controllers {
         let float = |name: &str, label: &str| set.create_action::<f32>(name, label, &[]);
         let button = |name: &str, label: &str| set.create_action::<bool>(name, label, &[]);
         let sticks = [vec2("left_stick", "Steer (left stick)")?, vec2("right_stick", "Right stick")?];
-        let triggers = [float("left_trigger", "Brake (left trigger)")?, float("right_trigger", "Throttle (right trigger)")?];
+        let triggers =
+            [float("left_trigger", "Brake (left trigger)")?, float("right_trigger", "Throttle (right trigger)")?];
         let grips = [float("left_grip", "Left grip")?, float("right_grip", "Right grip")?];
         // `Btn` order: South 0, East 1, West 2, North 3, L1 4, R1 5, L2 6, R2 7, Select 8, Start 9, Mode 10,
         // L3 11, R3 12.
@@ -1139,7 +1172,9 @@ impl Controllers {
             .suggest_interaction_profile_bindings(path("/interaction_profiles/oculus/touch_controller")?, &bindings)
             .context("OpenXR: the Touch controllers' bindings")?;
         session.attach_action_sets(&[&set]).context("OpenXR: attaching the action set")?;
-        log::info!("VR: the controllers drive as a pad (left stick steers, right trigger throttle, left trigger brake)");
+        log::info!(
+            "VR: the controllers drive as a pad (left stick steers, right trigger throttle, left trigger brake)"
+        );
         Ok(Controllers { set, sticks, triggers, grips, buttons })
     }
 
@@ -1169,7 +1204,12 @@ impl Controllers {
         }
         buttons[4] = grips[0] > 0.5;
         buttons[5] = grips[1] > 0.5;
-        active.then_some(ob_settings::pad::extras::PadInputs { sticks: [l[0], l[1], r[0], r[1]], triggers, z: [0.0; 2], buttons })
+        active.then_some(ob_settings::pad::extras::PadInputs {
+            sticks: [l[0], l[1], r[0], r[1]],
+            triggers,
+            z: [0.0; 2],
+            buttons,
+        })
     }
 }
 
@@ -1235,7 +1275,8 @@ fn hand_eyes(gpu: &Gpu, slot: &EyeSlot) -> Result<()> {
         [left, right]
     };
     // The copy and its wait outside the lock: the frame thread may submit the last released pair meanwhile.
-    let copied = copy_into(&gpu.device, &gpu.queue, &[(&slot.textures[0], &targets[0]), (&slot.textures[1], &targets[1])]);
+    let copied =
+        copy_into(&gpu.device, &gpu.queue, &[(&slot.textures[0], &targets[0]), (&slot.textures[1], &targets[1])]);
     let mut guard = lock()?;
     let c = guard.as_mut().context("the eyes' swapchains went")?;
     let released = c.chains[0].release().and(c.chains[1].release());
@@ -1249,7 +1290,11 @@ fn hand_eyes(gpu: &Gpu, slot: &EyeSlot) -> Result<()> {
 /// eye's pose is laid on it in the camera's frame (OpenXR's x right, y up, -z ahead), metres being the game's
 /// units. `steady_horizon` (the comfort default): the frame keeps the world's up, so the car's pitch and roll do
 /// not tilt the player's horizon; otherwise the camera's full frame (its lean included).
-pub fn eye_camera(base: &ob_core::draw::camera::Camera, pose: &EyePose, steady_horizon: bool) -> ob_core::draw::camera::Camera {
+pub fn eye_camera(
+    base: &ob_core::draw::camera::Camera,
+    pose: &EyePose,
+    steady_horizon: bool,
+) -> ob_core::draw::camera::Camera {
     use glam::Vec3;
     let f = base.forward();
     let (fwd, right, up) = if steady_horizon {
@@ -1285,7 +1330,10 @@ impl Drop for ScreenChain {
     /// after this): the runtime frees the images with it, and no copy may still be reading or writing them.
     fn drop(&mut self) {
         self.textures.clear();
-        if let Err(e) = self.device.poll(wgpu::PollType::Wait { submission_index: None, timeout: Some(std::time::Duration::from_secs(1)) }) {
+        if let Err(e) = self
+            .device
+            .poll(wgpu::PollType::Wait { submission_index: None, timeout: Some(std::time::Duration::from_secs(1)) })
+        {
             log::warn!("VR: waiting for the GPU before a swapchain goes: {e}");
         }
     }
@@ -1324,8 +1372,8 @@ impl ScreenChain {
         size: wgpu::Extent3d,
         source_format: wgpu::TextureFormat,
     ) -> Result<ScreenChain> {
-        let (vk_format, wgpu_format) =
-            chain_format(source_format).with_context(|| format!("no headset format for the frame's {source_format:?}"))?;
+        let (vk_format, wgpu_format) = chain_format(source_format)
+            .with_context(|| format!("no headset format for the frame's {source_format:?}"))?;
         let offered = session.enumerate_swapchain_formats().context("OpenXR: swapchain formats")?;
         if !offered.contains(&(vk_format.as_raw() as u32)) {
             bail!("the runtime offers no {vk_format:?} swapchain (offers {offered:?})");
@@ -1429,7 +1477,8 @@ impl ScreenChain {
 /// queue only). An empty colour pass leaves each image in COLOR_ATTACHMENT_OPTIMAL, the layout the runtime takes
 /// it in.
 fn copy_into(device: &wgpu::Device, queue: &wgpu::Queue, pairs: &[(&wgpu::Texture, &wgpu::Texture)]) -> Result<()> {
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("vr swapchain present") });
+    let mut encoder =
+        device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("vr swapchain present") });
     for (source, target) in pairs {
         encoder.copy_texture_to_texture(source.as_image_copy(), target.as_image_copy(), target.size());
         let view = target.create_view(&Default::default());
@@ -1446,7 +1495,10 @@ fn copy_into(device: &wgpu::Device, queue: &wgpu::Queue, pairs: &[(&wgpu::Textur
     }
     let submitted = queue.submit([encoder.finish()]);
     device
-        .poll(wgpu::PollType::Wait { submission_index: Some(submitted), timeout: Some(std::time::Duration::from_secs(1)) })
+        .poll(wgpu::PollType::Wait {
+            submission_index: Some(submitted),
+            timeout: Some(std::time::Duration::from_secs(1)),
+        })
         .map_err(|e| anyhow!("wgpu: waiting for the swapchain copy: {e}"))?;
     Ok(())
 }
@@ -1614,7 +1666,9 @@ fn frame_loop(
                     pad_seen = Some(woke);
                     Some(p)
                 }
-                None if pad_seen.is_some_and(|t| woke - t < std::time::Duration::from_secs(3)) => Some(Default::default()),
+                None if pad_seen.is_some_and(|t| woke - t < std::time::Duration::from_secs(3)) => {
+                    Some(Default::default())
+                }
                 None => None,
             };
             if let Ok(mut p) = PAD.lock() {
@@ -1712,7 +1766,9 @@ fn frame_loop(
                         .layer_flags(xr::CompositionLayerFlags::BLEND_TEXTURE_SOURCE_ALPHA)
                         .space(&space)
                         .eye_visibility(xr::EyeVisibility::BOTH)
-                        .sub_image(xr::SwapchainSubImage::new().swapchain(&c.handle).image_array_index(0).image_rect(rect(c)))
+                        .sub_image(
+                            xr::SwapchainSubImage::new().swapchain(&c.handle).image_array_index(0).image_rect(rect(c)),
+                        )
                         .pose(current_seat().ahead(glam::Vec3::new(0.0, -0.1, -hud_distance)))
                         .size(xr::Extent2Df { width: hud_width, height: hud_width * ht / w })
                 });
@@ -1723,22 +1779,22 @@ fn frame_loop(
             stream.end(state.predicted_display_time, xr::EnvironmentBlendMode::OPAQUE, &layers)
         } else {
             match chain.as_ref().filter(|_| shown) {
-            Some(c) => {
-                let (w, h) = (c.size.width as f32, c.size.height as f32);
-                let quad = xr::CompositionLayerQuad::new()
-                    .space(&space)
-                    .eye_visibility(xr::EyeVisibility::BOTH)
-                    .sub_image(
-                        xr::SwapchainSubImage::new().swapchain(&c.handle).image_array_index(0).image_rect(xr::Rect2Di {
-                            offset: xr::Offset2Di { x: 0, y: 0 },
-                            extent: xr::Extent2Di { width: c.size.width as i32, height: c.size.height as i32 },
-                        }),
-                    )
-                    .pose(current_seat().ahead(glam::Vec3::new(0.0, 0.0, -distance)))
-                    .size(xr::Extent2Df { width, height: width * h / w });
-                stream.end(state.predicted_display_time, xr::EnvironmentBlendMode::OPAQUE, &[&quad])
-            }
-            None => stream.end(state.predicted_display_time, xr::EnvironmentBlendMode::OPAQUE, &[]),
+                Some(c) => {
+                    let (w, h) = (c.size.width as f32, c.size.height as f32);
+                    let quad = xr::CompositionLayerQuad::new()
+                        .space(&space)
+                        .eye_visibility(xr::EyeVisibility::BOTH)
+                        .sub_image(xr::SwapchainSubImage::new().swapchain(&c.handle).image_array_index(0).image_rect(
+                            xr::Rect2Di {
+                                offset: xr::Offset2Di { x: 0, y: 0 },
+                                extent: xr::Extent2Di { width: c.size.width as i32, height: c.size.height as i32 },
+                            },
+                        ))
+                        .pose(current_seat().ahead(glam::Vec3::new(0.0, 0.0, -distance)))
+                        .size(xr::Extent2Df { width, height: width * h / w });
+                    stream.end(state.predicted_display_time, xr::EnvironmentBlendMode::OPAQUE, &[&quad])
+                }
+                None => stream.end(state.predicted_display_time, xr::EnvironmentBlendMode::OPAQUE, &[]),
             }
         };
         let stereo = stereo.is_some();
@@ -1755,7 +1811,13 @@ fn frame_loop(
             log::info!(
                 "VR: {frames} frames submitted (every {:.2} ms), screen {}",
                 state.predicted_display_period.as_nanos() as f64 / 1e6,
-                if stereo { "stereo" } else if shown { "screen" } else { "empty" }
+                if stereo {
+                    "stereo"
+                } else if shown {
+                    "screen"
+                } else {
+                    "empty"
+                }
             );
         }
     }
