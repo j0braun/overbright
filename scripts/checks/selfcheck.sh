@@ -36,14 +36,14 @@ unset CK_LOCAL_ENV SHOTS GATES FLOWS ENH_PRESETS RATE RATES RATE_FLOWS CONFIGS S
 # must not reach the cases: each case names the switches it needs.
 unset FRESH WINE_SMOKE WINE_SMOKE_SH WINE_UNBUILT RELEASE PREV NPREV LAVAPIPE SOAK FUZZ DEVPROBES SELFCHECK DET TESTS \
   SKIP_BUILD SKIP_TESTS FAST_SHOTS_FILE GATE_EXCLUDE GATE_ENH_PRESETS KNOWN NEWNONDET RES_SET CHECKS \
-  EDITOR_SHOTS EDITOR_SET EDITOR_SIZES EDITOR_SCREENS EDITOR_SCALES EDITOR_MIN_STD 2> /dev/null
+  STUDIO_SHOTS STUDIO_SET STUDIO_SIZES STUDIO_SCREENS STUDIO_SCALES STUDIO_MIN_STD 2> /dev/null
 
 # stub DIR [FAULT…]: a fake game binary in DIR (game, faults, pixdiff next to it).
 stub() {
   local d=$1; shift
   mkdir -p "$d"; cp "$HERE/selfcheck_stub.py" "$d/game"; chmod +x "$d/game"; ln -sf "$PIXDIFF" "$d/pixdiff"
-  # The map editor's stand-in: the same script under the editor's name (it answers as the editor).
-  cp "$d/game" "$d/overbright-editor"
+  # Studio's stand-in: the same script under Studio's name (it answers as Studio's shots)
+  cp "$d/game" "$d/overbright-studio"
   printf '%s\n' "$@" > "$d/faults"
 }
 
@@ -286,42 +286,43 @@ expect fail checks-fast-prepare-level-stale checks checks-fast-prepare-level-sta
 : > "$O/empty.env"
 expect fail checks-no-root env NFSU2_LOCAL_ENV="$O/empty.env" NFSU2_ROOT= "$HERE/checks.sh" shots "$O/no-root" explore
 
-# The editor shot matrix in the fast set (EDITOR_SHOTS=1; full runs it always): a broken editor shot fails the set.
-expect pass checks-fast-editor-good checks checks-fast-editor-good "" fast -- FAST_SHOTS_FILE="$O/two-shots.txt" \
-  EDITOR_SHOTS=1 EDITOR_SIZES=1280x720
-expect fail checks-fast-editor-broken checks checks-fast-editor-broken "edrc:props_3d" fast -- FAST_SHOTS_FILE="$O/two-shots.txt" \
-  EDITOR_SHOTS=1 EDITOR_SIZES=1280x720
+# Studio's shot matrix in the fast set (STUDIO_SHOTS=1; full runs it always): a broken Studio shot fails the set.
+expect pass checks-fast-studio-good checks checks-fast-studio-good "" fast -- FAST_SHOTS_FILE="$O/two-shots.txt" \
+  STUDIO_SHOTS=1 STUDIO_SIZES=1280x720
+expect fail checks-fast-studio-broken checks checks-fast-studio-broken "edrc:props_3d" fast -- FAST_SHOTS_FILE="$O/two-shots.txt" \
+  STUDIO_SHOTS=1 STUDIO_SIZES=1280x720
 
-# ---- editor_shots.sh: the map editor's shot matrix on the stand-in ---------------------------------------------
+# ---- studio_shots.sh: Studio's World and Races shot matrix on the stand-in ---------------------------------------------
 # edshots CASE FAULTS [ENV…]: two sizes (one at display scale 1.5) x the three screens.
 edshots() {
   local c=$1 f=$2; shift 2
   stub "$O/$c/b" $f
-  env EDITOR_SIZES=1280x720,1920x1080@1.5 JOBS=2 "$@" "$HERE/editor_shots.sh" "$O/$c/out" "$O/$c/b/overbright-editor"
+  env STUDIO_SIZES=1280x720,1920x1080@1.5 JOBS=2 "$@" "$HERE/studio_shots.sh" "$O/$c/out" "$O/$c/b/overbright-studio"
 }
-expect pass editor-shots-good edshots editor-shots-good ""
-expect fail editor-shots-rc edshots editor-shots-rc "edrc:races_map"
-expect fail editor-shots-panic edshots editor-shots-panic "edpanic:start"
-expect fail editor-shots-no-png edshots editor-shots-no-png "ednoshot:props_3d"
-expect fail editor-shots-wrong-size edshots editor-shots-wrong-size "edsize:start"
-expect fail editor-shots-flat edshots editor-shots-flat "edflat:start"
-expect fail editor-shots-empty-view edshots editor-shots-empty-view "edworld:props_3d"
-expect fail editor-shots-toolbar-clipped edshots editor-shots-toolbar-clipped "edclip:races_map"
-expect fail editor-shots-not-repeatable edshots editor-shots-not-repeatable "ednondet:props_3d"
-expect fail editor-shots-unknown-screen edshots editor-shots-unknown-screen "" EDITOR_SCREENS=start,nonesuch
-expect fail editor-shots-no-binary env "$HERE/editor_shots.sh" "$O/editor-shots-no-binary/out" "$O/nonexistent/overbright-editor"
+expect pass studio-shots-good edshots studio-shots-good ""
+expect fail studio-shots-rc edshots studio-shots-rc "edrc:races_map"
+expect fail studio-shots-panic edshots studio-shots-panic "edpanic:start"
+expect fail studio-shots-no-png edshots studio-shots-no-png "ednoshot:props_3d"
+expect fail studio-shots-wrong-size edshots studio-shots-wrong-size "edsize:start"
+expect fail studio-shots-flat edshots studio-shots-flat "edflat:start"
+expect fail studio-shots-empty-view edshots studio-shots-empty-view "edworld:props_3d"
+expect fail studio-shots-toolbar-clipped edshots studio-shots-toolbar-clipped "edclip:races_map"
+expect fail studio-shots-layout-clipped edshots studio-shots-layout-clipped "edstudioclip:start"
+expect fail studio-shots-not-repeatable edshots studio-shots-not-repeatable "ednondet:props_3d"
+expect fail studio-shots-unknown-screen edshots studio-shots-unknown-screen "" STUDIO_SCREENS=start,nonesuch
+expect fail studio-shots-no-binary env "$HERE/studio_shots.sh" "$O/studio-shots-no-binary/out" "$O/nonexistent/overbright-studio"
 # Headless: the runs start with no display variable (the stand-in refuses one). A copy of the script that keeps
 # DISPLAY must fail with the desktop's display set (each copy must differ from the script).
 edshots_display() {
   local c=$1 d="$O/$1/s"
   mkdir -p "$d/checks"; ln -sfn "$REPO/scripts/lib" "$d/lib"; cp "$HERE/resolutions.py" "$d/checks/"
-  sed 's/env -u DISPLAY -u WAYLAND_DISPLAY/env -u WAYLAND_DISPLAY/' "$HERE/editor_shots.sh" > "$d/checks/editor_shots.sh"
-  cmp -s "$HERE/editor_shots.sh" "$d/checks/editor_shots.sh" && { echo "the edit changed nothing"; return 0; }
+  sed 's/env -u DISPLAY -u WAYLAND_DISPLAY/env -u WAYLAND_DISPLAY/' "$HERE/studio_shots.sh" > "$d/checks/studio_shots.sh"
+  cmp -s "$HERE/studio_shots.sh" "$d/checks/studio_shots.sh" && { echo "the edit changed nothing"; return 0; }
   stub "$O/$c/b"
-  DISPLAY=:0 EDITOR_SIZES=1280x720 bash "$d/checks/editor_shots.sh" "$O/$c/out" "$O/$c/b/overbright-editor"
+  DISPLAY=:0 STUDIO_SIZES=1280x720 bash "$d/checks/studio_shots.sh" "$O/$c/out" "$O/$c/b/overbright-studio"
 }
-expect fail editor-shots-display-kept edshots_display editor-shots-display-kept
-expect pass editor-shots-display-unset edshots editor-shots-display-unset "" DISPLAY=:0 WAYLAND_DISPLAY=wayland-0
+expect fail studio-shots-display-kept edshots_display studio-shots-display-kept
+expect pass studio-shots-display-unset edshots studio-shots-display-unset "" DISPLAY=:0 WAYLAND_DISPLAY=wayland-0
 
 # ---- the data-test rule (ck_data_tests): a skip fails only when the run could have avoided it ----------------------
 # datatests CASE GAME PRIV BOTH [ENV…]: a cargo test log with that many tests ignored for the game files, the private
@@ -478,17 +479,17 @@ expect pass wineenv-evidence-kept wsevid wineenv-evidence-kept
 
 # A step whose program the scoped build did not make (WINE_UNBUILT) is SKIP, not FAIL; the same miss in a full run
 # (WINE_UNBUILT empty) is FAIL, and a scope that left out another program does not excuse it. The env-check
-# runs one such step (fake_missing) with the editor missing.
+# runs one such step (fake_missing) with Studio missing.
 wsskip() { # wsskip CASE UNBUILT WANT: the env-check's line for fake_missing; 0 when it reads WANT (SKIP or FAIL)
   local c=$1 u=$2 want=$3
   WINE_SKIP_FAKE=1 WINE_UNBUILT="$u" wsenv "$c" "" > "$O/$c.out" 2>&1
   local f="$O/$c/out/wine_smoke.txt"
-  if [ "$want" = SKIP ]; then grep -qx 'fake_missing: SKIP (not built in this scope: overbright-editor)' "$f" 2> /dev/null
-  else grep -qx 'fake_missing: FAIL faked missing editor' "$f" 2> /dev/null; fi
+  if [ "$want" = SKIP ]; then grep -qx 'fake_missing: SKIP (not built in this scope: overbright-studio)' "$f" 2> /dev/null
+  else grep -qx 'fake_missing: FAIL faked missing Studio' "$f" 2> /dev/null; fi
 }
-wsskip_scoped() { wsskip wineskip-scoped "overbright-editor overbright" SKIP; }
+wsskip_scoped() { wsskip wineskip-scoped "overbright-studio overbright" SKIP; }
 wsskip_full() { wsskip wineskip-full "" FAIL; }
-wsskip_other() { wsskip wineskip-other "overbright-studio overbright" FAIL; }
+wsskip_other() { wsskip wineskip-other "overbright" FAIL; }
 expect pass wineskip-scoped-skips wsskip_scoped
 expect pass wineskip-full-fails wsskip_full
 expect pass wineskip-other-scope-fails wsskip_other
@@ -681,7 +682,6 @@ player_game() {
 }
 expect pass player-game-seen player_game players-folders
 expect pass player-studio-seen player_game players-folders overbright-studio
-expect pass player-editor-seen player_game players-folders overbright-editor
 expect fail player-game-with-own-cache-not-seen player_game own-cache
 expect fail player-game-with-own-data-not-seen player_game own-data
 expect fail player-game-under-a-fake-home-not-seen player_game fake-home

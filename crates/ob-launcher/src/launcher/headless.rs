@@ -51,7 +51,7 @@ pub fn named_app<'e>(env: &'e FakeEnv, fonts: &Fonts, name: &str, w: u32, h: u32
 
 /// The named states: (name, the screen it is shown on). The fake data of
 /// each comes from [`state_model`].
-pub const STATES: [(&str, Screen); 103] = [
+pub const STATES: [(&str, Screen); 101] = [
     ("update-no-roots", Screen::Main),
     ("update-rollback", Screen::Recover),
     ("update-ask", Screen::Main),
@@ -106,8 +106,6 @@ pub const STATES: [(&str, Screen); 103] = [
     ("mods-busy", Screen::Mods),
     ("mods-results", Screen::Mods),
     ("mods-remove", Screen::Mods),
-    ("mods-map-editor-open", Screen::Mods),
-    ("mods-map-editor-failed", Screen::Mods),
     ("mods-hud-complete", Screen::Mods),
     ("mods-hud-incomplete", Screen::Mods),
     ("mods-hud-waiting", Screen::Mods),
@@ -728,15 +726,6 @@ pub fn state_model(name: &str) -> Option<(Screen, Model)> {
             super::game_data::state(n, &mut m);
         }
         "prepare-failed" => m.prepare.state = super::prepare::State::Failed("it ended with code 1".into()),
-        "mods-map-editor-open" => {
-            m.mods.map_sel = Some("drift-park".into());
-            m.mods.editor = super::model::EditorRun::Open(Some("drift-park".into()));
-        }
-        "mods-map-editor-failed" => {
-            m.mods.editor = super::model::EditorRun::Failed(
-                "the map editor could not be started (overbright-editor): No such file or directory".into(),
-            )
-        }
         "mods-busy" => {
             m.mods.busy = Some("Importing NFSU2 Redux HD Textures.tpf (1 of 2): 212 of 430 textures converted…".into())
         }

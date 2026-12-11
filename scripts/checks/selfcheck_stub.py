@@ -35,10 +35,10 @@ Faults: one per line in the file `faults` next to this script (absent: none), ea
   levelstale        --probe says prepared=1 whatever the Graphics level in options.txt (no program key)
   nolayer           NFSU2_BASE is ignored: no asset layer exit line (a binary without the layer)
   layeralways       the asset layer's exit line also with NFSU2_BASE=off (a run that read the set though told not to)
-Called as `overbright-editor` (a copy of this file under that name) it answers the map editor's `--shot OUT
---size WxH [--scale F] [--mod M --mode props|races ...]` with a PNG of that size (rows of grey stripes; on a world
+Called as `overbright-studio` (a copy of this file under that name) it answers Studio's `--shot OUT
+--size WxH [--scale F] [--mod M --workspace home|world|races ...]` with a PNG of that size (rows of grey stripes; on a world
 screen a chequered view in the middle), and refuses to run with a display variable set (a window could open).
-Its screen: `start` without --mod, else `props_3d` / `races_map` by --mode. Faults (SCREEN: one screen or `all`):
+Its screen: `start` without --mod, else `props_3d` / `races_map` by --workspace. Faults (SCREEN: one screen or `all`):
   edrc:SCREEN       exit 1 after writing the PNG
   edpanic:SCREEN    a "panicked at" line in the log
   ednoshot:SCREEN   no PNG written
@@ -46,6 +46,7 @@ Its screen: `start` without --mod, else `props_3d` / `races_map` by --mode. Faul
   edflat:SCREEN     the whole image one colour
   edworld:SCREEN    the middle of the window (the view) one colour
   edclip:SCREEN     the log says "editor layout: toolbar clipped: …" (a world screen says "… toolbar fits …" otherwise)
+  edstudioclip:SCREEN  the log says "studio layout: clipped: …" ("studio layout: fits …" otherwise)
   ednondet:SCREEN   one pixel differs on every run (the picture is not repeatable)
 """
 import json
@@ -151,13 +152,13 @@ def png_rows(path, w, h, row):
 
 
 def editor(a):
-    """The map editor's --shot (see the module's notes)."""
+    """Studio's --shot (see the module's notes)."""
     for var in ('DISPLAY', 'WAYLAND_DISPLAY'):
         if os.environ.get(var):
             print(f'Error: {var}={os.environ[var]} is set: the stand-in refuses (a window could open)', file=sys.stderr)
             return 1
     if a[:1] == ['--version']:
-        print('Overbright stub (commit stub, linux-x86_64) map editor (preview)')
+        print('Overbright stub (commit stub, linux-x86_64) studio (preview)')
         return 0
     opts = {}
     i = 0
@@ -173,7 +174,7 @@ def editor(a):
         print('Error: the stand-in only draws shots', file=sys.stderr)
         return 2
     w, h = (int(v) for v in opts.get('--size', '1600x900').split('x'))
-    screen = 'start' if '--mod' not in opts else ('races_map' if opts.get('--mode') == 'races' else 'props_3d')
+    screen = 'start' if '--mod' not in opts else ('races_map' if opts.get('--workspace') == 'races' else 'props_3d')
     def ed(kind):
         return has(kind, screen) or f'{kind}:all' in F
     if ed('edsize'):
@@ -199,6 +200,10 @@ def editor(a):
             line = line[:4 * x] + bytes([random.randrange(256), 7, 7, 255]) + line[4 * x + 4:]
         return line
     print(f'[stub INFO  ob_studio_gui] screen {screen}')
+    if ed('edstudioclip'):
+        print('studio layout: clipped: Home rail cut off (0..40 of 0..30)')
+    else:
+        print(f'studio layout: fits ({w} x {h} points, scale 1)')
     if screen != 'start':
         if ed('edclip'):
             print('editor layout: toolbar clipped: Test race cut off (1270..1290 of 0..1280)')
@@ -208,12 +213,12 @@ def editor(a):
         png_rows(out, w, h, row)
         print(f'wrote {out} ({w}x{h})')
     if ed('edpanic'):
-        print(f"thread 'main' panicked at src/stub.rs:1:1: stub panic in the editor's {screen}")
+        print(f"thread 'main' panicked at src/stub.rs:1:1: stub panic in Studio's {screen}")
     return 1 if ed('edrc') else 0
 
 
 def main(a):
-    if os.path.basename(sys.argv[0]) == 'overbright-editor':
+    if os.path.basename(sys.argv[0]) == 'overbright-studio':
         return editor(a)
     rc = 0
     name = ''

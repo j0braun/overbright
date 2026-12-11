@@ -2,7 +2,7 @@
 //! application icon, the version information and the application manifest,
 //! compiled with the target's resource compiler and linked into the player's
 //! programs: the game (`game.exe`) and the launcher (`overbright.exe`) from
-//! build.rs, the map editor (`overbright-editor.exe`) from
+//! build.rs, Studio (`overbright-studio.exe`) from
 //! crates/ob-studio-gui/build.rs, Studio's command-line tool
 //! (`overbright-studio-cli.exe`) from crates/ob-studio/build.rs. The tool
 //! binaries get none.
@@ -108,10 +108,9 @@ struct Program {
 
 /// The player's programs (the archives of scripts/release/package.sh,
 /// Studio and its command-line tool among them).
-const PROGRAMS: [Program; 5] = [
+const PROGRAMS: [Program; 4] = [
     Program { bin: "game", identity: "Overbright.Game", description: "Overbright" },
     Program { bin: "overbright", identity: "Overbright.Launcher", description: "Overbright Launcher" },
-    Program { bin: "overbright-editor", identity: "Overbright.MapEditor", description: "Overbright Map Editor" },
     Program { bin: "overbright-studio", identity: "Overbright.Studio", description: "Overbright Studio" },
     Program {
         bin: "overbright-studio-cli",

@@ -1,4 +1,4 @@
-//! The desktop map editor (`overbright-editor`, docs/modding/map-editor.md): one
+//! The map editor (Studio's World and Races workspaces, docs/modding/map-editor.md): one
 //! map mod on one region, drawn with the game's renderer inside an egui
 //! window. Everything here but `app` runs without a window, so the tests
 //! run headless.

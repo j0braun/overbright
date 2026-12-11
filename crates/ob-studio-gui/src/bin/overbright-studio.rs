@@ -1,16 +1,15 @@
 //! `overbright-studio`: Overbright Studio's window (src/studio/, docs/modding/studio.md), a preview: the shell
-//! with Home, and the map editor as its World and Races workspaces (the same editor `overbright-editor` shows in
-//! its own window). The game folder is `NFSU2_ROOT`, else the one the launcher kept.
+//! with Home, and the map editor as its World and Races workspaces. The game folder is `NFSU2_ROOT`, else the one the launcher kept.
 //!
 //! ```text
-//! overbright-studio [--mod <name|folder>] [--maps <dir>]  the window, with that mod open (its folder name in the
+//! overbright-studio [--mod <name|folder>] [--region <code>] [--maps <dir>]  the window, with that mod open (its folder name in the
 //!                                                        mods folder, or its folder's path)
 //! overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>]
 //!                   [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck]
 //!                   [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address]
 //!                   [--run NAME] [--compare NAME] [--car ID] [--at SECONDS] [--dyno CAR]
 //!                   [--bench-view turntable|launch|dyno|compare] [--bench-car CAR] [--bench-with CAR]
-//!                   [--select N] [--preview N] [--collision off|invisible|all] [--search WORDS] [--kind models|textures|sounds|strings (Browser) | placement|race|car|part|preset (Data)] [--row N] [--places] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--editor-tab telemetry|performance] [--shading game|textured|unlit|vertex|wire] [--popout runs|log|browser|view] [--open-row] [--new-mod NAME] [--add-language NAME | --add-string LABEL (with --kind strings)]
+//!                   [--select N] [--preview N] [--collision off|invisible|all] [--search WORDS] [--kind models|textures|sounds|strings (Browser) | placement|race|car|part|preset (Data)] [--row N] [--places] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--editor-tab telemetry|performance] [--tool select|move|rotate|checkpoint|start|finish|grid] [--view 3d|street|whole|top] [--light work|game] [--tab browser|validation|race|simulate|log] [--sim stream.txt[,more.txt…][@seconds[:car[:chase]]]] [--hover simulate|drive-here|test-race] [--dialog how-to-test|controls] [--camera x,y,z[,yaw,pitch]] [--shading game|textured|unlit|vertex|wire] [--popout runs|log|browser|view] [--open-row] [--new-mod NAME] [--add-language NAME | --add-string LABEL (with --kind strings)]
 //!                                   the whole window drawn off-screen into a PNG (no window)
 //! ```
 //! A `--shot` prints one line "studio layout: fits …" or "studio layout: clipped: …" (the clip and overlap check).
@@ -37,7 +36,7 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
-const USAGE: &str = "usage: overbright-studio [--mod <folder>] [--maps <dir>]\n       overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>] [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck] [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--keys N [--keys-clash]] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--open-row] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial 1-6] [--race-tutorial 1-7] [--dyno CAR] [--bench-view turntable|launch|dyno|compare] [--bench-car CAR] [--bench-with CAR]";
+const USAGE: &str = "usage: overbright-studio [--mod <folder>] [--region <code>] [--maps <dir>]\n       overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>] [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck] [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--keys N [--keys-clash]] [--keys N [--keys-clash]] [--job WORDS] [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--open-row] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial 1-6] [--race-tutorial 1-7] [--dyno CAR] [--bench-view turntable|launch|dyno|compare] [--bench-car CAR] [--bench-with CAR]";
 
 #[derive(Default)]
 struct Cli {
@@ -105,6 +104,11 @@ struct Cli {
     install_from: Option<String>,
     /// Runs: the bottom tab shown (`--editor-tab telemetry|performance`, a `--shot`).
     editor_tab: Option<String>,
+    /// The map editor's own shot options, as the editor reads them (`--tool`, `--view`, `--light`, `--tab`, `--sim`,
+    /// `--hover`, `--dialog`, `--camera` with their values), for World and Races.
+    editor_view: Vec<String>,
+    /// The region the mod opens on (`--region L4RA`), else the mod's own.
+    region: Option<String>,
     /// The 3D view's shading mode (`--shading game|textured|unlit|vertex|wire`, a `--shot`).
     shading: Option<ob_studio_gui::studio::windows::Shade>,
     /// The shot is of this pop-out's window (`--popout runs|log|browser|view`).
@@ -118,6 +122,11 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Cli> {
         let mut val = |name: &str| it.next().with_context(|| format!("{name} needs a value\n{USAGE}"));
         match a.as_str() {
             "--mod" => c.folder = Some(val("--mod")?),
+            "--region" => {
+                let r = val("--region")?.to_ascii_uppercase();
+                anyhow::ensure!(ob_map::tools::map::format::valid_region(&r), "--region: `{r}` is not a region code (as L4RA)");
+                c.region = Some(r);
+            }
             "--maps" => c.maps = Some(PathBuf::from(val("--maps")?)),
             "--shot" => c.shot = Some(PathBuf::from(val("--shot")?)),
             "--size" => {
@@ -165,6 +174,14 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Cli> {
             "--places" => c.places = true,
             "--keys" => c.keys = Some(val("--keys")?.parse()?),
             "--keys-clash" => c.keys_clash = true,
+            "--tool" => c.editor_view.extend(["--tool".to_string(), val("--tool")?]),
+            "--view" => c.editor_view.extend(["--view".to_string(), val("--view")?]),
+            "--light" => c.editor_view.extend(["--light".to_string(), val("--light")?]),
+            "--tab" => c.editor_view.extend(["--tab".to_string(), val("--tab")?]),
+            "--sim" => c.editor_view.extend(["--sim".to_string(), val("--sim")?]),
+            "--hover" => c.editor_view.extend(["--hover".to_string(), val("--hover")?]),
+            "--dialog" => c.editor_view.extend(["--dialog".to_string(), val("--dialog")?]),
+            "--camera" => c.editor_view.extend(["--camera".to_string(), val("--camera")?]),
             "--editor-tab" => c.editor_tab = Some(val("--editor-tab")?),
             "--job" => c.job = Some(val("--job")?),
             "--right-tab" => {
@@ -267,6 +284,9 @@ fn new_studio(cli: &Cli) -> Result<Studio> {
         Box::new(|root, region| ob_assets::world::World::load(root, region)),
     );
     s.attach_editor(editor);
+    if let Some(r) = &cli.region {
+        s.set_open_region(r);
+    }
     ob_studio_gui::editor::weak::load();
     ob_studio_gui::studio::access::load();
     ob_studio_gui::studio::access::apply(&s.ctx);
@@ -278,6 +298,17 @@ fn new_studio(cli: &Cli) -> Result<Studio> {
 }
 
 fn main() -> ExitCode {
+    // A portable install keeps the driver's shader caches in its data folder too, as the game does
+    // (`platform::dirs::driver_cache_vars`; nothing otherwise).
+    let portable = ob_core::platform::dirs::portable_base();
+    for (name, dir) in ob_core::platform::dirs::driver_cache_vars(
+        ob_core::platform::dirs::Os::CURRENT,
+        &|n: &str| std::env::var_os(n),
+        portable.as_deref(),
+    ) {
+        // SAFETY: set before any thread is started.
+        unsafe { std::env::set_var(name, dir) };
+    }
     ob_core::console::attach();
     let logger = || env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"));
     if std::env::args().nth(1).as_deref() == Some("--version") {
@@ -587,6 +618,15 @@ fn run_shot(cli: &Cli) -> Result<()> {
             st.collision = c;
         }
     }
+    if !cli.editor_view.is_empty() {
+        // One frame so World opens the mod, then the editor's own view options (tool, look, light, tab, a saved
+        // simulation, a tooltip, a help page, the camera).
+        let view = ob_studio_gui::editor::app::Cli::parse(cli.editor_view.iter().cloned())?;
+        shot::frames(&mut s, size, scale, 1);
+        if let Some(h) = s.editor.as_mut() {
+            ob_studio_gui::editor::app::apply_cli_view(&mut h.app, &view);
+        }
+    }
     if let Some(name) = &cli.new_mod {
         s.open_new_mod();
         if let Some(d) = s.new_mod.as_mut() {
@@ -619,6 +659,10 @@ fn run_shot(cli: &Cli) -> Result<()> {
         println!("studio layout: fits ({:.0} x {:.0} points, scale {scale})", l.size.x, l.size.y);
     } else {
         println!("studio layout: clipped: {}", p.join("; "));
+    }
+    // In World and Races: the map editor's toolbar in its row (scripts/checks/studio_shots.sh fails a cell on "clipped").
+    if let Some(h) = s.editor.as_ref().filter(|h| h.app.state.is_some() && s.editing()) {
+        println!("{}", ob_studio_gui::editor::app::layout_line(&h.app.ctx));
     }
     println!("wrote {} ({}x{})", out.display(), size.0, size.1);
     Ok(())

@@ -256,7 +256,7 @@ fn note_recent(maps: &Path, folder: &str) {
 /// `--hover` values and the toolbar items they name.
 const HOVER: [(&str, &str); 3] = [("simulate", "Simulate"), ("drive-here", "Drive here"), ("test-race", "Test race")];
 
-/// `overbright-editor [--mod <folder>] [--region <code>] [--maps <dir>]
+/// The map editor's options (Studio's World and Races, and the tests): `[--mod <folder>] [--region <code>] [--maps <dir>]
 /// [--shot out.png --size WxH [--scale F] [--mode props|races] [--view 3d|street|whole|top] [--light work|game] [--tab <name>]]`
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cli {
@@ -321,7 +321,7 @@ impl Default for Cli {
     }
 }
 
-pub const USAGE: &str = "usage: overbright-editor [--mod <folder>] [--region <code>] [--maps <dir>]\n       overbright-editor --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--region <code>] [--mode props|races] [--tool <name>] [--view 3d|street|whole|top] [--light work|game] [--tab browser|validation|race|simulate|log] [--select N,M] [--sim stream.txt[,more.txt…][@seconds[:car[:chase]]]] [--hover simulate|drive-here|test-race] [--dialog how-to-test|controls] [--run test-race|drive-here] [--collision off|invisible|all] [--camera x,y,z[,yaw,pitch]]";
+pub const USAGE: &str = "usage: [--mod <folder>] [--region <code>] [--maps <dir>]\n       --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--region <code>] [--mode props|races] [--tool <name>] [--view 3d|street|whole|top] [--light work|game] [--tab browser|validation|race|simulate|log] [--select N,M] [--sim stream.txt[,more.txt…][@seconds[:car[:chase]]]] [--hover simulate|drive-here|test-race] [--dialog how-to-test|controls] [--run test-race|drive-here] [--collision off|invisible|all] [--camera x,y,z[,yaw,pitch]]";
 
 impl Cli {
     pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Cli> {
@@ -2772,7 +2772,7 @@ pub const SHOT_CLOCK: f32 = 10.0;
 
 /// The `--shot` log's verdict on the toolbar: "editor layout: toolbar
 /// fits …" or "editor layout: toolbar clipped: …" (scripts/checks/
-/// editor_shots.sh fails a cell on the latter or without either).
+/// studio_shots.sh fails a cell on the latter or without either).
 pub fn layout_line(ctx: &egui::Context) -> String {
     match menu::toolbar_fit(ctx) {
         None => "editor layout: toolbar clipped: no toolbar laid out".into(),

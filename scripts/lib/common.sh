@@ -117,7 +117,7 @@ ck_player_snapshot() {
   for d in $PLAYER_DIRS; do [ -d "$d" ] && find "$d" -printf "$d/%P\t%y\t%s\t%T@\n" 2>/dev/null; done | LC_ALL=C sort
 }
 # ck_player_games: the programs running now that use the player's own folders: processes of this user whose program
-# is named game, overbright, overbright-studio, overbright-editor or overbright-studio-cli (the player's own session:
+# is named game, overbright, overbright-studio or overbright-studio-cli (the player's own session:
 # playing, or Studio open on a map mod) and whose environment names no folder of its own: no NFSU2_CACHE_DIR (every
 # game a check or a gate starts has one), no NFSU2_DATA_DIR, no XDG_DATA_HOME other than ours, and a HOME that is
 # ours (a test that runs a program under a fake home is not the player). One program path per line. Linux only
@@ -128,8 +128,8 @@ ck_player_games() {
     [ -O "$d" ] || continue
     exe=$(readlink "$d/exe" 2>/dev/null) || continue
     case ${exe##*/} in
-      game|overbright|overbright-studio|overbright-editor|overbright-studio-cli) ;;
-      "game (deleted)"|"overbright (deleted)"|"overbright-studio (deleted)"|"overbright-editor (deleted)") ;;
+      game|overbright|overbright-studio|overbright-studio-cli) ;;
+      "game (deleted)"|"overbright (deleted)"|"overbright-studio (deleted)") ;;
       *) continue ;;
     esac
     env=$(tr '\0' '\n' < "$d/environ" 2>/dev/null) || continue

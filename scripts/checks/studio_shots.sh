@@ -1,33 +1,34 @@
 #!/bin/bash
-# The map editor's shot matrix (docs/developing/checks.md "Editor shots", docs/modding/map-editor.md): `overbright-editor --shot` at
+# Studio's World and Races shot matrix (docs/developing/checks.md "Studio shots", docs/modding/map-editor.md): `overbright-studio --shot` at
 # every size of the resolution matrix (scripts/checks/resolutions.py, docs/notes/graphics/resolutions.md) and a few display
-# scales, on three screens, headless: the editor draws its whole window off-screen, and every run starts without
+# scales, on three screens, headless: Studio draws its whole window off-screen, and every run starts without
 # any display variable (DISPLAY, WAYLAND_DISPLAY unset), so a run that tried to open a window would fail.
 #
-#   scripts/checks/editor_shots.sh OUTDIR [EDITOR_BIN]
+#   scripts/checks/studio_shots.sh OUTDIR [STUDIO_BIN]
 #
-# EDITOR_BIN: default $CARGO_TARGET_DIR/<checks profile>/overbright-editor (checks.sh's build makes it).
-# Sizes whose window in logical points (the size divided by the scale) is below the editor's smallest window,
+# STUDIO_BIN: default $CARGO_TARGET_DIR/<checks profile>/overbright-studio (checks.sh's build makes it).
+# Sizes whose window in logical points (the size divided by the scale) is below Studio's smallest window,
 # 960x600 (its window cannot be made smaller), are listed as "n/a" and not run.
-# Screens (a map mod made here, holds no edits; each cell has its own copy of the maps folder, as the editor
+# Screens (a map mod made here, holds no edits; each cell has its own copy of the maps folder, as Studio
 # keeps its recent list there):
-#   start      no map mod open: the editor's opening screen
-#   props_3d   the mod open on the city (L4RA), a prop's side in front, the 3D view, the prop browser
-#   races_map  the same mod, the races' side in front, the top view with the road network (View ▸ Roads), the validation list
+#   start      no map mod open: Studio's Home
+#   props_3d   the mod open on the city (L4RA) in World, the 3D view, the prop browser
+#   races_map  the same mod in Races, the top view with the road network (View ▸ Roads), the validation list
 # Each cell must: exit 0; have no panic / validation-error line in its log; write a PNG of exactly the asked pixel
-# size; not be one flat colour (its standard deviation, alpha off, at least $EDITOR_MIN_STD, default 0.02); and on the
+# size; not be one flat colour (its standard deviation, alpha off, at least $STUDIO_MIN_STD, default 0.02); and on the
 # two world screens show something in the centre of the window, where the view is (the middle 30 % of the image at
-# least $EDITOR_MIN_STD too), and say "editor layout: toolbar fits" (nothing in the toolbar cut off or on top of
-# another item; the editor checks its own layout and logs "toolbar clipped: …" otherwise).
+# least $STUDIO_MIN_STD too), and say "editor layout: toolbar fits" (nothing in the toolbar cut off or on top of
+# another item; Studio checks the editor's layout and logs "toolbar clipped: …" otherwise), and every cell "studio layout: fits"
+# (nothing in Studio's own window cut off; "studio layout: clipped: …" fails it).
 # Repeatable: the first world cell is drawn a second time and must be the same picture, pixel for pixel (a --shot
-# runs on a fixed clock; EDITOR_REPEAT=0 skips this).
-# Env: EDITOR_SET=all (default: every size of the matrix) | family (one size per aspect family; checks.sh full);
-#      EDITOR_SIZES=WxH[@scale],... (instead of the set), EDITOR_SCREENS=a,b (a subset), JOBS (default 2: each world
-#      screen loads the city), EDITOR_SCALES (extra cells at another display scale, default
+# runs on a fixed clock; STUDIO_REPEAT=0 skips this).
+# Env: STUDIO_SET=all (default: every size of the matrix) | family (one size per aspect family; checks.sh full);
+#      STUDIO_SIZES=WxH[@scale],... (instead of the set), STUDIO_SCREENS=a,b (a subset), JOBS (default 2: each world
+#      screen loads the city), STUDIO_SCALES (extra cells at another display scale, default
 #      "2560x1440@1.5 3840x2160@2"; empty: none).
 # Output: OUTDIR/results.txt (one line per cell: PASS|FAIL|n/a, the cell, why; "repeat" for the second drawing),
 # cells/<cell>/{shot.png,shot.log,rc}.
-# Last line: "EDITOR_SHOTS: N cells, P pass, F fail; K sizes under the smallest window (S s)". Exit 0 every cell passed, 1 a cell failed, 2 a setup
+# Last line: "STUDIO_SHOTS: N cells, P pass, F fail; K sizes under the smallest window (S s)". Exit 0 every cell passed, 1 a cell failed, 2 a setup
 # error. Test tooling only; every process is waited for by PID.
 set -u -o pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -36,20 +37,20 @@ ck_local_env
 ck_need_root
 ck_need_tools python3 timeout xargs
 if command -v magick > /dev/null; then IM=(magick); else ck_need_tools convert; IM=(); fi
-O=${1:?usage: editor_shots.sh OUTDIR [EDITOR_BIN]}
-EBIN=${2:-${CARGO_TARGET_DIR:-$CK_REPO/target}/$CK_PDIR/overbright-editor}
-[ -x "$EBIN" ] || ck_die "no editor binary $EBIN (cargo build --profile $CK_PROFILE --bins)"
+O=${1:?usage: studio_shots.sh OUTDIR [STUDIO_BIN]}
+SBIN=${2:-${CARGO_TARGET_DIR:-$CK_REPO/target}/$CK_PDIR/overbright-studio}
+[ -x "$SBIN" ] || ck_die "no Studio binary $SBIN (cargo build --profile $CK_PROFILE --bins)"
 mkdir -p "$O"; O=$(cd "$O" && pwd)
 rm -rf "$O/cells" "$O/maps" "$O/tmp"; mkdir -p "$O/cells" "$O/maps/shots" "$O/tmp"
 # The game's asset cache: the caller's NFSU2_CACHE_DIR, else a folder of this run (never the player's cache).
 export NFSU2_CACHE_DIR="${NFSU2_CACHE_DIR:-$O/cache}"
-printf 'overbright-map 1\nname = Editor shots\n' > "$O/maps/shots/map.obmap"
+printf 'overbright-map 1\nname = Studio shots\n' > "$O/maps/shots/map.obmap"
 T0=$(date +%s)
 
 # The cells: "<cell>\t<W>x<H>\t<scale>\t<screen>" (sizes from the resolution matrix); n/a.tsv: those under the
 # smallest window.
-SCREENS=${EDITOR_SCREENS:-start,props_3d,races_map}
-python3 -I - "$HERE" "${EDITOR_SET:-all}" "${EDITOR_SIZES:-}" "$SCREENS" "${EDITOR_SCALES-2560x1440@1.5 3840x2160@2}" \
+SCREENS=${STUDIO_SCREENS:-start,props_3d,races_map}
+python3 -I - "$HERE" "${STUDIO_SET:-all}" "${STUDIO_SIZES:-}" "$SCREENS" "${STUDIO_SCALES-2560x1440@1.5 3840x2160@2}" \
   3> "$O/na.tsv" > "$O/cells.tsv" << 'PY' || ck_die "no cell plan"
 import os, sys
 na = os.fdopen(3, "w")
@@ -83,21 +84,21 @@ one_cell() {
   IFS=$'\t' read -r cell size scale screen <<< "$1"
   d="$O/cells/$cell"; rm -rf "$d"; mkdir -p "$d/data" "$d/xcache"; cp -r "$O/maps" "$d/maps"
   case $screen in
-    start) ;;
-    props_3d) args=(--mod shots --mode props --view 3d --tab browser) ;;
-    races_map) args=(--mod shots --mode races --view top --tab validation) ;;
+    start) args=(--workspace home) ;;
+    props_3d) args=(--mod shots --workspace world) ;;
+    races_map) args=(--mod shots --workspace races) ;;
   esac
   env -u DISPLAY -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE -u WAYLAND_SOCKET XDG_DATA_HOME="$d/data" XDG_CACHE_HOME="$d/xcache" \
     TMPDIR="$O/tmp" RADV_DEBUG=${RADV_DEBUG-nodcc} NFSU2_HEADLESS_ONLY=1 \
-    timeout 600 "$EBIN" --shot "$d/shot.png" --size "$size" --scale "$scale" --maps "$d/maps" "${args[@]}" > "$d/shot.log" 2>&1
+    timeout 600 "$SBIN" --shot "$d/shot.png" --size "$size" --scale "$scale" --maps "$d/maps" "${args[@]}" > "$d/shot.log" 2>&1
   echo $? > "$d/rc"
 }
-export -f one_cell; export O EBIN
+export -f one_cell; export O SBIN
 cut -f1- "$O/cells.tsv" | tr '\n' '\0' | xargs -0 -P "${JOBS:-2}" -I{} bash -c 'one_cell "$1"' _ {} &
 wait $!
 
 # The verdicts.
-MIN=${EDITOR_MIN_STD:-0.02}
+MIN=${STUDIO_MIN_STD:-0.02}
 : > "$O/results.txt"
 NF=0
 while IFS=$'\t' read -r cell size scale screen; do
@@ -111,6 +112,11 @@ while IFS=$'\t' read -r cell size scale screen; do
       "${IM[@]}" convert "$d/shot.png" -alpha off -colorspace gray -format '%[fx:standard_deviation]\n' info: 2> /dev/null)
     [ "${w:-0}x${h:-0}" = "$size" ] || why="$why the image is ${w:-?}x${h:-?}, not $size;"
     awk -v s="${std:-0}" -v m="$MIN" 'BEGIN { exit !(s >= m) }' || why="$why one flat colour (std ${std:-?} < $MIN);"
+    if grep -q 'studio layout: clipped' "$d/shot.log"; then
+      why="$why $(grep -m1 -o 'studio layout: clipped: .*' "$d/shot.log" | cut -c1-160);"
+    elif ! grep -q 'studio layout: fits' "$d/shot.log"; then
+      why="$why no studio layout line;"
+    fi
     if [ "$screen" != start ]; then
       if grep -q 'editor layout: toolbar clipped' "$d/shot.log"; then
         why="$why $(grep -m1 -o 'toolbar clipped: .*' "$d/shot.log" | cut -c1-160);"
@@ -129,7 +135,7 @@ while IFS=$'\t' read -r cell size scale screen; do
   cstd=""
 done < "$O/cells.tsv"
 # Repeatable: the first world cell once more, compared pixel for pixel.
-if [ "${EDITOR_REPEAT:-1}" != 0 ] && first=$(grep -m1 -v $'\tstart$' "$O/cells.tsv"); then
+if [ "${STUDIO_REPEAT:-1}" != 0 ] && first=$(grep -m1 -v $'\tstart$' "$O/cells.tsv"); then
   cell=${first%%$'\t'*}
   one_cell "$cell.repeat${first#"$cell"}"
   a="$O/cells/$cell/shot.png" b="$O/cells/$cell.repeat/shot.png"
@@ -147,7 +153,7 @@ if [ "${EDITOR_REPEAT:-1}" != 0 ] && first=$(grep -m1 -v $'\tstart$' "$O/cells.t
 fi
 rm -rf "$O/tmp"
 NA=$(grep -c . "$O/na.tsv")
-while read -r c; do echo "n/a  $c: under the editor's smallest window (960x600 points)" >> "$O/results.txt"; done < "$O/na.tsv"
+while read -r c; do echo "n/a  $c: under Studio's smallest window (960x600 points)" >> "$O/results.txt"; done < "$O/na.tsv"
 grep '^FAIL' "$O/results.txt" | head -20
-echo "EDITOR_SHOTS: $N cells, $((N - NF)) pass, $NF fail; $NA sizes under the smallest window ($(( $(date +%s) - T0 )) s)" | tee -a "$O/results.txt"
+echo "STUDIO_SHOTS: $N cells, $((N - NF)) pass, $NF fail; $NA sizes under the smallest window ($(( $(date +%s) - T0 )) s)" | tee -a "$O/results.txt"
 [ "$NF" = 0 ]
