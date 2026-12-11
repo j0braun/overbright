@@ -1704,3 +1704,49 @@ fn the_hud_layout_commands_edit_show_and_ship_with_the_mod() {
     assert!(!dir.join(ob_studio::hud::FILE).exists());
     assert_eq!(golden("hud-start-no-game", &["hud", "start", "--mod", "<mod>"], &s, &dir, &no_game()), cli::NO_GAME);
 }
+
+/// `saves compare` takes any two profiles or copies, `saves fields` lists the read-only fields with their reasons,
+/// and a read-only field named to `saves set` is refused with its reason.
+#[test]
+fn saves_compare_takes_any_two_profiles_or_copies_and_locked_fields_say_why() {
+    use ob_formats::formats::native_save::{self as ns, NativeSave};
+    let s = Scratch::new("cli-saves");
+    let (profiles, work) = (s.0.join("profiles"), s.0.join("work"));
+    for (n, cash) in [("RACER", 12_000u32), ("DRIFTER", 450_000)] {
+        let mut save = NativeSave { payload: vec![0; ns::PAYLOAD_LEN] };
+        save.set_name(n);
+        save.set_u32(ns::CASH, cash);
+        let f = profiles.join(n).join(n);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, save.to_bytes()).unwrap();
+    }
+    let (p, w) = (profiles.to_string_lossy().to_string(), work.to_string_lossy().to_string());
+    let e = env();
+    let dir = s.0.clone();
+    let (code, ..) = run(&["saves", "copy", "--name", "RACER", "--profiles", &p, "--folder", &w], &dir, &e);
+    assert_eq!(code, cli::OK);
+    // A profile against a profile, a copy against a profile, a bare name (the copy first).
+    let (code, out, _) = run(&["saves", "compare", "--name", "profile:RACER", "--with", "profile:DRIFTER", "--profiles", &p, "--folder", &w], &dir, &e);
+    assert_eq!(code, cli::OK);
+    assert!(out.contains("profile RACER -> profile DRIFTER") && out.contains("cash: $ 12,000 -> $ 450,000"), "{out}");
+    let (_, out, _) = run(&["saves", "compare", "--name", "RACER", "--with", "DRIFTER", "--profiles", &p, "--folder", &w, "--json"], &dir, &e);
+    let doc: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(doc["same"], false);
+    assert_eq!(doc["diffs"][0]["field"], "cash");
+    let (_, out, _) = run(&["saves", "compare", "--name", "copy:RACER", "--with", "profile:RACER", "--profiles", &p, "--folder", &w], &dir, &e);
+    assert!(out.contains("no difference") && out.contains("copy RACER -> profile RACER"), "{out}");
+    // A name that is neither is refused.
+    let (code, _, err) = run(&["saves", "compare", "--name", "RACER", "--with", "copy:NOBODY", "--profiles", &p, "--folder", &w], &dir, &e);
+    assert_eq!(code, cli::FAILED);
+    assert!(err.contains("no working copy `NOBODY`"), "{err}");
+    // The old ways still work.
+    let (code, out, _) = run(&["saves", "compare", "--name", "RACER", "--profiles", &p, "--folder", &w], &dir, &e);
+    assert_eq!(code, cli::OK);
+    assert!(out.contains("copy -> profile"), "{out}");
+    // Read-only fields: listed with their reasons, and refused by `saves set` with the reason.
+    let (_, out, _) = run(&["saves", "fields"], &dir, &e);
+    assert!(out.contains("Read only, with the reason") && out.contains("(the game's own record)") && out.contains("(not traced yet)"), "{out}");
+    let (code, _, err) = run(&["saves", "set", "--name", "RACER", "--field", "visits.reached", "--value", "1", "--folder", &w], &dir, &e);
+    assert_eq!(code, cli::USAGE);
+    assert!(err.contains("read only (the game's own record)"), "{err}");
+}

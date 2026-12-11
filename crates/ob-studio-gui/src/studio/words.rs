@@ -1002,7 +1002,350 @@ pub fn dyno_range(lo: &str, hi: &str, unit: &str) -> String {
 /// "was 160".
 pub fn dyno_was(v: &str) -> String {
     format!("was {v}")
-} pub const ALL: &[&str] = &[
+}
+
+// --- Saves (the save editor page, docs/modding/studio.md, "Saves") ---------------------------------------------
+pub const SAVES: &str = "Saves";
+pub const SAVES_WHAT: &str = "Open a copy of a profile: its career, money, cars and unlocks, and edit the copy";
+pub const CTRL_F: &str = "Ctrl+F";
+pub const SAVES_NOTE: &str = "Studio edits a copy of a profile, never the profile the game uses. Make a copy to open it; every change waits in a draft until you apply it, and each apply keeps the copy's earlier state as a backup.";
+pub const SAVES_PROFILES: &str = "Profiles";
+pub const SAVES_COPIES: &str = "Working copies";
+pub const SAVES_NO_PROFILES: &str = "No profiles in the game's profile folder";
+pub const SAVES_NO_COPIES: &str = "No working copies yet";
+pub const SAVES_MAKE_COPY: &str = "Make a copy";
+pub const SAVES_CLOSE: &str = "Close the copy";
+pub const SAVES_COPY_OF: &str = "Working copy";
+pub const SAVES_COPY_NOTE: &str = "A copy kept in Studio's folder; the profile the game uses is not touched";
+pub const SAVES_CHECK_OK: &str = "Check on open: the game can load this copy and nothing looks odd";
+pub const SAVES_CANNOT_LOAD: &str = "The game cannot load this file";
+pub const SAVES_PROBLEM_CHECKSUM: &str = "A section checksum is wrong; the game loads it anyway and the next apply fixes it";
+pub const SAVES_PROBLEM_STAGE: &str = "The stage is past the career's end";
+pub const SAVES_PROBLEM_BANK: &str = "The bank holds more than the game shows";
+pub const SAVES_PROBLEM_COUNT: &str = "The races entered are more than the game reaches";
+pub const SAVES_PROBLEM_DIFFICULTY: &str = "The difficulty is not Easy, Normal or Hard";
+pub const SAVES_PROBLEM_VISITS: &str = "The visit table holds more entries than the game keeps";
+pub const SAVES_PROBLEM_REPUTATION: &str = "A stage's reputation is not a number";
+pub const SAVES_PROBLEM_CAR: &str = "A car slot says it has a car but holds no car type";
+pub const SAVES_PROBLEM_AHEAD: &str = "More stages are completed than the career has reached";
+pub const SAVES_PROBLEM_NAME: &str = "The profile has no name";
+pub const SAVES_CAREER: &str = "Career";
+pub const SAVES_UNLOCKS: &str = "Unlocks";
+pub const SAVES_STATS: &str = "Statistics";
+pub const SAVES_DRAFT: &str = "Draft";
+pub const SAVES_DISCARD: &str = "Discard";
+pub const SAVES_APPLY_BACKUP: &str = "Applied to the copy; its earlier state is kept as a backup";
+pub const SAVES_UNDO_APPLY: &str = "Undo the last apply";
+pub const SAVES_LAST_APPLY: &str = "Last apply";
+pub const SAVES_UNDONE: &str = "The copy is back to its earlier state";
+pub const SAVES_NOTHING_TO_UNDO: &str = "No earlier state to go back to";
+pub const SAVES_EXPERIMENTAL: &str = "Experimental";
+pub const SAVES_EXPERIMENTAL_NOTE: &str = "Experimental fields are written where the file keeps them, but what the game does with an unusual value is not traced. They change the copy only.";
+pub const SAVES_ESC_AGAIN: &str = "The draft is not applied: Esc again closes the copy and drops it";
+pub const SAVES_ENTER_TO_TYPE: &str = "Enter types a new value; on and off fields switch with Enter";
+pub const SAVES_BANK: &str = "Money";
+pub const SAVES_STAGE: &str = "Stage";
+pub const SAVES_ON_ITS_OWN_CAR: &str = "Has a car of its own";
+pub const SAVES_CAREER_UNDER_WAY: &str = "Career under way";
+pub const SAVES_RACES_ENTERED: &str = "Races entered";
+pub const SAVES_DRIVE_TIME: &str = "Free-roam driving time";
+pub const SAVES_REPUTATION: &str = "Reputation";
+pub const SAVES_OUTRUNS: &str = "Outruns";
+pub const SAVES_COMPLETED: &str = "Completed";
+pub const SAVES_NOT_COMPLETED: &str = "Not completed";
+pub const SAVES_LOCKED: &str = "Locked";
+pub const SAVES_SPENT: &str = "Money spent on the car";
+pub const SAVES_SET_PART: &str = "Set a part";
+pub const SAVES_SET_PART_HINT: &str = "Type slot=part, for example 0x09=COBRA or 0x3F=0x1A2B; the part must be one the car takes in that slot";
+pub const SAVES_NO_CARS: &str = "No cars in this profile yet";
+pub const SAVES_PAINT: &str = "Paint";
+pub const SAVES_NO_CAR_NAME: &str = "Car not known";
+pub const SAVES_DIFFICULTY: &str = "Difficulty";
+pub const SAVES_AUTOSAVE: &str = "Autosave";
+pub const SAVES_SAVE_PROMPTS: &str = "Save prompts";
+pub const SAVES_METRIC: &str = "Metric units";
+pub const SAVES_AUDIO_MODE: &str = "Audio mode";
+pub const SAVES_TRAX_RANDOM: &str = "EA Trax random";
+pub const SAVES_RECORDS: &str = "Records in the book";
+pub const SAVES_FIRSTS: &str = "Races won";
+pub const SAVES_RACES_COUNTED: &str = "Races counted";
+pub const SAVES_TOTAL_REPUTATION: &str = "Total reputation";
+pub const SAVES_VISITS: &str = "Places visited";
+pub const SAVES_CASH_PICKUPS: &str = "Cash pickups collected";
+pub const SAVES_LEGEND: &str = "World Map groups shown";
+pub const SAVES_INBOX: &str = "Messages";
+pub const SAVES_INTRO: &str = "Rachel's first races";
+pub const SAVES_NO_GAME: &str = "Car names need the game folder";
+pub const SAVES_NONE: &str = "None";
+pub const SAVES_EASY: &str = "Easy";
+pub const SAVES_NORMAL: &str = "Normal";
+pub const SAVES_HARD: &str = "Hard";
+pub const SAVES_PROLOGUE: &str = "Prologue";
+pub const SAVES_CAREER_COMPLETE: &str = "Career complete";
+pub const SAVES_NOT_DONE: &str = "Not done";
+pub const SAVES_SLOT: &str = "Career slot";
+pub const SAVES_MY_CAR: &str = "My Cars";
+pub const SAVES_RANKED: &str = "Ranked car";
+pub const SAVES_CHANGED: &str = "Changed in the draft";
+
+pub const SAVES_THE_PROFILE: &str = "The profile";
+pub const SAVES_LAST_BACKUP: &str = "The last backup";
+pub const SAVES_NO_DIFF: &str = "No difference";
+pub const SAVES_NO_ORIGIN: &str = "The profile this copy came from is not known or no longer there";
+pub const SAVES_NO_BACKUP: &str = "This copy has no earlier state yet";
+pub const SAVES_COPY_TO_PROFILE: &str = "Copy to profile";
+pub const SAVES_BACKUP_TO_COPY: &str = "Earlier state to copy";
+pub const SAVES_ONLY_UNNAMED: &str = "Only bytes the editor has no field for differ";
+pub const SAVES_CAR_CHANGED: &str = "Another car";
+pub const SAVES_DUPLICATE: &str = "Duplicate";
+pub const SAVES_NAME_HINT: &str = "Type the new name (letters, digits, space, _ and -)";
+pub const SAVES_EXPORT_HINT: &str = "Type the folder to write the profile into, not the game's profile folder";
+pub const SAVES_WRITTEN_TO: &str = "Written to";
+pub const SAVES_SETS: &str = "Profile sets";
+pub const SAVES_NO_SETS: &str = "No sets yet";
+pub const SAVES_KEEP_SET: &str = "Keep the copies as a set";
+pub const SAVES_SET_NAME_HINT: &str = "Type a name for the set";
+pub const SAVES_SET_NOTE: &str = "A set is the copies as they are now, kept together to test a mod against the same profiles again. Export writes them into a folder for a test run.";
+pub const SAVES_DONE: &str = "Done";
+pub const SAVES_PART_SLOT: &str = "Part slot";
+pub const SAVES_LAUNCHER_NOTE: &str = "Importing a profile, exporting a zip and the game's own backups are on the launcher's Saves page.";
+pub const SAVES_CAR: &str = "Car";
+pub const SAVES_CAR_PICK: &str = "Change the car";
+pub const SAVES_HOLDS_NOW: &str = "In the slot now";
+pub const SAVES_IN_DRAFT: &str = "In the draft";
+pub const SAVES_CAR_NOTE: &str = "The slot gets the stock car, as the car lot's trade-in gives it: every part stock, the owned parts, performance parts and money spent cleared. Apply it first, then edit its parts.";
+pub const SAVES_ANOTHER: &str = "Another profile or copy";
+pub const SAVES_COMPARE_OTHER: &str = "Compare with";
+pub const SAVES_THIS_COPY: &str = "This copy";
+pub const SAVES_COPY_WORD: &str = "Copy";
+pub const SAVES_PROFILE_WORD: &str = "Profile";
+pub const SAVES_NO_OTHERS: &str = "There is no other profile or copy to compare with";
+pub const SAVES_OTHER_UNREADABLE: &str = "That profile or copy does not read";
+pub const SAVES_READ_ONLY_NOTE: &str = "Studio shows these but does not write them. Each says why.";
+
+pub const SAVES_PART: &str = "Part";
+pub const SAVES_PREVIOUS: &str = "Previous";
+pub const SAVES_NEXT: &str = "Next";
+pub const SAVES_FIT: &str = "Fit";
+pub const SAVES_OWN: &str = "Owned on or off";
+pub const SAVES_FITTED: &str = "Fitted";
+pub const SAVES_OWNED: &str = "Owned";
+pub const SAVES_NOT_OWNED: &str = "Not owned";
+pub const SAVES_NO_PART_TABLES: &str = "Choosing parts needs the game folder";
+pub const SAVES_PARTS_SHOWN: &str = "Parts shown";
+pub const SAVES_CHANGED_PARTS: &str = "Changed from stock";
+pub const SAVES_ALL_PARTS: &str = "All parts";
+pub const SAVES_RAW_VALUES: &str = "Raw values";
+pub const SAVES_VINYLS: &str = "Vinyls";
+pub const SAVES_ALL_STOCK: &str = "All parts are the car's stock parts";
+pub const SAVES_PARTS_NOTE: &str = "Part slot picks a slot, Part a part of it: Fit puts it on the car, Owned on or off marks it bought (career cars). Only parts the game itself finds for the car are offered.";
+
+/// "Stage 3".
+pub fn saves_stage(n: u32) -> String {
+    format!("{} {n}", t(SAVES_STAGE))
+}
+/// "Stage record 3".
+pub fn saves_record(n: u8) -> String {
+    format!("{} {}", t(SAVES_STAGE), n + 1)
+}
+/// "Volume 2".
+pub fn saves_volume(n: u8) -> String {
+    format!("Volume {}", n + 1)
+}
+/// "3 changes, not written yet".
+pub fn saves_draft_count(n: usize) -> String {
+    if n == 1 { "1 change, not written yet".into() } else { format!("{n} changes, not written yet") }
+}
+/// "Career slot 2".
+pub fn saves_slot(n: u8) -> String {
+    format!("{} {}", t(SAVES_SLOT), n + 1)
+}
+/// "My Cars 3".
+pub fn saves_my_car(n: u8) -> String {
+    format!("{} {}", t(SAVES_MY_CAR), n + 1)
+}
+/// "Ranked car 2".
+pub fn saves_ranked(n: u8) -> String {
+    format!("{} {}", t(SAVES_RANKED), n + 1)
+}
+/// "3 owned part bits".
+pub fn saves_owned(n: u32) -> String {
+    format!("{n} owned")
+}
+/// "4 bytes differ".
+pub fn saves_bytes(n: usize) -> String {
+    format!("{n} bytes differ in all")
+}
+/// "1 profile".
+pub fn saves_members(n: usize) -> String {
+    if n == 1 { "1 profile".into() } else { format!("{n} profiles") }
+}
+/// "12 parts".
+/// "and 80 stock parts".
+pub fn saves_stock_parts(n: usize) -> String {
+    if n == 1 { "And 1 stock part".into() } else { format!("And {n} stock parts") }
+}
+
+/// "2 performance parts".
+pub fn saves_performance(n: u32) -> String {
+    if n == 1 { "1 performance part".into() } else { format!("{n} performance parts") }
+}
+
+/// "owns 3 parts together".
+pub fn saves_shared(n: usize) -> String {
+    format!("owns {n} parts together")
+}
+
+pub fn saves_parts(n: usize) -> String {
+    if n == 1 { "1 part".into() } else { format!("{n} parts") }
+}
+/// "stage 3 won 5 of 35, sponsor 1 of 4, URL 0 of 10".
+pub fn saves_wins(normal: u8, sponsor: u8, url: u8) -> String {
+    format!("{normal} of 35 won · sponsor {sponsor} of 4 · URL {url} of 10")
+}
+/// "3 of 8 stages completed".
+pub fn saves_stages_done(n: usize) -> String {
+    format!("{n} of 8")
+}
+/// "Copy 0002 kept".
+pub fn saves_backups(n: usize) -> String {
+    if n == 1 { "1 backup kept".into() } else { format!("{n} backups kept") }
+}
+
+pub const ALL: &[&str] = &[
+    SAVES_THE_PROFILE,
+    SAVES_LAST_BACKUP,
+    SAVES_NO_DIFF,
+    SAVES_NO_ORIGIN,
+    SAVES_NO_BACKUP,
+    SAVES_COPY_TO_PROFILE,
+    SAVES_BACKUP_TO_COPY,
+    SAVES_ONLY_UNNAMED,
+    SAVES_CAR_CHANGED,
+    SAVES_DUPLICATE,
+    SAVES_NAME_HINT,
+    SAVES_EXPORT_HINT,
+    SAVES_WRITTEN_TO,
+    SAVES_SETS,
+    SAVES_NO_SETS,
+    SAVES_KEEP_SET,
+    SAVES_SET_NAME_HINT,
+    SAVES_SET_NOTE,
+    SAVES_DONE,
+    SAVES_PART_SLOT,
+    SAVES_CAR,
+    SAVES_LAUNCHER_NOTE,
+    SAVES_CAR_PICK,
+    SAVES_HOLDS_NOW,
+    SAVES_IN_DRAFT,
+    SAVES_CAR_NOTE,
+    SAVES_ANOTHER,
+    SAVES_COMPARE_OTHER,
+    SAVES_THIS_COPY,
+    SAVES_COPY_WORD,
+    SAVES_PROFILE_WORD,
+    SAVES_NO_OTHERS,
+    SAVES_OTHER_UNREADABLE,
+    SAVES_READ_ONLY_NOTE,
+    SAVES_PART,
+    SAVES_PREVIOUS,
+    SAVES_NEXT,
+    SAVES_FIT,
+    SAVES_OWN,
+    SAVES_FITTED,
+    SAVES_OWNED,
+    SAVES_NOT_OWNED,
+    SAVES_NO_PART_TABLES,
+    SAVES_PARTS_NOTE,
+    SAVES_PARTS_SHOWN,
+    SAVES_CHANGED_PARTS,
+    SAVES_ALL_PARTS,
+    SAVES_RAW_VALUES,
+    SAVES_VINYLS,
+    SAVES_ALL_STOCK,
+    SAVES,
+    SAVES_WHAT,
+    CTRL_F,
+    SAVES_NOTE,
+    SAVES_PROFILES,
+    SAVES_COPIES,
+    SAVES_NO_PROFILES,
+    SAVES_NO_COPIES,
+    SAVES_MAKE_COPY,
+    SAVES_CLOSE,
+    SAVES_COPY_OF,
+    SAVES_COPY_NOTE,
+    SAVES_CHECK_OK,
+    SAVES_CANNOT_LOAD,
+    SAVES_PROBLEM_CHECKSUM,
+    SAVES_PROBLEM_STAGE,
+    SAVES_PROBLEM_BANK,
+    SAVES_PROBLEM_COUNT,
+    SAVES_PROBLEM_DIFFICULTY,
+    SAVES_PROBLEM_VISITS,
+    SAVES_PROBLEM_REPUTATION,
+    SAVES_PROBLEM_CAR,
+    SAVES_PROBLEM_AHEAD,
+    SAVES_PROBLEM_NAME,
+    SAVES_CAREER,
+    SAVES_UNLOCKS,
+    SAVES_STATS,
+    SAVES_DRAFT,
+    SAVES_DISCARD,
+    SAVES_APPLY_BACKUP,
+    SAVES_UNDO_APPLY,
+    SAVES_LAST_APPLY,
+    SAVES_UNDONE,
+    SAVES_NOTHING_TO_UNDO,
+    SAVES_EXPERIMENTAL,
+    SAVES_EXPERIMENTAL_NOTE,
+    SAVES_ESC_AGAIN,
+    SAVES_ENTER_TO_TYPE,
+    SAVES_BANK,
+    SAVES_STAGE,
+    SAVES_ON_ITS_OWN_CAR,
+    SAVES_CAREER_UNDER_WAY,
+    SAVES_RACES_ENTERED,
+    SAVES_DRIVE_TIME,
+    SAVES_REPUTATION,
+    SAVES_OUTRUNS,
+    SAVES_COMPLETED,
+    SAVES_NOT_COMPLETED,
+    SAVES_LOCKED,
+    SAVES_SPENT,
+    SAVES_SET_PART,
+    SAVES_SET_PART_HINT,
+    SAVES_NO_CARS,
+    SAVES_PAINT,
+    SAVES_NO_CAR_NAME,
+    SAVES_DIFFICULTY,
+    SAVES_AUTOSAVE,
+    SAVES_SAVE_PROMPTS,
+    SAVES_METRIC,
+    SAVES_AUDIO_MODE,
+    SAVES_TRAX_RANDOM,
+    SAVES_RECORDS,
+    SAVES_FIRSTS,
+    SAVES_RACES_COUNTED,
+    SAVES_TOTAL_REPUTATION,
+    SAVES_VISITS,
+    SAVES_CASH_PICKUPS,
+    SAVES_LEGEND,
+    SAVES_INBOX,
+    SAVES_INTRO,
+    SAVES_NO_GAME,
+    SAVES_NONE,
+    SAVES_EASY,
+    SAVES_NORMAL,
+    SAVES_HARD,
+    SAVES_PROLOGUE,
+    SAVES_CAREER_COMPLETE,
+    SAVES_NOT_DONE,
+    SAVES_SLOT,
+    SAVES_MY_CAR,
+    SAVES_RANKED,
+    SAVES_CHANGED,
+
     DYNO,
     DYNO_OPEN_HELP,
     TABLE_VIEW,

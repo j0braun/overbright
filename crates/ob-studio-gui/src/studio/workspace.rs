@@ -36,6 +36,8 @@ pub enum Workspace {
     Extensions,
     /// The Automation page (Ctrl+U): tools, templates, forms, check rules and script lines; not on the rail either.
     Automation,
+    /// The Saves page (Ctrl+F): a profile's career, cars and unlocks, edited on a copy; not on the rail either.
+    Saves,
 }
 
 /// Where a workspace sits on the rail.
@@ -94,6 +96,7 @@ impl Workspace {
             Workspace::Conflicts => words::t(words::CONFLICTS),
             Workspace::Extensions => words::t(words::EXTENSIONS),
             Workspace::Automation => words::t(words::AUTOMATION),
+            Workspace::Saves => words::t(words::SAVES),
         }
     }
 
@@ -116,6 +119,7 @@ impl Workspace {
             Workspace::Conflicts => "M",
             Workspace::Extensions => "H",
             Workspace::Automation => "U",
+            Workspace::Saves => "F",
         }
     }
 
@@ -136,6 +140,7 @@ impl Workspace {
             Workspace::Conflicts => words::t(words::CONFLICTS_WHAT),
             Workspace::Extensions => words::t(words::EXTENSIONS_WHAT),
             Workspace::Automation => words::t(words::AUTOMATION_WHAT),
+            Workspace::Saves => words::t(words::SAVES_WHAT),
             Workspace::Mod => words::t(words::ITS_DETAILS_WHETHER_IT_IS_READY),
             Workspace::Settings => words::t(words::STUDIO_S_OWN_SETTINGS),
         }
@@ -154,7 +159,7 @@ impl Workspace {
             | Workspace::Changes
             | Workspace::Data => Section::Make,
             Workspace::Mod | Workspace::Agents | Workspace::Conflicts | Workspace::Extensions => Section::Share,
-            Workspace::Mod | Workspace::Agents | Workspace::Automation => Section::Share,
+            Workspace::Mod | Workspace::Agents | Workspace::Automation | Workspace::Saves => Section::Share,
             Workspace::Settings => Section::Bottom,
         }
     }
@@ -185,6 +190,7 @@ impl Workspace {
             Workspace::Conflicts => "@conflicts",
             Workspace::Extensions => "@extensions",
             Workspace::Automation => "@automation",
+            Workspace::Saves => "@saves",
         }
     }
 
@@ -193,13 +199,14 @@ impl Workspace {
     }
 
     /// The pages that are not on the rail (opened by key, address or a button).
-    pub const PAGES: [Workspace; 6] = [
+    pub const PAGES: [Workspace; 7] = [
         Workspace::Changes,
         Workspace::Data,
         Workspace::Agents,
         Workspace::Automation,
         Workspace::Conflicts,
         Workspace::Extensions,
+        Workspace::Saves,
     ];
 
     /// The rail's entry that shows as current while this is open (Changes: World).
@@ -207,7 +214,7 @@ impl Workspace {
         match self {
             Workspace::Changes | Workspace::Data => Workspace::World,
             Workspace::Agents | Workspace::Conflicts | Workspace::Extensions => Workspace::Mod,
-            Workspace::Agents | Workspace::Automation => Workspace::Mod,
+            Workspace::Agents | Workspace::Automation | Workspace::Saves => Workspace::Mod,
             w => w,
         }
     }

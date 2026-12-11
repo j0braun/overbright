@@ -134,6 +134,29 @@ fn setup_curve(h: &ob_assets::handling::Handling) -> (Vec<f32>, f32) {
     (curve, span)
 }
 
+/// A stock car as the game's own car builder leaves it in a record (0x516B90, which the ranked rides and the car
+/// lot's trade-in 0x534960 run): the car record and the raw rating kept in the record's head.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NewCar {
+    /// The record's rating (head +0xC in memory, +8 in the saved head).
+    pub rating: f32,
+    /// The car record, [`RECORD_LEN`] bytes: filled marker 1, the car type, every part slot's stock part (and the
+    /// stock paint and vinyl colours), the upgrade state empty, the five dyno settings at 100.
+    pub record: Vec<u8>,
+}
+
+/// The record 0x516B90 builds for the car type `name` (`record` is the type's GLOBALB record, for the rating).
+pub fn new_car(name: &str, record: &[u8], ctx: &NativeContext) -> NewCar {
+    let mut r = vec![0u8; RECORD_LEN];
+    put(&mut r, 0, 1);
+    put(&mut r, REC_CAR, bin_hash(name));
+    for slot in 0..PART_SLOTS {
+        put(&mut r, REC_PARTS + 4 * slot, ctx.new_record_part(name, slot));
+    }
+    cleared_record(&mut r, 0);
+    NewCar { rating: setup_rating(record), record: r }
+}
+
 /// The payload of a new profile named "NAME", from the player's game data
 /// (`types`: GLOBALB's car type records in order, `ctx` for the stock
 /// parts) and the engine's tables ([`ob_formats::exe_tables`]).

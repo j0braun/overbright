@@ -43,6 +43,7 @@ fn workspace(w: Workspace) -> Cli {
         Workspace::Agents => Has(&["agents show", "agents stop", "agents resume", "agents mode", "suggestions accept", "suggestions reject"]),
         Workspace::Conflicts => Has(&["vcs conflicts", "vcs resolve", "vcs merge"]),
         Workspace::Extensions => Has(&["ext show", "ext install", "ext list", "ext on", "ext off", "ext remove"]),
+        Workspace::Saves => Has(&["saves list", "saves show", "saves copy", "saves set", "saves undo", "saves fields", "saves compare", "saves duplicate", "saves rename", "saves remove", "saves restore", "saves export", "saves sets"]),
         Workspace::Settings => WindowOnly("Studio's own settings: layout, units and the look of the window"),
         Workspace::Changes => Has(&["data show", "history show"]),
         Workspace::Data => Has(&["data kinds", "data show", "data set", "data export", "data import", "strings languages", "strings addlanguage", "strings export", "strings import", "dyno show", "dyno set", "dyno beyond"]),

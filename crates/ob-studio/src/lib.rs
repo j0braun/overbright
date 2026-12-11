@@ -36,6 +36,7 @@ pub mod player;
 pub mod records;
 pub mod registry;
 pub mod runs;
+pub mod saves;
 pub mod session;
 pub mod share;
 pub mod strings;

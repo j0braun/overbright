@@ -349,6 +349,14 @@ pub fn rail_icon(p: &Painter, w: Workspace, c: Pos2, col: Color32) {
             p.line_segment([c + vec2(-3.0, -4.0), c + vec2(-3.0, -9.0)], s);
             p.line_segment([c + vec2(3.0, -4.0), c + vec2(3.0, -9.0)], s);
         }
+        Workspace::Saves => {
+            // A disk: a square with a label and a notch.
+            p.rect_stroke(egui::Rect::from_center_size(c, vec2(18.0, 18.0)), 2.0, s, egui::StrokeKind::Inside);
+            p.line_segment([c + vec2(-5.0, -9.0), c + vec2(-5.0, -3.0)], s);
+            p.line_segment([c + vec2(-5.0, -3.0), c + vec2(4.0, -3.0)], s);
+            p.line_segment([c + vec2(4.0, -3.0), c + vec2(4.0, -9.0)], s);
+            p.line_segment([c + vec2(-4.0, 3.0), c + vec2(4.0, 3.0)], s);
+        }
         Workspace::Automation => {
             // A gear: a ring with four teeth.
             p.circle_stroke(c, 5.0, s);
@@ -428,6 +436,26 @@ pub fn panel_fill() -> Color32 {
 }
 pub fn page_fill() -> Color32 {
     rgb(tokens().page)
+}
+
+/// The vertical scroll bar of a long list: a thumb along the right edge of `body`, the size of what is in view, which
+/// shows there is more and is dragged to scroll. Nothing is drawn when `content` fits. `scroll` is the offset in
+/// points (0 to `content - body.height()`); the Data grid and the rows-and-chips pages (Saves, Extensions) share it.
+pub fn v_scrollbar(ui: &egui::Ui, body: Rect, id: egui::Id, scroll: &mut f32, content: f32) {
+    if content <= body.height() + 0.5 {
+        return;
+    }
+    let t = tokens();
+    let track = Rect::from_min_max(pos2(body.right() - 8.0, body.top()), body.max);
+    let thumb_h = (body.height() * body.height() / content).max(24.0);
+    let room = (track.height() - thumb_h).max(1.0);
+    let at = track.top() + *scroll / (content - body.height()) * room;
+    let thumb = Rect::from_min_size(pos2(track.left() + 2.0, at), vec2(4.0, thumb_h));
+    let grab = ui.interact(track, id, egui::Sense::drag());
+    if grab.dragged() {
+        *scroll = (*scroll + grab.drag_delta().y / room * (content - body.height())).clamp(0.0, content - body.height());
+    }
+    ui.painter().rect_filled(thumb, 2.0, rgb(t.dim).gamma_multiply(if grab.hovered() || grab.dragged() { 0.9 } else { 0.5 }));
 }
 
 /// A line between rows.

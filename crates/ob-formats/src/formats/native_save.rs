@@ -112,7 +112,7 @@ pub const BRANDS: usize = 0x44;
 /// The car record (memory object +0x18; 0x503950 fills one from a ride):
 /// `+0x00` 1 once filled, `+0x04` a dword (0 in every save seen), `+0x08`
 /// the car type's bin hash, `+0x0C + 4·slot` the part in each of the 0xAA
-/// part slots (0x503950: the part's two halves, 0 none), `+0x2B4` the
+/// part slots (0x503950: the part's hash, part +0x00; 0 none), `+0x2B4` the
 /// 0x94-byte upgrade state (ten category levels, `+0x28 + 4i` the
 /// performance-unique flags, `+0x50 + id` the fitted performance parts),
 /// `+0x348` the dyno's five tuning settings, 0x29 bytes each (object

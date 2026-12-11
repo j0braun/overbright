@@ -9,10 +9,10 @@
 ```
 overbright-studio [--mod <name|folder>] [--region <code>] [--maps <dir>]
 overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>]
-                  [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck]
+                  [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions|saves] [--input mouse|keyboard|xbox|playstation|deck]
                   [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--open-row]
                   [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--keys N [--keys-clash]] [--job WORDS]
-                  [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--editor-tab telemetry|performance] [--tool select|move|rotate|checkpoint|start|finish|grid] [--view 3d|street|whole|top] [--light work|game] [--tab browser|validation|race|simulate|log] [--sim stream.txt[,more.txt…][@seconds[:car[:chase]]]] [--hover simulate|drive-here|test-race] [--dialog how-to-test|controls] [--camera x,y,z[,yaw,pitch]] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial N] [--race-tutorial N]
+                  [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--saves-profiles DIR] [--saves-work DIR] [--saves-open NAME] [--saves-section career|cars|unlocks|stats|settings|compare] [--saves-edit FIELD=VALUE] [--saves-against profile|backup|NAME] [--saves-apply] [--saves-last] [--editor-tab telemetry|performance] [--tool select|move|rotate|checkpoint|start|finish|grid] [--view 3d|street|whole|top] [--light work|game] [--tab browser|validation|race|simulate|log] [--sim stream.txt[,more.txt…][@seconds[:car[:chase]]]] [--hover simulate|drive-here|test-race] [--dialog how-to-test|controls] [--camera x,y,z[,yaw,pitch]] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial N] [--race-tutorial N]
                   [--collision off|invisible|all]
                   [--shading game|textured|unlit|vertex|wire] [--popout runs|log|browser|view]
                   [--search WORDS] [--kind models|textures|sounds|strings|menus|fonts|animations|magazines|movies|speech]
@@ -29,7 +29,7 @@ typed; `--add-language NAME` and `--add-string LABEL` show the Strings tab's Add
 `--tutorial N` shows *Your first mod* at step N (1 to 5; 6 is the last card), `--race-tutorial N` *Make your first
 race* at step N (1 to 6; 7 is the last card). `--row N` focuses the focused
 area's N-th control, `--places` opens the places under ← (after World and Mod), `--job WORDS` shows a running
-job, `--right-tab` picks the right dock's tab, `--bottom-tab agents` the bottom dock's Agents tab, `--install-from` the Extensions page with the install dialog for a folder or .zip, `--editor-tab` Runs' bottom tab (telemetry or performance). `--collision` sets World's collision layer. In World and Races the map editor's own shot options apply: `--tool` (a toolbar tool), `--view` (the 3D view's look or the top view), `--light` (work or game), `--tab` (the editor's bottom tab), `--sim` (a saved simulation at that time, following that car), `--hover` (a toolbar button's tooltip), `--dialog` (a help page) and `--camera` (the 3D camera, metres and degrees). On Browser, `--search` types
+job, `--right-tab` picks the right dock's tab, `--bottom-tab agents` the bottom dock's Agents tab, `--install-from` the Extensions page with the install dialog for a folder or .zip, `--saves-profiles`, `--saves-work`, `--saves-open`, `--saves-section`, `--saves-against`, `--saves-edit`, `--saves-apply` and `--saves-last` the Saves page (a folder of profiles to read, a folder for copies, the profile to open a copy of, the part shown, what Compare uses, and edits typed as `field=value`), `--editor-tab` Runs' bottom tab (telemetry or performance). `--collision` sets World's collision layer. In World and Races the map editor's own shot options apply: `--tool` (a toolbar tool), `--view` (the 3D view's look or the top view), `--light` (work or game), `--tab` (the editor's bottom tab), `--sim` (a saved simulation at that time, following that car), `--hover` (a toolbar button's tooltip), `--dialog` (a help page) and `--camera` (the 3D camera, metres and degrees). On Browser, `--search` types
 job, `--right-tab` picks the right dock's tab, `--editor-tab` Runs' bottom tab (telemetry or performance). `--access` lists the accessibility choices drawn into the picture (`high-contrast`, `reduced-motion`, `perf`, `ui=100|125|150|200`) without touching the saved settings. `--collision` sets World's collision layer. On Browser, `--search` types
 words into the field, `--kind` picks the chip and `--select N` focuses the N-th result. On Runs, `--run` opens a run
 file of the mod's runs folder, `--compare` compares it with another, `--car` picks the telemetry car and `--at` seeks
@@ -41,7 +41,7 @@ to a frame. The game folder is
 | Part | What it is |
 |---|---|
 | Menu bar | File, Edit, View, Go (every place, Changes and Data included), Test, Mod, Help; back and forward (← →); the address bar; Find; the open mod's name with its lamp. Under 1100 points wide, Test and Mod sit in Go and File. |
-| Rail | Home at the top, then the workspaces that make things (MAKE) in the order they shipped, then Mod (SHARE) and Settings at the bottom. With names and Ctrl+number at 850 or more points high, icons only below (the name shows on hover). The entries share the rail's height when it is shorter than their full size (never under 70 points); `studio::access_tests` checks that no entry meets another at any standard size. A workspace never moves and its Ctrl+number is never given to another. Changes (Ctrl+D), Data (Ctrl+G), Agents (Ctrl+J), Automation (Ctrl+U), Conflicts (Ctrl+M) and Extensions (Ctrl+H) are pages, not rail entries (Changes and Data open over World, the others under Mod): the Go menu, Home's list of places and Find open them. |
+| Rail | Home at the top, then the workspaces that make things (MAKE) in the order they shipped, then Mod (SHARE) and Settings at the bottom. With names and Ctrl+number at 850 or more points high, icons only below (the name shows on hover). The entries share the rail's height when it is shorter than their full size (never under 70 points); `studio::access_tests` checks that no entry meets another at any standard size. A workspace never moves and its Ctrl+number is never given to another. Changes (Ctrl+D), Data (Ctrl+G), Agents (Ctrl+J), Automation (Ctrl+U), Conflicts (Ctrl+M), Extensions (Ctrl+H) and Saves (Ctrl+F) are pages, not rail entries (Changes and Data open over World, the others under Mod): the Go menu, Home's list of places and Find open them. |
 | Left panel | The workspace's own (World: the Mod tree). 270 points (230 under 1400 wide), dragged between 180 and 40 % of the width; folds to a 28-point strip under 1400 wide. |
 | Right dock | Inspector, History, Help, Browser (the Mod page's dock holds the Browser only, open from 1400 wide, a drawer under that). 320 points (300 under 1400 wide), 260 to 40 %; under 1180 wide a 28-point strip that opens a 340-point drawer over the view (Esc or B closes it). |
 | Bottom dock | Problems, Log, Jobs, then the workspace's tabs. 20 % of the height (120 to 240); folded to its tab strip under 700 points high (Runs: open at any height, 36 % of it, for its graphs). It spans the view's width only. |
@@ -710,6 +710,85 @@ The command line has the same: `ext show`, `ext install`, `ext list`, `ext on`, 
 **How the Extensions page's output is checked.** `studio::lists_tests` draws it at the matrix sizes and installs, turns
 off and removes by key; `crates/ob-studio/tests/extensions.rs` checks the list, that nothing runs at install, the
 refusals and the access rules.
+## Saves
+
+Ctrl+F (or `ob://<mod id>/@saves`; the Go menu) opens a profile of the game as a **working copy** and shows it: career
+progress, money, cars with their parts and vinyls, unlocks, statistics and settings. It is built from the same rows and
+chips as Conflicts and Extensions, so keys, pad and scrolling are the same.
+
+- **The profile is never changed.** The game's profiles are only read. **Make a copy** puts one in Studio's own folder
+  (`studio-saves`); every edit is written into that copy, never into a profile the game uses. Putting a copy back as a
+  profile is the launcher's Saves page (import and restore).
+- **Show**: Career (stage, money, races entered, what is completed), Cars (each car with its type, parts, paint and
+  vinyl layers; the career slots' lock and money spent; the parts picker and Set a part), Unlocks (the eight stage records' completed
+  flag with their wins, the visit table, cash pickups, World Map groups, messages), Compare (against the profile or the last backup), Statistics (driving time, each
+  record's reputation and outruns, the record book) and Settings (difficulty, autosave, save prompts, volumes).
+- **Draft, Apply, Discard.** An edit (Enter types a new value; on and off fields switch with Enter) is a draft: the
+  row shows the new value beside the old one, and the Draft row lists every change as before and after. **Apply**
+  writes the draft into the copy after keeping the copy's earlier bytes as a backup (`backups/0001-NAME`, `0002-NAME` ...)
+  and reading the written copy back; **Discard** drops it; **Undo the last apply** (the Last apply row) puts the
+  copy back. Esc with a draft asks once, Esc again closes the copy and drops the draft.
+- **Names.** Cars shows each car as the game names it (make and model from the language table, "Peugeot 206"), its
+  paint, vinyls and parts by the game's part names under each slot's name ("Hood: COBRA"). **Parts shown** picks
+  what is listed: **Changed from stock** (the default; the rest counted), **All parts**, or **Raw values** (the
+  record's slot values as hashes). Without the game folder only the raw values can be shown.
+- **Parts.** On Cars each car has a **Part slot** row (Previous, Next: the slots the car can change, with the part it
+  has) and a **Part** row (Previous, Next through that slot's parts, with the level and whether it is fitted or owned;
+  **Fit** puts it on the car, **Owned on or off** marks it bought, career cars only), so keys and pad pick parts
+  without typing; **Set a part** takes `slot=part` typed (a name such as `0x09=COBRA` or a hash). Only parts the game's
+  own reader finds for that car in that slot are taken, from the game's part tables; without the game folder parts
+  are shown but not written. Owning a part sets the bit the game sets when it is bought; parts that share the bit are
+  owned together, as in the game, and the Draft row says so.
+- **Change the car.** On Cars each career slot with a car has a **Change the car** row (Previous, Next through the
+  game's stock cars the car lot can offer, **Change the car** puts one in the draft). Applying it does what the car
+  lot's trade-in does: the slot's car record is rebuilt as the stock car of the new type (the game's own builder, so every
+  part slot holds its stock part, the paint and vinyl colours are the stock ones and the dyno settings are 100), and the
+  slot's owned parts, performance bits, brand list and money spent are cleared. The car's parts are edited after the
+  apply, against the new car; the career's unlock state is not asked (every stock car is offered). On the command line:
+  `saves cars` lists the cars and `saves set --field slot.1.car --value 240SX`.
+- **Experimental.** Money, the stage, a stage record's completed flag, a career slot's locked flag, a slot's car, a car's parts and
+  its owned parts were traced in the original and loaded there from an edited copy; they carry no label. The other fields are written where the file keeps them, but what the game does
+  with an unusual value is not traced: their rows and their lines in the summary say **Experimental**. They change the
+  copy only. Values outside what the game's own saves hold (money over 999,999,999, a stage past 6, a volume over 1) are
+  refused.
+- **Check on open.** Opening a copy runs the game reader's own checks (size, magic, header checksum, block type; a
+  wrong section checksum is only noted, the game loads it) and lists what looks odd (a stage past the career's end,
+  more stages completed than reached, a car slot with no car type, a difficulty that is not Easy, Normal or Hard).
+- **Read only, and why.** Each part ends with the fields Studio shows but does not write, each with its reason: the
+  visit table and the event states, the stage records' wins and covers, the brand lists, paint ownership, the fitted
+  performance parts and so on. The reasons are the ones in docs/formats/saves-options.md ("Known fields", sections 3
+  and 5 to 7): **not traced yet** (what the game does with a written value was not seen), **the game's own record**
+  (it only says what happened), **padding** or **nothing to write**. `saves fields` lists them, and `saves set` of
+  such a field says why it refuses.
+- Car names need the game folder; without it a car shows its type hash.
+- **Compare** (the last part): the copy against **the profile** it came from (what a session of play changed: make a copy
+  before, play, compare), against **the last backup** (what the last apply changed) or against **another profile or
+  copy** (a second row steps through every other working copy and every profile of the game; `saves compare --name A
+  --with B` takes `profile:NAME`, `copy:NAME` or a bare name, the copy first). It lists each field that
+  differs as before and after, cars that hold another car, and how many bytes differ in all; bytes the editor has no
+  field for (the visit table, messages, controls) are counted and said to be only that.
+- **Manager.** In the list, a copy has Open, **Duplicate**, **Rename**, **Export** and **Remove** (Enter again).
+  Duplicate and Rename write the new name into the folder, the file and the profile's own name together. **Export**
+  writes the copy as `<folder>/<NAME>/<NAME>` into a folder you type, for a test run to use as its profile folder; it
+  refuses the game's own profile folder. **Profile sets** keep all the copies together under a name (Keep the copies
+  as a set), to test a mod against the same profiles again: **Bring back** makes the set's profiles the copies again
+  (what each had is kept as a backup), **Export** writes the set into a folder, **Remove** deletes it. Studio never
+  writes into the game's profile folder; putting a profile there, restoring the game's own backups, importing and
+  exporting zips stay on the launcher's Saves page.
+
+The command line has the same: `saves list`, `saves show`, `saves copy`, `saves set` (shows the change, writes it into
+the copy with `--yes`), `saves undo`, `saves fields`, `saves compare`, `saves duplicate`, `saves rename`, `saves remove`,
+`saves restore`, `saves export`, `saves sets` and `saves parts` (a car's slots and parts with the owned bit each sets) and `saves cars` (the cars a slot can take);
+`saves fields` lists which fields are verified.
+
+**How the Saves page's output is checked.** `ob_studio::saves` tests read a made-up profile into its parts, build
+drafts, apply them with a backup, undo, refuse values and a copy folder inside the game's profile folder, and compare
+the whole profile folder byte for byte before and after; `studio::saves_tests` makes a copy from the page by key, edits,
+applies and undoes, checks the Experimental labels and draws the page at the matrix sizes with the mouse, the keys and
+the pad; with the game files it picks, fits and owns a part with the keys and the pad, draws the picker at the matrix
+sizes and refuses a part the game would not find. Every profile in them is made up; `ob_studio`'s `saves_load` test
+loads an edited copy of a save the original wrote (private test set).
+
 ## Automation
 
 Ctrl+U (or `ob://<mod id>/@automation`; Go ▸ Automation, Home's list of places and Find) opens the Automation page for the open
@@ -872,6 +951,7 @@ letters are the tools' keys and typing here (the launcher keeps Q E, Space and R
 | – | Ctrl+J | Agents |
 | – | Ctrl+M | Conflicts |
 | – | Ctrl+H | Extensions |
+| – | Ctrl+F | Saves |
 | – | Ctrl+U | Automation |
 | – | Ctrl+N | New mod |
 | – (Home's card) | F1 | The tutorial's step; starts the tutorial |
