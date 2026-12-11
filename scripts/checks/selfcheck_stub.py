@@ -6,6 +6,7 @@ the adapter log line), in milliseconds and without a GPU or the game's data.
 Faults: one per line in the file `faults` next to this script (absent: none), each `KIND` or `KIND:NAME`:
   nodump:NAME|all   no frames in the dump set NAME (basename of NFSU2_BENCH_DUMP)
   imgdiff:NAME      a different pixel in the dump set NAME
+  imgflake:NAME     a different pixel in the dump set NAME on this binary's first run of it only (a flake)
   extradump         also writes a dump set `<prefix>-extra` next to the given one
   rc:NAME           exit 1 after writing everything (NAME: dump set, shot, flow or bench scene)
   noshot:NAME       --shot NAME writes no PNG
@@ -296,10 +297,15 @@ def main(a):
             d = os.path.basename(dump)
             rc |= has('rc', d)
             os.makedirs(dump, exist_ok=True)
+            flake = False
+            if has('imgflake', d):
+                mark = os.path.join(HERE, 'flaked-' + d)
+                flake = not os.path.exists(mark)
+                open(mark, 'w').close()
             if not (has('nodump', d) or 'nodump:all' in F):
                 for k in range(3):
                     px = [k * 40, 50, 60, 255]
-                    if has('imgdiff', d):
+                    if has('imgdiff', d) or flake:
                         px[2] += 1
                     png(os.path.join(dump, f'frame{k:04}.png'), px)
             if 'extradump' in F:

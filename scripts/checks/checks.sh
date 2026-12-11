@@ -157,6 +157,9 @@ if [ -z "${SKIP_BUILD:-}" ]; then
   else
     BARGS=(--bins --examples); for c in $SCOPE_TEST; do BARGS+=(-p "$c"); done
     [ "$BIN_ON" = 0 ] || BARGS+=(--features nfsu2/dev-harness)
+    # The Studio tests that record runs start the game program from the build's folder: a scoped build that leaves the
+    # game out (Studio-only change) builds it anyway, as a plain build.
+    case " $SCOPE_TEST " in *" ob-studio-gui "*) case " $SCOPE_TEST " in *" nfsu2 "*) ;; *) BARGS+=(-p nfsu2) ;; esac ;; esac
   fi
   run build "$BL" cargo build --profile "$CK_PROFILE" "${BARGS[@]}"
   say "build rc=$RC ${STEP_S[build]} s"; explain_rc build "$BL"
@@ -508,7 +511,7 @@ if [ "$SET" = full ] || [ -n "${FRESH:-}" ]; then
     run wayland 900 "$REPO/tests/launcher_wayland.sh" "$SHIP/release/overbright" "$O/wayland"
     say "wayland rc=$RC ${STEP_S[wayland]} s: $(tail -1 "$O/wayland.log" | cut -c1-200)"
     if [ $RC = 3 ]; then SKIPPED+=(wayland)
-    else [ $RC = 0 ] || { grep -E 'RESULT FAIL|^WAYLAND' "$O/wayland.log" | head -10 | tee -a "$OUT"; fail wayland; }; fi
+    else [ $RC = 0 ] || { grep -E 'RESULT FAIL|mutter: |^WAYLAND' "$O/wayland.log" | head -20 | tee -a "$OUT"; fail wayland; }; fi
   else
     say "fresh: SKIP (no Xvfb / xdotool)"; SKIPPED+=(fresh)
   fi

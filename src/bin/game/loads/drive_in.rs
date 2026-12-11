@@ -606,6 +606,10 @@ impl Game {
         let state = CarState::new(at, heading);
         let fov_offset = ob_settings::qol::fov_offset();
         let camera = chase.clone().update(&state, 0.0, fov_offset);
+        // The new world starts with no contact bursts: one the last
+        // world's physics posted and its effects never took would fire in
+        // this one, at the old spot, on the new drive's random numbers.
+        ob_assets::particles::drain();
         let mut drive = Drive {
             region: region.into(),
             world,

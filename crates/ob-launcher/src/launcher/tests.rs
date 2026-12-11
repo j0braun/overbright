@@ -3761,7 +3761,7 @@ fn studio_starts_with_the_mod_and_the_game_folder() {
     let dir = std::env::temp_dir().join(format!("ob-launcher-studio-{}", ob_core::unique_tag()));
     std::fs::create_dir_all(&dir).unwrap();
     let exe = dir.join("overbright-studio");
-    crate::testkit::write_script(&exe, "#!/bin/sh\necho \"$* root=$NFSU2_ROOT\" >> \"$(dirname \"$0\")/args\"\n");
+    crate::testkit::write_script(&exe, "#!/bin/sh\nd=${0%/*}\necho \"$* root=$NFSU2_ROOT\" >> \"$d/args\" || exit 3\n");
     // SAFETY: only Studio's start reads this variable.
     unsafe { std::env::set_var("OB_STUDIO_EXE", &exe) };
     let root = std::path::Path::new("/games/nfsu2");

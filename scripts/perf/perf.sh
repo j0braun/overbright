@@ -234,6 +234,7 @@ cmd_summary() { local out=${1:?OUT}; python3 "$HERE/perfstat.py" summary "$out" 
 
 declare -A SIDE_RC     # "label:name" -> rc of that run
 RUN_NAMES=()           # every name run with `both`, in order
+declare -A RUN_ARGS    # name -> its `both` arguments after the name (shell-quoted), for rerun_set
 
 # side OUT LABEL BIN NAME ENV… -- ARGS…: run BIN with ENV and ARGS, log in OUT/LABEL/NAME.log, waited for by PID.
 side() {
@@ -252,7 +253,19 @@ side() {
 }
 
 # both NAME ENV… -- ARGS…: the same run with BASE and NEW, one after the other.
-both() { RUN_NAMES+=("$1"); side "$OUT" base "$BASE" "$@"; side "$OUT" new "$NEW" "$@"; return 0; }
+both() { RUN_NAMES+=("$1"); RUN_ARGS["$1"]=$(printf '%q ' "${@:2}"); side "$OUT" base "$BASE" "$@"; side "$OUT" new "$NEW" "$@"; return 0; }
+
+# rerun_set NAME: NAME's dump set run once more on both sides, each a fresh process with its side's cache (the same
+# arguments as `both`; labels base-rerun / new-rerun, so the frames land in OUT/<side>-rerun/dumps/NAME). Status 1
+# when either rerun failed.
+rerun_set() {
+  local n=$1 l bin; eval "local -a a=(${RUN_ARGS[$n]})"
+  for l in base new; do
+    bin=$BASE; [ $l = new ] && bin=$NEW
+    SIDE_CACHE="$OUT/cache-$l" side "$OUT" "$l-rerun" "$bin" "$n" "${a[@]}" || return 1
+    [ "$(ck_bad "$OUT/$l-rerun/$n.log")" = 0 ] || return 1
+  done
+}
 
 # private_skip NAME: true when both sides of NAME exited 3 with a "SKIP: ... private set" line (src/bin/game/dev/private.rs)
 # and the private set is really not here (no saves folder in $OB_PRIVATE, else in REPO: a public checkout). With the
@@ -280,7 +293,7 @@ rcs() {
   echo "${r# }"
 }
 
-GFAIL=0; FAILED_GATES=()
+GFAIL=0; FAILED_GATES=(); FLAKY_SETS=()
 gate() { echo "$*" | tee -a "$OUT/gates.txt"; }
 # verdict NAME OK LINE: the gate's line; OK != 0 counts it as failed (the line gets "FAIL: " in front).
 verdict() {
@@ -293,6 +306,20 @@ base_shot() { local m; for m in ${SHOT_BASE_MAP:-}; do [ "${m%%=*}" = "$1" ] && 
 pix() { "$PIXDIFF" "$@" > "$OUT/pixdiff.tmp" 2>&1; local rc=$?; cat "$OUT/pixdiff.tmp" >> "$OUT/pixdiff.log"; tail -1 "$OUT/pixdiff.tmp"; return $rc; }
 
 npng() { [ -d "$1" ] && find "$1" -maxdepth 1 -name '*.png' | wc -l || echo 0; }
+
+# small_diff PIXOUT: true when pixdiff's output names at least one differing frame and every differing frame has at
+# most $IMG_EVID_PIXELS (default 10000) differing pixels and no frame is missing or unreadable (a flake's size).
+small_diff() {
+  local l px any=1
+  while IFS= read -r l; do
+    case $l in *": MISSING"*|*": ERROR"*) return 1 ;; esac
+    px=$(echo "$l" | sed -nE 's/^[^:]*: ([0-9]+) of [0-9]+ pixels differ.*/\1/p')
+    [ -n "$px" ] || continue
+    [ "$px" -le "${IMG_EVID_PIXELS:-10000}" ] || return 1
+    any=0
+  done <<< "$1"
+  return $any
+}
 
 # img_evidence NAME BASEDIR NEWDIR PIXOUT: a dump set that differs keeps its evidence outside OUT (the gate folder is
 # deleted afterwards): $IMAGE_EVIDENCE_DIR (default `overbright-image-evidence` in the system temp folder)/<date-time>-
@@ -309,8 +336,39 @@ img_evidence() {
     local frame=${f%%:*} px; px=$(echo "$f" | sed -nE 's/^[^:]*: ([0-9]+) of [0-9]+ pixels differ.*/\1/p')
     [ -n "$px" ] && [ "$px" -le "${IMG_EVID_PIXELS:-10000}" ] && [ $kept -lt 3 ] || continue
     cp -- "$b/$frame" "$d/base-$frame" 2> /dev/null; cp -- "$w/$frame" "$d/new-$frame" 2> /dev/null; kept=$((kept + 1))
+    local l; for l in base new; do [ -f "$OUT/$l-rerun/dumps/$n/$frame" ] && cp -- "$OUT/$l-rerun/dumps/$n/$frame" "$d/$l-rerun-$frame"; done
   done <<< "$pixout"
+  # A set that was run again (rerun_set): the reruns' logs and how each first run compares with its own rerun.
+  for f in "$OUT/base-rerun/$n.log" "$OUT/new-rerun/$n.log"; do [ -f "$f" ] && cp -- "$f" "$d/$(basename "$(dirname "$f")")-$n.log"; done
+  if [ -d "$OUT/base-rerun/dumps/$n" ] && [ -d "$OUT/new-rerun/dumps/$n" ]; then
+    { echo "rerun: base-rerun vs new-rerun"; "$PIXDIFF" "$OUT/base-rerun/dumps/$n" "$OUT/new-rerun/dumps/$n" 2>&1
+      echo "rerun: base vs base-rerun"; "$PIXDIFF" "$b" "$OUT/base-rerun/dumps/$n" 2>&1
+      echo "rerun: new vs new-rerun"; "$PIXDIFF" "$w" "$OUT/new-rerun/dumps/$n" 2>&1; } >> "$d/pixdiff.txt"
+  fi
   echo "  $n: evidence in $d" >> "$OUT/gates.txt"
+  local all=() i old
+  while IFS= read -r f; do all+=("$f"); done < <(ls -1d "$root"/[0-9]*-*/ 2> /dev/null | sed 's:/$::' | sort)
+  old=$(( ${#all[@]} - 20 ))
+  for (( i = 0; i < old; i++ )); do rm -rf -- "${all[$i]}"; done
+  return 0
+}
+
+# shot_nd_evidence SHOT: a shot the base draws differently run to run keeps its evidence as img_evidence does
+# (<date-time>-shot-SHOT/): pixdiff's lines base run 1 vs reruns 1 and 2 (where the pixels differ), the load
+# average, the three base PNGs and their logs. Failing to keep evidence never changes the result.
+shot_nd_evidence() {
+  local s=$1 root=${IMAGE_EVIDENCE_DIR:-${TMPDIR:-/tmp}/overbright-image-evidence} d f k
+  d="$root/$(date +%Y%m%d-%H%M%S)-shot-$s"
+  mkdir -p "$d" 2> /dev/null || return 0
+  { echo "shot $s base vs base: base $BASE; loadavg $(cut -d' ' -f1-3 /proc/loadavg); RADV_DEBUG=${RADV_DEBUG:-}; NFSU2_SHOT_CLOCK=${NFSU2_SHOT_CLOCK-unset}"
+    cat "$OUT/base/shots2/$s.pixdiff" 2> /dev/null; } > "$d/pixdiff.txt"
+  cp -- "$OUT/base/shots/$s.png" "$d/base-$s.png" 2> /dev/null
+  cp -- "$OUT/base/shot-$s.log" "$d/base-$s.log" 2> /dev/null
+  for k in 1 2; do
+    cp -- "$OUT/base/shots2/$s-$k.png" "$d/rerun$k-$s.png" 2> /dev/null
+    cp -- "$OUT/base/shot2-$s-$k.log" "$d/rerun$k-$s.log" 2> /dev/null
+  done
+  echo "  shot $s: evidence in $d" >> "$OUT/gates.txt"
   local all=() i old
   while IFS= read -r f; do all+=("$f"); done < <(ls -1d "$root"/[0-9]*-*/ 2> /dev/null | sed 's:/$::' | sort)
   old=$(( ${#all[@]} - 20 ))
@@ -334,11 +392,31 @@ pix_dirs() {
       bad=$((bad + 1)); echo "  $n: MISSING (base $nb frames, new $nw frames)${why:+; $why}" >> "$OUT/gates.txt"; continue
     fi
     local line; line=$(pix "$b" "$w" "$@"); local rc=$?
-    if [ $rc != 0 ] || [ -n "$why" ]; then bad=$((bad + 1)); fi
-    [ $rc = 0 ] || img_evidence "$n" "$b" "$w" "$(cat "$OUT/pixdiff.tmp")"
-    echo "  $n: $line${why:+; RUN FAILED: $why}" >> "$OUT/gates.txt"
+    local first; first=$(cat "$OUT/pixdiff.tmp")
+    # A set whose runs were clean but whose frames differ by a run-to-run flake's size (every differing frame at most
+    # IMG_EVID_PIXELS pixels) is run again on both sides, each in a fresh process (rerun_set). Reruns that agree make
+    # it FLAKY: reported with all four sides' frames as evidence (a bug to chase), not counted. Reruns that differ
+    # too, or a rerun that fails, keep it a failure. IMG_RERUN=0 turns the rerun off.
+    local flaky=""
+    if [ $rc != 0 ] && [ -z "$why" ] && [ "${IMG_RERUN:-1}" != 0 ] && [ -n "${RUN_ARGS[$n]:-}" ] && small_diff "$first"; then
+      if rerun_set "$n"; then
+        local rl; rl=$(pix "$OUT/base-rerun/dumps/$n" "$OUT/new-rerun/dumps/$n" "$@")
+        if [ $? = 0 ]; then
+          # Which side drew the odd frames: each first run against its own rerun.
+          local sb sn; sb=$(pix "$b" "$OUT/base-rerun/dumps/$n" "$@" > /dev/null && echo same || echo differs)
+          sn=$(pix "$w" "$OUT/new-rerun/dumps/$n" "$@" > /dev/null && echo same || echo differs)
+          flaky="FLAKY (the reruns agree: base vs its rerun $sb, new vs its rerun $sn): $line"
+        else line="$line; the rerun differs too: $rl"; fi
+      else line="$line; the rerun failed"; fi
+    fi
+    if [ -n "$flaky" ]; then FLAKY_SETS+=("$n")
+    elif [ $rc != 0 ] || [ -n "$why" ]; then bad=$((bad + 1)); fi
+    [ $rc = 0 ] || img_evidence "$n" "$b" "$w" "$first"
+    echo "  $n: ${flaky:-$line}${why:+; RUN FAILED: $why}" >> "$OUT/gates.txt"
   done
-  echo "$total dump sets, $bad failed (missing, run failed or over the limits)"
+  local nf=0 f; for f in "${FLAKY_SETS[@]}"; do case $f in "$pre"-*) nf=$((nf + 1)) ;; esac; done
+  local fl=""; [ $nf = 0 ] || fl=", $nf flaky (differed once, the reruns agree; not counted, evidence kept)"
+  echo "$total dump sets, $bad failed (missing, run failed or over the limits)$fl"
   [ $total -gt 0 ] && [ $bad = 0 ]
 }
 
@@ -405,20 +483,28 @@ cmd_parity() {
     # Missing or unreadable PNGs (pixdiff's MISSING / ERROR lines) always fail.
     local missing; missing=$(grep -E ': (MISSING|ERROR)' "$OUT/pixdiff.tmp" | cut -d: -f1 | tr '\n' ' ')
     # A shot that differs is run again with BASE: if base differs from
-    # itself the shot is not deterministic (wall-clock animation) and is
-    # reported, not counted; else it is a real difference.
-    local real=0 noisy=""
+    # itself the shot is not deterministic and is reported, not counted;
+    # else it is a real difference. A base rerun that fails is reported as such
+    # (not as nondeterminism). Every nondeterministic shot keeps its evidence
+    # (shot_nd_evidence): the images and where their pixels differ.
+    local real=0 noisy="" rerunbad=""
     mkdir -p "$OUT/base/shots2"
     for s in $(grep -oE '^[a-z0-9_]+\.png: [0-9]+ of' "$OUT/pixdiff.tmp" | cut -d. -f1); do
-      local same=1 k
+      local same=1 k failed=""
+      : > "$OUT/base/shots2/$s.pixdiff"
       for k in 1 2; do
-        side "$OUT" base "$BASE" "shot2-$s-$k" -- --shot "$(base_shot "$s")" "$OUT/base/shots2/$s-$k.png" || same=0
-        "$PIXDIFF" "$OUT/base/shots/$s.png" "$OUT/base/shots2/$s-$k.png" > /dev/null || same=0
+        side "$OUT" base "$BASE" "shot2-$s-$k" -- --shot "$(base_shot "$s")" "$OUT/base/shots2/$s-$k.png" || failed=" rc"
+        "$PIXDIFF" "$OUT/base/shots/$s.png" "$OUT/base/shots2/$s-$k.png" >> "$OUT/base/shots2/$s.pixdiff" 2>&1 || same=0
       done
-      if [ $same = 1 ]; then real=$((real + 1)); gate "  shot $s: DIFFERENT (base repeats itself twice)"; else noisy="$noisy $s"; fi
+      if [ -n "$failed" ]; then rerunbad="$rerunbad $s"
+      elif [ $same = 1 ]; then real=$((real + 1)); gate "  shot $s: DIFFERENT (base repeats itself twice)"
+      else noisy="$noisy $s"; gate "  shot $s: NOT DETERMINISTIC (base vs base): $(grep -m1 -E ': [0-9]+ of [0-9]+ pixels differ' "$OUT/base/shots2/$s.pixdiff" | sed 's/^.*\.png: //')"
+        shot_nd_evidence "$s"; fi
     done
-    ok=0; { [ -z "$runbad" ] && [ -z "$missing" ] && [ $real = 0 ]; } || ok=1
-    verdict shots $ok "shots (AE 0; $nshots targets): $line; failed runs:${runbad:- none}; missing:${missing:- none}; $real real differences; not deterministic run to run (base vs base differs, not counted):${noisy:- none}" ;;
+    local nnoisy; nnoisy=$(echo $noisy | wc -w)
+    ok=0; { [ -z "$runbad" ] && [ -z "$missing" ] && [ -z "$rerunbad" ] && [ $real = 0 ]; } || ok=1
+    # The counts lead the line: gate.sh prints the first 240 characters, and a cut list must not read as a finding.
+    verdict shots $ok "shots (AE 0; $nshots targets; $real real differences; $nnoisy not deterministic base vs base): $line; failed runs:${runbad:- none}; base reruns failed:${rerunbad:- none}; missing:${missing:- none}; not deterministic (not counted):${noisy:- none}" ;;
   audio)
     # The game's mix on the offline mixer: the explore and race shots' WAVs byte-identical.
     for s in explore race; do

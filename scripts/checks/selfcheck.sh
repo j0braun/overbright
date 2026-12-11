@@ -31,7 +31,7 @@ export PRESET_user="enh.stub 1"
 export PERF_BASELINES="$O/baselines"
 EOF
 export TMPDIR="$O/tmp" NFSU2_HEADLESS_ONLY=1
-unset CK_LOCAL_ENV SHOTS GATES FLOWS ENH_PRESETS RATE RATES RATE_FLOWS CONFIGS SET REPS FRAMES IGPU 2> /dev/null
+unset CK_LOCAL_ENV IMAGE_EVIDENCE_DIR RATE_EVIDENCE_DIR SHOTS GATES FLOWS ENH_PRESETS RATE RATES RATE_FLOWS CONFIGS SET REPS FRAMES IGPU 2> /dev/null
 # The caller's switches for its own run (a full check started with FRESH=1 WINE_SMOKE=1 RELEASE=1 PREV=...)
 # must not reach the cases: each case names the switches it needs.
 unset FRESH WINE_SMOKE WINE_SMOKE_SH WINE_UNBUILT RELEASE PREV NPREV LAVAPIPE SOAK FUZZ DEVPROBES SELFCHECK DET TESTS \
@@ -108,12 +108,43 @@ img_evidence_case() {
   grep -q "img-race-64x64: evidence in ${f%/}" "$O/parity-image-evidence/out/gates.txt" || { echo "gates.txt does not name the folder"; return 1; }
 }
 expect pass parity-image-evidence img_evidence_case
+# A set that differs once by a flake's size is run again on both sides (fresh processes): reruns that agree make it
+# FLAKY (reported, not counted, all four sides' frames kept); reruns that differ too keep it a failure
+# (parity-image-differs). IMG_RERUN=0 turns the rerun off: the flake fails.
+img_flaky_case() {
+  local e="$O/img-flaky-evidence"; rm -rf "$e"
+  parity parity-image-flaky "" "imgflake:img-race-64x64" IMAGE_EVIDENCE_DIR="$e" GATES=images || { echo "the gate failed"; return 1; }
+  local g="$O/parity-image-flaky/out/gates.txt"
+  grep -q '^images (Original, AE 0): 2 dump sets, 0 failed .*, 1 flaky ' "$g" || { echo "no flaky count"; cat "$g"; return 1; }
+  grep -q '^  img-race-64x64: FLAKY (the reruns agree: base vs its rerun same, new vs its rerun differs): ' "$g" || { echo "no FLAKY line"; cat "$g"; return 1; }
+  local f; f=$(ls -d "$e"/*-img-race-64x64/ 2> /dev/null | head -1); [ -n "$f" ] || { echo "no evidence folder"; return 1; }
+  for n in base-frame0000.png new-frame0000.png base-rerun-frame0000.png new-rerun-frame0000.png new-rerun-img-race-64x64.log; do
+    [ -s "$f$n" ] || { echo "missing $n"; return 1; }
+  done
+  grep -q '^rerun: new vs new-rerun' "$f/pixdiff.txt" || { echo "no rerun lines"; return 1; }
+}
+expect pass parity-image-flaky img_flaky_case
+expect fail parity-image-flaky-norerun parity parity-image-flaky-norerun "" "imgflake:img-race-64x64" IMG_RERUN=0
 expect fail parity-side-run-fails parity parity-side-run-fails "" "rc:img-explore-64x64"
 expect fail parity-base-run-fails parity parity-base-run-fails "rc:win-explore" ""
 expect fail parity-shot-panic parity parity-shot-panic "" "panic:race"
 expect fail parity-shot-missing parity parity-shot-missing "" "noshot:race"
 expect fail parity-shot-differs parity parity-shot-differs "" "shotdiff:race"
 expect fail parity-shot-rc parity parity-shot-rc "" "rc:explore"
+# A shot the base draws differently run to run is reported (counts first, so a cut line still says it), not
+# counted, and keeps its evidence: the three base images and where their pixels differ.
+shot_nd_case() {
+  local e="$O/shot-nd-evidence"; rm -rf "$e"
+  parity parity-shot-nondet "nondet:race" "shotdiff:race" IMAGE_EVIDENCE_DIR="$e" GATES=shots || { echo "the gate failed"; return 1; }
+  local g="$O/parity-shot-nondet/out/gates.txt"
+  grep -q '^shots (AE 0; 2 targets; 0 real differences; 1 not deterministic base vs base): .*not deterministic (not counted): race$' "$g" \
+    || { echo "no counted verdict line"; cat "$g"; return 1; }
+  grep -qE '^  shot race: NOT DETERMINISTIC \(base vs base\): 16 of 16 pixels differ .*bbox x 0..3 y 0..3' "$g" || { echo "no place line"; return 1; }
+  local f; f=$(ls -d "$e"/*-shot-race/ 2> /dev/null | head -1); [ -n "$f" ] || { echo "no evidence folder"; return 1; }
+  grep -q '^shot race base vs base: .*loadavg ' "$f/pixdiff.txt" || { echo "no head line"; return 1; }
+  for n in base-race.png rerun1-race.png rerun2-race.png base-race.log; do [ -s "$f$n" ] || { echo "missing $n"; return 1; }; done
+}
+expect pass parity-shot-nondet shot_nd_case
 expect fail parity-shots-empty parity parity-shots-empty "" "" GATES=shots SHOTS=
 # A target renamed since the base (scripts/checks/shot-renames.txt): the base draws it under its old name only.
 expect pass parity-shot-renamed parity parity-shot-renamed "unknown:new_name" "unknown:old_name" GATES=shots \
@@ -446,7 +477,8 @@ expect fail memsoak-panic msoak memsoak-panic panic:soak
 # ---- wine_smoke.sh: the runs' environment (--env-check, a stand-in for wine) ----------------------------------
 # Good: the windowed steps drop the inherited NFSU2_HEADLESS_ONLY (exported above, as checks.sh does), every run
 # stays on the script's own display, the headless runs set the guard themselves, the windowed runs name no sound
-# host (a check is never heard). Broken: copies of the script with
+# host themselves (not inherited from checks.sh) and every run has Wine's sound drivers off (a check is never
+# heard). Broken: copies of the script with
 # one of those taken out (each copy must differ from the script, or the case proves nothing).
 wsenv() {
   local c=$1 sedexpr=$2 d="$O/$1/s"
@@ -464,6 +496,7 @@ expect fail wineenv-window-desktop-display wsenv wineenv-window-desktop-display 
 expect fail wineenv-window-wayland wsenv wineenv-window-wayland '/^  env -u WAYLAND_DISPLAY/s/-u WAYLAND_DISPLAY //'
 expect fail wineenv-headless-unguarded wsenv wineenv-headless-unguarded '/^  W "\${WENV\[@\]}"/s/ NFSU2_HEADLESS_ONLY=1//'
 expect fail wineenv-window-heard wsenv wineenv-window-heard '/^  env -u WAYLAND_DISPLAY/s/ NFSU2_AUDIO_HOST=none//'
+expect fail wineenv-wine-sound-driver wsenv wineenv-wine-sound-driver '/WINEDLLOVERRIDES=/s/winepulse\.drv=;//'
 # rc 137 from Wine after the program's own exit counts as its status (the note), a kill before it does not.
 expect fail wineenv-exit-note-ignored wsenv wineenv-exit-note-ignored '/REAPED+=/s/ RC=\$st;//'
 expect fail wineenv-exit-note-any wsenv wineenv-exit-note-any '/^  if \[ \$RC = 137 \]; then/a\    RC=0'
