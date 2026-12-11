@@ -78,6 +78,33 @@ pub const FX: volume_fx::Look = volume_fx::Look {
 /// An underglow light's reach (m).
 pub const NEON_RADIUS: f32 = 2.8;
 
+/// The band (m) inside the grid's faces over which the volumetric smoke
+/// hands over to the far-field billboards (wider than a billow's radius,
+/// so no puff is cut at a face).
+pub const BAND: f32 = 6.0;
+
+/// The volumetric grid's box this frame (min, max corner; the smoke's
+/// budget, [`volume_fx::grid_origin`]: it follows the eye). The smoke
+/// beyond it (the grid reaches about 10 m behind and 54 m ahead) is drawn
+/// as the Cinematic billboards, so the draw distance is the native
+/// emitters' range, as with Ultra.
+pub fn grid_box(eye: Vec3, forward: Vec3) -> (Vec3, Vec3) {
+    let b = volume_fx::BUDGET_HIGH;
+    let lo = volume_fx::grid_origin(b, eye, forward);
+    (lo, lo + Vec3::new(b.dims[0] as f32, b.dims[1] as f32, b.dims[2] as f32) * b.voxel)
+}
+
+/// The volume's share of a puff at `p` (0 outside the box or at its
+/// faces, 1 from [`BAND`] inside, 1 m above its floor); the billboards
+/// draw 1 − this. Mirrors smoke_volume.wgsl / cinematic_common.wgsl
+/// `inside_weight`.
+pub fn inside_weight(p: Vec3, lo: Vec3, hi: Vec3) -> f32 {
+    // (The floor's band is 1 m: the road smoke sits a few metres above it.)
+    let d = (p - lo).min(hi - p);
+    let x = (d.x.min(d.y).min(hi.z - p.z).min((p.z - lo.z) * BAND) / BAND).clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
 /// `NFSU2_SMOKE3_LOOK=k=v,…` overrides [`LOOK`]'s fields by name (tuning
 /// and comparisons only).
 pub fn look() -> Look {
@@ -184,6 +211,8 @@ struct SmokeUniform {
     counts: [u32; 4],
     look2: [f32; 4],
     look: [f32; 4],
+    grid_lo: [f32; 4],
+    grid_hi: [f32; 4],
 }
 
 /// The renderer and the puff → particle pass.
@@ -193,11 +222,19 @@ pub struct SmokeVolume {
     uniform: wgpu::Buffer,
     group: wgpu::BindGroup,
     convert: wgpu::ComputePipeline,
+    /// The billows' life against the native particle's (`Params::linger`).
+    linger: f32,
 }
 
 impl SmokeVolume {
     /// Over the Cinematic pool and its tables (`pool`, `descs`, `colors`).
-    pub fn new(gpu: &Gpu, pool: &wgpu::Buffer, descs: &wgpu::Buffer, colors: &wgpu::Buffer) -> SmokeVolume {
+    pub fn new(
+        gpu: &Gpu,
+        pool: &wgpu::Buffer,
+        descs: &wgpu::Buffer,
+        colors: &wgpu::Buffer,
+        linger: f32,
+    ) -> SmokeVolume {
         let look = look();
         let fx = VolumeFx::new(gpu, volume_fx::BUDGET_HIGH, look.fx);
         let device = &gpu.device;
@@ -264,7 +301,7 @@ impl SmokeVolume {
             compilation_options: Default::default(),
             cache: gpu.disk_pipeline_cache(),
         });
-        SmokeVolume { fx, look, uniform, group, convert }
+        SmokeVolume { fx, look, uniform, group, convert, linger }
     }
 
     pub fn look(&self) -> &Look {
@@ -288,6 +325,7 @@ impl SmokeVolume {
     ) {
         let puffs = puffs.min(self.fx.budget().particles);
         let l = self.look;
+        let (lo, hi) = grid_box(view.eye, view.forward);
         gpu.queue.write_buffer(
             &self.uniform,
             0,
@@ -295,6 +333,8 @@ impl SmokeVolume {
                 counts: [puffs, 0, 0, 0],
                 look2: [l.haze, l.evaporate, l.tint.clamp(0.0, 1.0), l.spread.max(0.0)],
                 look: [l.opacity, l.size, l.steam, l.grey],
+                grid_lo: lo.extend(BAND).to_array(),
+                grid_hi: hi.extend(self.linger).to_array(),
             }),
         );
         if puffs > 0 {
@@ -363,6 +403,44 @@ mod tests {
         // Further scene lights come first, kept as given.
         let extra = scene_lights(&[], &[], &[], &[(Vec3::X, 4.0, Vec3::new(0.0, 0.0, 2.0))], Vec3::ZERO, true, &LOOK);
         assert_eq!(extra.points, vec![(Vec3::X, 4.0, Vec3::new(0.0, 0.0, 2.0))]);
+    }
+
+    /// The volume and the far-field billboards share each puff: all of it
+    /// to the volume deep inside the grid, none outside, a smooth hand-over
+    /// across the band (no seam, no pop as the grid follows the eye).
+    #[test]
+    fn far_field_hand_over() {
+        let eye = Vec3::new(100.0, -40.0, 3.0);
+        let fwd = Vec3::X;
+        let (lo, hi) = grid_box(eye, fwd);
+        // The grid alone ends a few tens of metres ahead: Ultra's billboards
+        // reach the native emitters' range (150–200 m).
+        assert!(hi.x - eye.x < 60.0 && eye.x - lo.x < 15.0, "{lo} {hi}");
+        let w = |p: Vec3| inside_weight(p, lo, hi);
+        assert_eq!(w(eye + Vec3::new(20.0, 0.0, -2.0)), 1.0);
+        assert_eq!(w(eye + Vec3::new(120.0, 0.0, -2.0)), 0.0);
+        assert_eq!(w(Vec3::new(hi.x, eye.y, eye.z)), 0.0);
+        // Road smoke a few metres under the eye stays in the volume.
+        assert_eq!(w(eye + Vec3::new(20.0, 0.0, -4.5)), 1.0);
+        assert_eq!(w(Vec3::new(eye.x + 20.0, eye.y, lo.z)), 0.0);
+        // Continuous across the band, toward the far face.
+        let mut last = 1.0;
+        let mut x = eye.x + 20.0;
+        while x < hi.x + 5.0 {
+            let v = w(Vec3::new(x, eye.y, eye.z - 2.0));
+            assert!(v <= last + 1e-6 && last - v < 0.05, "{x}: {last} -> {v}");
+            last = v;
+            x += 0.1;
+        }
+        assert_eq!(last, 0.0);
+        // The shaders mirror it.
+        for src in [
+            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/render/smoke_volume.wgsl")),
+            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/render/shaders/enh/volumes/smoke/cinematic_common.wgsl")),
+        ] {
+            assert!(src.contains("fn inside_weight(p: vec3<f32>, lo: vec4<f32>, hi: vec3<f32>) -> f32"));
+            assert!(src.contains("let m = min(min(d.x, d.y), min(hi.z - p.z, (p.z - lo.z) * lo.w));"));
+        }
     }
 
     #[test]

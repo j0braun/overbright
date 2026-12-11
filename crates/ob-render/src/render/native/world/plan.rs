@@ -374,6 +374,7 @@ impl WorldRenderer {
                     time: params.time,
                     set: params.sky.set,
                     morph: params.sky.morph,
+                    clouds: self.sky_clouds.current(),
                 },
                 scene_mode.target(self.scene_format),
                 scene_mode.samples,

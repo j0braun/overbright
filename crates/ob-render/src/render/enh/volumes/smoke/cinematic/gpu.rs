@@ -312,7 +312,7 @@ impl GpuSmoke2 {
         };
         let full_layouts = [full_layout(false), full_layout(true)];
         let volume =
-            (!billboards()).then(|| crate::render::smoke_volume::SmokeVolume::new(gpu, &pool, &descs, &colors));
+            (!billboards()).then(|| crate::render::smoke_volume::SmokeVolume::new(gpu, &pool, &descs, &colors, params.linger));
         GpuSmoke2 {
             params,
             pool,
@@ -490,7 +490,17 @@ impl GpuSmoke2 {
             lamps: [[0.0; 4]; 2 * MAX_LAMPS],
             spots: [[0.0; 4]; 3 * MAX_SPOTS],
             points: [[0.0; 4]; 2 * MAX_POINTS],
+            grid_lo: [0.0; 4],
+            grid_hi: [0.0; 4],
+            far: [FAR_LIGHT, FAR_OPACITY, 0.0, 0.0],
         };
+        // With the volume on, the billboards draw the far field only (the
+        // smoke outside the volume's grid: the same draw distance as Ultra).
+        if self.volume.is_some() {
+            let (lo, hi) = crate::render::smoke_volume::grid_box(eye, fwd);
+            u.grid_lo = lo.extend(crate::render::smoke_volume::BAND).to_array();
+            u.grid_hi = hi.extend(1.0).to_array();
+        }
         let mut n = 0;
         for (p, r, c) in view.lamps.iter().take(self.params.lamps.min(MAX_LAMPS)) {
             u.lamps[n * 2] = (*p - eye).extend(*r).to_array();
@@ -656,10 +666,10 @@ impl GpuSmoke2 {
         if self.written == 0 {
             return;
         }
-        // The volumetric look (volume_fx) instead of the billboards.
+        // The volumetric look (volume_fx) near the eye; the billboards below
+        // then draw only the smoke outside its grid (the far field).
         if let Some(v) = self.volume.as_ref() {
             v.draw(gpu, encoder, target, format, samples, depth, depth_samples, viewport);
-            return;
         }
         let ms = depth_samples > 1;
         let ext = depth.texture().size();

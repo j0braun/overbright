@@ -58,6 +58,33 @@ mod tests {
         assert!(CINEMATIC.billows + 1 < u.children && CINEMATIC.size > u.size);
     }
 
+    /// The timing follows the original's road smoke (docs/notes/graphics/smoke.md
+    /// "Cinematic smoke timing against the original"): a billow's opacity
+    /// runs the native colour curve over the native life (both shaders
+    /// read it at `tn`), it lives only a short tail beyond it, and the
+    /// haze's curve spans 1.25 native lives.
+    #[test]
+    fn native_timing() {
+        let p = CINEMATIC;
+        assert!(p.linger >= 1.0 && p.linger <= 1.25, "{}", p.linger);
+        assert!(p.haze_life <= 1.75 && p.size <= 0.6 && p.growth <= 0.15 && p.haze_size <= 1.0);
+        // The far field toned to the volume (no brighter step at the grid).
+        assert!(FAR_LIGHT < 1.0 && FAR_OPACITY < 1.0 && FAR_LIGHT > 0.5 && FAR_OPACITY > 0.3);
+        let colour = p.haze_life / 1.25;
+        for src in [
+            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/render/smoke_volume.wgsl")),
+            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/render/shaders/enh/volumes/smoke/cinematic_common.wgsl")),
+        ] {
+            assert!(src.contains(&format!("const HAZE_COLOUR: f32 = {colour:.2};")), "HAZE_COLOUR = {colour:.2}");
+        }
+        for src in [
+            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/render/smoke_volume.wgsl")),
+            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/render/shaders/enh/volumes/smoke/cinematic_draw.wgsl")),
+        ] {
+            assert!(src.contains("min(select(tn, t * HAZE_COLOUR, haze), 1.0)"), "the colour curve on the native life");
+        }
+    }
+
     #[test]
     fn reduced_resolution() {
         if crate::render::debug_env::nfsu2_smoke2_div_set() {

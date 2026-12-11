@@ -103,6 +103,66 @@ mod tests {
         }
     }
 
+    /// Rain coming in (the weather's amount 0 → 1 within about a second,
+    /// as 0x61F130 ramps it): the clouds build up over some 20 s on the
+    /// tick, and the layer never jumps (the drift moves by the wind × the
+    /// tick, whatever the rain; before, speed × clock threw it kilometres).
+    #[test]
+    fn clouds_build_up_smoothly_on_the_tick() {
+        let dt = 1.0 / 60.0;
+        let mut c = CloudState::default();
+        let mut t = 300.0f32;
+        // The first tick: the rain as it is, the dry sky's old drift.
+        let first = c.step(t, 0.0, dt);
+        assert_eq!(first, Clouds { rain: 0.0, drift: cloud_wind(0.0) * t });
+        let mut weather = 0.0f32;
+        let mut last = first;
+        let mut reached = None;
+        for i in 1..(60 * 40) {
+            t += dt;
+            weather += (1.0 - weather) * dt; // the native 1 s ramp
+            let now = c.step(t, weather, dt);
+            let moved = (now.drift - last.drift).length();
+            assert!(moved <= cloud_wind(1.0).length() * dt * 1.001, "tick {i}: the layer jumped {moved} m");
+            assert!(now.rain >= last.rain && now.rain - last.rain < 0.003, "tick {i}: {} -> {}", last.rain, now.rain);
+            if reached.is_none() && now.rain > 0.9 {
+                reached = Some(i as f32 * dt);
+            }
+            last = now;
+        }
+        let reached = reached.expect("the rain look arrives");
+        assert!((15.0..25.0).contains(&reached), "90 % after {reached} s");
+        // Back to dry the same way, then a clock jump (a load) starts afresh.
+        let dry = c.step(t + 0.5, 0.0, 0.5);
+        assert!(dry.rain > 0.9);
+        assert_eq!(c.step(10.0, 0.0, dt), Clouds { rain: 0.0, drift: cloud_wind(0.0) * 10.0 });
+        c.reset();
+        assert_eq!(c.current(), None);
+    }
+
+    /// The same ticks give the same clouds however they are grouped into
+    /// frames (the state is stepped per tick, never per frame).
+    #[test]
+    fn clouds_are_rate_independent() {
+        let run = |frame_ticks: usize| {
+            let mut c = CloudState::default();
+            let mut seen = Vec::new();
+            for i in 0..600u32 {
+                let t = 50.0 + i as f32 / 60.0;
+                let rain = if i > 100 { 1.0 } else { 0.0 };
+                let k = c.step(t, rain, 1.0 / 60.0);
+                if (i as usize + 1) % frame_ticks == 0 {
+                    seen.push((i, k));
+                }
+            }
+            seen
+        };
+        let (a, b) = (run(1), run(4));
+        for (i, k) in &b {
+            assert_eq!(a[*i as usize].1, *k, "tick {i}");
+        }
+    }
+
     #[test]
     fn off_by_default() {
         assert!(!enabled(&crate::render::RenderOptions::in_force()), "Original by default");

@@ -483,7 +483,9 @@ fn gpu_particles_text_is_the_old_file() {
 #[test]
 fn smoke_cinematic_text_is_the_old_file() {
     // Re-pinned for a comment-only change (the docs pages' new paths): was 21_392, 0x4815_1d6c_317c_e77e.
-    assert_old_text(ShaderId::SmokeCinematic, 21_461, 0xfe7b_e841_df69_eaf1);
+    // Re-pinned for code changes (the Cinematic smoke's native timing and far field, then the far
+    // field's gains): was 21_461, 0xfe7b_e841_df69_eaf1.
+    assert_old_text(ShaderId::SmokeCinematic, 23_403, 0x6ff0_87d8_ef16_13bf);
 }
 
 #[test]
