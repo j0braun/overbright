@@ -421,6 +421,11 @@ impl Weather {
         self.covers = covers;
     }
 
+    /// The cover zones as loaded (kind 5, then 6).
+    pub fn covers(&self) -> impl Iterator<Item = &Trigger> {
+        self.covers.iter().flatten()
+    }
+
     /// Whether a place lies under one of the loaded cover zones (a kind 5
     /// or 6 route trigger holding it, higher than it): `update_cover`'s
     /// test for the car's place, without the chained search.

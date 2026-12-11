@@ -10,6 +10,14 @@ struct MaskOut {
     @location(2) tint: vec4<f32>,
 };
 
+// How far a cover zone keeps the road dry, as the mask's tint.a holds it: under
+// the overlays' 0.5 (ssr.wgsl `road_dry`). Stored smoothly, not in steps: the
+// mask's two forms work it out in different modules, and a step would turn
+// their last bit's difference into a visible one.
+fn mask_cover(cover: f32) -> f32 {
+    return cover * 0.4;
+}
+
 fn wet_mask(in: VertexOut, alpha_test: bool) -> MaskOut {
     let n = cross(dpdx(in.world_position), dpdy(in.world_position));
     #if LAMPS
@@ -30,7 +38,7 @@ fn wet_mask(in: VertexOut, alpha_test: bool) -> MaskOut {
     }
     let wet = wet_surface(in, screen, n, ndotv, r0.a);
     let depth = dot(in.world_position - frame.camera.xyz, frame.forward.xyz);
-    return MaskOut(vec4<f32>(wet.reflected, wet.weight * in.fog), vec4<f32>(wet.normal.xy, wet.rough, depth), vec4<f32>(1.0, 1.0, 1.0, 0.0));
+    return MaskOut(vec4<f32>(wet.reflected, wet.weight * in.fog), vec4<f32>(wet.normal.xy, wet.rough, depth), vec4<f32>(1.0, 1.0, 1.0, mask_cover(wet.cover)));
 }
 
 @fragment
@@ -270,6 +278,14 @@ struct MaskKind {
     @location(2) tint: vec4<f32>,
 };
 
+fn mask_kind(in: VertexOut) -> MaskKind {
+    var cover = 0.0;
+    if frame.wet.x > 0.5 {
+        cover = wet_cover(in.world_position);
+    }
+    return MaskKind(vec4<f32>(1.0, 1.0, 1.0, mask_cover(cover)));
+}
+
 @fragment
 #if !MULTIVIEW
 fn fs_wet_mask_kind(in: VertexOut) -> MaskKind {
@@ -277,7 +293,7 @@ fn fs_wet_mask_kind(in: VertexOut) -> MaskKind {
 fn fs_wet_mask_kind(in: VertexOut, @builtin(view_index) view_index: u32) -> MaskKind {
     frame = frames[view_index];
 #endif
-    return MaskKind(vec4<f32>(1.0, 1.0, 1.0, 0.0));
+    return mask_kind(in);
 }
 
 @fragment
@@ -291,7 +307,7 @@ fn fs_wet_mask_kind_alpha_test(in: VertexOut, @builtin(view_index) view_index: u
     if r0.a <= ALPHA_REF {
         discard;
     }
-    return MaskKind(vec4<f32>(1.0, 1.0, 1.0, 0.0));
+    return mask_kind(in);
 }
 
 // Then the road the main view hides (under the cars, behind a wall): its term and surface as `wet_mask` works

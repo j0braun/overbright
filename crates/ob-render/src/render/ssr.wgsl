@@ -213,6 +213,27 @@ fn mask_rough(surface: vec4<f32>) -> f32 {
     return fract(surface.z);
 }
 
+// How dry the road at a mask texel is: all of it on a dry frame, else as far
+// as a cover zone keeps the rain off it (the mask's tint.a at `m`, under the
+// overlays' 0.5; world_masks.wgsl `mask_cover`).
+fn road_dry(m: vec2<i32>) -> f32 {
+    if p.fog_color.w < 0.5 {
+        return 1.0;
+    }
+    return min(textureLoad(tint_tex, m, 0).a * 2.501, 1.0);
+}
+
+// The factor that holds a dry road's reflection `colour` to the luminance of
+// its own term (1 on a wet road).
+fn dry_hold(colour: vec3<f32>, term: vec3<f32>, dry: f32) -> f32 {
+    let lp = dot(term, vec3<f32>(0.299, 0.587, 0.114));
+    let lc = dot(colour, vec3<f32>(0.299, 0.587, 0.114));
+    return mix(1.0, min(1.0, lp / max(lc, 1e-5)), dry);
+}
+
+// The dryness of the road the trace is at (set by its head).
+var<private> g_dry: f32 = 0.0;
+
 fn mask_normal(surface: vec4<f32>) -> vec3<f32> {
     let z = sqrt(max(1.0 - dot(surface.xy, surface.xy), 0.0));
     return vec3<f32>(surface.xy, select(z, -z, surface.z >= 2.0));
@@ -285,6 +306,10 @@ fn fs_trace(@builtin(position) frag_in: vec4<f32>) -> @location(0) vec4<f32> {
     let term = textureLoad(term_tex, m, 0);
     let surface = textureLoad(surface_tex, m, 0);
     let car = is_car(surface.z);
+    g_dry = 0.0;
+    if !car {
+        g_dry = road_dry(m);
+    }
     let z = surface.w;
     if term.a <= 0.002 || z <= 0.0 {
         return vec4<f32>(0.0);
@@ -427,7 +452,6 @@ fn fs_trace(@builtin(position) frag_in: vec4<f32>) -> @location(0) vec4<f32> {
     }
     let at = (s0 + dir * t) / size;
     let edge = smoothstep(0.0, 0.07, min(min(at.x, 1.0 - at.x), min(at.y, 1.0 - at.y)));
-    let travel = 1.0 - smoothstep(0.7, 1.0, t / dist);
     let facing = smoothstep(-0.4, -0.05, r.z);
     var colour = textureSampleLevel(color_tex, samp, at, 0.0).rgb;
     let hit_z = 1.0 / mix(iz0, iz1, t / dist);
@@ -444,6 +468,12 @@ fn fs_trace(@builtin(position) frag_in: vec4<f32>) -> @location(0) vec4<f32> {
     let hn = vec2<f32>(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0);
     let hit_p = vec3<f32>(hn.x / p.proj.x * hit_z, hn.y / p.proj.y * hit_z, hit_z);
     let path = length(hit_p - origin);
+    // Faded toward the ray's reach by the distance travelled (as the traced
+    // rays are, rt.wgsl): t / dist is the share of the ray's line on screen,
+    // which perspective compresses (a ray from 5 m away was at 0.7 of it by
+    // 16 m of its 150 m, so the road's reflection of anything past a few
+    // metres faded out).
+    let travel = 1.0 - smoothstep(0.7, 1.0, path / reach);
     if p.up.w > 0.5 && !near_car {
         // The glow sprites there, as the streak buffer adds them. Not on a
         // car (docs/notes/graphics/car-look.md "Chrome trunk flicker and dry-road reflection strength"): the sprites over a car are its
@@ -454,16 +484,14 @@ fn fs_trace(@builtin(position) frag_in: vec4<f32>) -> @location(0) vec4<f32> {
         // streaks behind the car. The world's lamp glows are further off.
         colour += min(textureSampleLevel(glow_tex, samp, at, 0.0).rgb * GLOW_STEADY, vec3<f32>(1.0)) * smoothstep(2.0, 4.0, path);
     }
-    if !car && !hit_car && p.fog_color.w < 0.5 {
+    if !car && !hit_car && g_dry > 0.0 {
         // A dry road (docs/notes/graphics/car-look.md "Chrome trunk flicker and dry-road reflection strength"): the native road shows its
         // planar capture at the texture's authored strength, rain or not.
         // The traced scene is brighter than that capture (1.24–1.48× the
         // native reflection's mean in explore / race start / night), so it
         // is held to the planar term's luminance here; darker detail, and
         // the cars it hits (not in the native capture), stay as traced.
-        let lp = dot(term.rgb, vec3<f32>(0.299, 0.587, 0.114));
-        let lc = dot(colour, vec3<f32>(0.299, 0.587, 0.114));
-        colour = colour * min(1.0, lp / max(lc, 1e-5));
+        colour = colour * dry_hold(colour, term.rgb, g_dry);
     }
     if car && p.fog.w > 0.5 {
         // A car's reflection: the cube it replaces is fogged by the

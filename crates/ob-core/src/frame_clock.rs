@@ -146,6 +146,21 @@ pub const RACE: Rate = Rate { update: UPDATE, period: UNITS / 60, raw: RAW_60, l
 /// one native frame; the second catches up a frame that came late).
 pub const SCENE: Rate = Rate { update: 1.0 / 30.0, period: UNITS / 30, raw: RAW_30, limit: 1.0 / 30.0, cap: 2 };
 
+impl Rate {
+    /// The shortest dt a tick at this rate hands the game (whole 1/1800 s
+    /// ticks, as [`FrameClock::frame_limited`] makes them): the limiter's
+    /// period where there is one (SCENE: 60 ticks), else one tick under the
+    /// period (RACE: the 29 of 30, 29, 31).
+    pub fn least_dt(&self) -> f32 {
+        let ticks = if self.limit > 0.0 {
+            (f64::from(self.limit) * 1800.0 + 0.5).floor()
+        } else {
+            (self.update * 1800.0).round() - 1.0
+        };
+        ticks as f32 * (1.0f32 / 1800.0)
+    }
+}
+
 /// One drawn frame's catch-up loop ([`TickClock::begin`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FrameTicks {

@@ -160,10 +160,13 @@ impl Game {
                 // A dialog is pushed over the screen it asks from (its last
                 // outcome, No / Cancel / OK): the music goes on as there, so
                 // opening and answering it changes no song.
+                // A photo shoot's save question is over the showcase, which
+                // is over the running city (below).
                 if let Menu::Dialog(_, back) = m
                     && let Some(under) = back.last()
                 {
                     return match under {
+                        Mode::Menu(Menu::LotDeal(LotDeal::Resume(false))) => self.music_context_of(&Mode::Explore),
                         Mode::Menu(Menu::Dialog(..)) => MusicContext::FrontEnd,
                         _ => self.music_context_of(under),
                     };
@@ -173,13 +176,16 @@ impl Game {
                 // 0x5783E0 → 0x486B30, sets 1), so the game's song goes
                 // on: the post-race chain (Event Results, UI_PostRaceReward,
                 // UI_SponsorPopup and the sponsorship screen after it, all
-                // in the race's flow) and the status screen (flow mode
-                // 0x13, which 0x4810F0 does not hold).
+                // in the race's flow), the status screen (flow mode
+                // 0x13, which 0x4810F0 does not hold) and a special event's
+                // offer, retry and showcase (observed: one song from the
+                // engage through the showcase and its save question).
                 let over_game = matches!(
                     m,
                     Menu::Engage(_)
                         | Menu::ShopEngage(_)
                         | Menu::Challenge(_)
+                        | Menu::Showcase(_)
                         | Menu::Results(..)
                         | Menu::Stats(_)
                         | Menu::Reward(_)
@@ -188,7 +194,8 @@ impl Game {
                         | Menu::SmsMailbox(_)
                         | Menu::SmsViewer(_)
                         | Menu::Icons(_, MenuKind::PostRace)
-                ) || (matches!(m, Menu::Icons(_, MenuKind::Sponsor)) && self.sim.drive.is_some());
+                ) || (matches!(m, Menu::Icons(_, MenuKind::Sponsor)) && self.sim.drive.is_some())
+                    || matches!(m, Menu::McMessage(_, acts) if matches!(acts[..], [McAct::Continue(AfterSave::Roam)]));
                 if scene && (paused || over_game) {
                     MusicContext::Stopped
                 } else if paused {

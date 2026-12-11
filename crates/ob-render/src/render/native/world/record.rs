@@ -1348,6 +1348,10 @@ pub fn warm_scene_programs(gpu: &Gpu, format: wgpu::TextureFormat, samples: u32,
     if opts.wet_interaction != 0 {
         drop(crate::render::wet_road::WetRoad::new(gpu, opts.wet_interaction));
     }
+    // Wet Roads' cover map's pass (drawn on the first wet frame).
+    if opts.wet_roads || opts.wet_interaction != 0 {
+        crate::render::wet_road::warm_cover(gpu);
+    }
     if mode.modern == 2 {
         rt_shadow::RtShadow::new(gpu).warm(gpu, mode.samples > 1);
     }

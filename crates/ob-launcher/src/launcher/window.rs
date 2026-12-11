@@ -984,7 +984,10 @@ impl Run<'_> {
                 let others: Vec<_> = g
                     .gamepads()
                     .filter(|(_, p)| p.is_connected())
-                    .map(|(id, p)| (usize::from(id), p.vendor_id().unwrap_or(0), p.product_id().unwrap_or(0)))
+                    .map(|(id, p)| {
+                        let (vid, pid) = (p.vendor_id().unwrap_or(0), p.product_id().unwrap_or(0));
+                        ob_sim::pad::xinput::OtherPad::new(usize::from(id), vid, pid, p.uuid())
+                    })
                     .collect();
                 hidden = x.hidden(&others);
             }

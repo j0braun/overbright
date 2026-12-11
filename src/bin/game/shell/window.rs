@@ -639,6 +639,10 @@ impl ApplicationHandler for Game {
                 self.pacing.focused = f;
                 ob_core::diag::events::set_shown(f, self.pacing.occluded);
                 crate::shell::support::modifiers(false);
+                // (The keys already down at a new focus came before it.)
+                if !f {
+                    self.platform.pairs.clear();
+                }
                 self.input_now(InputEvent::Focus(f));
             }
             WindowEvent::Occluded(o) => {
@@ -681,9 +685,13 @@ impl ApplicationHandler for Game {
                 self.input_now(InputEvent::Alt(m.state().alt_key()));
             }
             // The system's made-up presses and releases at a focus change
-            // (X11) are not the player's: the focus lets every key go and
-            // the modifiers come with `ModifiersChanged`.
-            WindowEvent::KeyboardInput { is_synthetic: true, .. } => {}
+            // (X11, Windows) are not the player's: the focus lets every key
+            // go and the modifiers come with `ModifiersChanged`.
+            WindowEvent::KeyboardInput { event, is_synthetic: true, .. } => {
+                if let (PhysicalKey::Code(code), ElementState::Pressed) = (event.physical_key, event.state) {
+                    self.platform.pairs.already_down(code);
+                }
+            }
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     // Ctrl+F8: the recent events to the log and a support
@@ -693,15 +701,18 @@ impl ApplicationHandler for Game {
                     if event.state == ElementState::Pressed && !event.repeat {
                         self.loads.waits.key();
                     }
-                    let e = match event.state {
-                        ElementState::Pressed => InputEvent::KeyDown {
-                            code,
-                            text: event.text.as_ref().map(|t| t.to_string()),
-                            repeat: event.repeat,
-                        },
-                        ElementState::Released => InputEvent::KeyUp(code),
+                    if event.state == ElementState::Pressed && !event.repeat {
+                        use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
+                        learn(&mut self.platform.key_labels, code, &event.key_without_modifiers());
+                    }
+                    let edge = match event.state {
+                        ElementState::Pressed => Edge::Press { repeat: event.repeat },
+                        ElementState::Released => Edge::Release,
                     };
-                    self.input_now(e);
+                    let text = event.text.as_ref().map(|t| t.to_string());
+                    if let Some(e) = self.platform.pairs.window(code, edge) {
+                        self.input_now(e.event(code, text));
+                    }
                 }
             }
             WindowEvent::CursorMoved { .. } | WindowEvent::MouseInput { .. } | WindowEvent::MouseWheel { .. } => {
@@ -734,6 +745,17 @@ impl ApplicationHandler for Game {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// The raw keyboard's events, for what Windows' window messages leave
+    /// out (`input::pairs`).
+    fn device_event(&mut self, _: &ActiveEventLoop, _: winit::event::DeviceId, event: winit::event::DeviceEvent) {
+        if let winit::event::DeviceEvent::Key(key) = event
+            && let PhysicalKey::Code(code) = key.physical_key
+            && let Some(e) = self.platform.pairs.raw(code, key.state == ElementState::Pressed)
+        {
+            self.input_now(e.event(code, None));
         }
     }
 
@@ -773,6 +795,11 @@ pub(crate) struct Platform {
     pub(crate) keys: HashSet<KeyCode>,
     /// The system's Alt modifier (`InputEvent::Alt`), for Alt+Enter.
     pub(crate) alt: bool,
+    /// The left and right Shift, Ctrl and Alt keys (`input::pairs`).
+    pub(crate) pairs: crate::input::Pairs,
+    /// What the layout prints on the keys pressed so far, by their names
+    /// in the settings (`input::keys::learn`).
+    pub(crate) key_labels: std::collections::BTreeMap<String, String>,
     pub(crate) window: Option<WindowState>,
     /// The quit question was answered Quit Game: the event loop ends.
     pub(crate) quit_app: bool,
@@ -814,6 +841,8 @@ impl Platform {
         Platform {
             keys: HashSet::new(),
             alt: false,
+            pairs: Default::default(),
+            key_labels: Default::default(),
             window: None,
             quit_app: false,
             perf_overlay,

@@ -439,7 +439,10 @@ fn world_text_is_the_old_file() {
     // writes as invalid Vulkan SPIR-V; the native entry points unchanged): was 137_568, 0xaa2c_efe2_d293_1f1b.
     // Re-pinned for LOD Fade's MSAA forms (`*_fade_ms`: the per-sample mask kept with MSAA, the discard only at
     // 1 sample): was 138_301, 0xd7d6_7130_ecaa_583e.
-    assert_old_text(ShaderId::World, 142_987, 0xabe3_d30d_c789_ea72);
+    // Re-pinned for the road kept dry under the cover zones (`wet_cover` in `wet_road_world.wgsl`; its readers in
+    // `world_wet.wgsl`, `world_masks.wgsl` and `modern.wgsl`, all inside wet branches; the native entry points
+    // unchanged): was 142_987, 0xabe3_d30d_c789_ea72.
+    assert_old_text(ShaderId::World, 144_425, 0x66e0_5a8a_d8a8_df6b);
 }
 
 #[test]

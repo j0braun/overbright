@@ -207,6 +207,9 @@ pub(crate) struct FramePoses {
     /// The motion blur's motion from the ticks (None: from the last drawn
     /// frame; `Game::frame_blur`).
     pub(crate) blur: Option<ob_render::render::blur_dof::TickMotion>,
+    /// The menus' and the HUD's layout time as drawn (`Game::fe_draw_ms`;
+    /// None: the tick's, `Game::now`: a still).
+    pub(crate) fe_now: Option<f32>,
 }
 
 impl FramePoses {
@@ -242,6 +245,7 @@ impl FramePoses {
             garage: None,
             stepped: None,
             blur: None,
+            fe_now: None,
         }
     }
 
@@ -431,8 +435,10 @@ impl Game {
                 (None, None) => true,
                 _ => false,
             }
-            && cur.crowd.map(f32::to_bits) == self.scenes.crowd.as_ref().map(|c| c.frame.to_bits())
-            && cur.mover == self.view_history_key();
+            && cur.crowd.map(f32::to_bits) == self.scenes.crowd.as_ref().map(|c| c.frame.to_bits());
+        // The same drive as S_n's (read before the copy below renews it).
+        let same_drive = cur.drive_key == self.sim.drive.as_ref().map_or(0, |d| d.car_id.key());
+        same &= same_drive || cur.mover == self.view_history_key();
         // The drawn objects (particles, rain, placements, photo
         // rig, rollers) always: a copy as cheap as comparing them.
         let mut ring = std::mem::take(&mut self.interp);
@@ -451,7 +457,15 @@ impl Game {
             s.poses.push(CarPose::drawn(c));
         });
         s.camera = self.sim.drive.as_ref().map(|d| d.camera);
-        s.mover = self.view_history_key();
+        // Within one drive the mover stays S_n's: a new view set outside
+        // the ticks (the Camera button) is a cut at the next tick, which
+        // draws the new view at once, as the original's next update does;
+        // refreshed here it would be blended from the old view's camera
+        // over that tick. A new drive (a load) takes its mover here, so
+        // its first ticks blend from where it starts, as before.
+        if !same_drive {
+            s.mover = self.view_history_key();
+        }
         s.crowd = self.scenes.crowd.as_ref().map(|c| c.frame);
         self.interp = ring;
     }
@@ -500,7 +514,8 @@ impl Game {
     ///   wrote it after the tick (the harness's frozen car);
     /// - the camera and the crowd: drawn at S_n on a mover change
     ///   ([`TickSnapshot::cut`]: crash / jump camera, scene shots, start
-    ///   and end of a scene), a camera jump over 30 m or a change of camera
+    ///   and end of a scene, the player's camera setting and look back, a
+    ///   replay's track shots), a camera jump over 30 m or a change of camera
     ///   kind (`camera_at`), a crowd frame stepping back or over 4 frames
     ///   (a new scene); the camera also where something wrote it after the
     ///   tick (photo mode's: [`FramePoses::camera_for`]).
@@ -510,6 +525,7 @@ impl Game {
         let drive = self.sim.drive.as_ref();
         let mut f = FramePoses::live(drive);
         f.clocks = self.draw_clocks(alpha);
+        f.fe_now = Some(self.fe_draw_ms(alpha));
         f.vis = self.frame_vis(alpha);
         f.tick = self.pacing.clocks.tick;
         f.frame_ticks = u32::try_from(self.pacing.frame_updates).unwrap_or(u32::MAX);

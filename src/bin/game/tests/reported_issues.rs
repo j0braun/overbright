@@ -1880,8 +1880,9 @@ fn bumper_view_leaves_out_the_players_shadow_and_neon_hood_view_keeps_them() {
 /// the clock was set (free roam, the finished career): the Observatory
 /// tunnel (inside and at its mouth), the covered lot under the elevated
 /// line in Coal Harbor and an open street. The clone gives the same
-/// amount, wetness and flags at the same places and clocks, and Wet
-/// Roads' road wetness and film stay those of the open road.
+/// amount, wetness and flags at the same places and clocks. (Wet Roads
+/// keeps the road dry there by its own test of the zones,
+/// `wet_roads_stay_dry_under_the_cover_zones`.)
 #[test]
 #[cfg_attr(not(ob_game), ignore = "needs NFSU2_ROOT (the player's own game files)")]
 fn the_road_stays_wet_under_cover_as_in_the_original() {
@@ -1949,6 +1950,45 @@ fn a_race_keeps_the_rain_out_under_its_own_tracks_roofs() {
         let inside: Vec<bool> = zones.iter().map(|t| weather.covered_at(((t.min + t.max) * 0.5).extend(t.position.z - 1.0))).collect();
         assert!(weather.covered_at(under), "{region}: under its first roof ({inside:?})");
         assert!(!weather.covered_at(under.truncate().extend(roof.position.z + 1.0)), "{region}: above the roof");
+    }
+}
+
+/// #239: a cover zone with more than eight points (L4RA has one of 14) is
+/// its polygon, not its box: 0x5D9C00 hands the record's point count
+/// (+0x40) to 0x43D890 as it is. Read from the original with the car put
+/// there: +0x1E4 is 0 at the first place (in the box, outside the
+/// polygon) and 1 at the second (inside it).
+#[test]
+#[cfg_attr(not(ob_game), ignore = "needs NFSU2_ROOT (the player's own game files)")]
+fn a_cover_zone_with_many_points_is_its_polygon() {
+    testkit::game();
+    let mut game = Game::new().unwrap();
+    game.explore(None).unwrap();
+    let weather = &game.sim.drive.as_ref().unwrap().weather;
+    assert!(weather.covers().any(|t| t.points == 14), "the zone of 14 points");
+    assert!(!weather.covered_at(Vec3::new(-1180.0, -866.0, 18.0)));
+    assert!(weather.covered_at(Vec3::new(-1100.0, -850.0, 18.0)));
+}
+
+/// #239: Wet Roads keeps the road dry under the game's cover zones (the
+/// original's road looks the same in the rain there as on a dry night): the
+/// casino's canopy by the fountains and the Observatory tunnel are covered,
+/// the street and the road before the tunnel are not.
+#[test]
+#[cfg_attr(not(ob_game), ignore = "needs NFSU2_ROOT (the player's own game files)")]
+fn wet_roads_stay_dry_under_the_cover_zones() {
+    use ob_render::render::enh::materials::world::cover;
+    testkit::game();
+    let mut game = Game::new().unwrap();
+    game.explore(None).unwrap();
+    let weather = &game.sim.drive.as_ref().unwrap().weather;
+    for (name, at, share) in [
+        ("casino", Vec3::new(-407.4, -526.3, 19.3), 1.0),
+        ("tunnel", Vec3::new(-1701.0, 2205.0, 210.8), 1.0),
+        ("before the tunnel", Vec3::new(-1701.0, 2152.0, 205.8), 0.0),
+        ("street", Vec3::new(-237.2, 81.0, 7.9), 0.0),
+    ] {
+        assert_eq!(cover::share(weather.covers(), at), share, "{name}");
     }
 }
 

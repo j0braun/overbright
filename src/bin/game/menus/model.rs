@@ -163,6 +163,8 @@ pub(crate) enum AfterSave {
     /// the crib.
     /// Free roam again as it was (the photo shoot's save question).
     Roam,
+    /// Free roam after a cover given in the front end (UI_MagazineReward).
+    RoamFromReward,
     QuitTuning,
     /// Main-menu Customize's Dyno Yes past its save point (0x55E5D0, mode
     /// 0x1141; MC's result → 0x461A18EE): the session's profile back

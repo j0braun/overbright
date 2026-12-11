@@ -67,7 +67,7 @@ pub(crate) fn frame_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
 pub(crate) fn frame_layout_with(device: &wgpu::Device, extra: &[wgpu::BindGroupLayoutEntry]) -> wgpu::BindGroupLayout {
     let [l3, l4, l5, l6, l7, l8] = lamps::layout_entries();
     let [l9, l10] = surface::layout_entries();
-    let [l12, l13, l14] = wet_road::layout_entries();
+    let [l12, l13, l14, l17] = wet_road::layout_entries();
     let base = [
         wgpu::BindGroupLayoutEntry {
             binding: 0,
@@ -111,6 +111,8 @@ pub(crate) fn frame_layout_with(device: &wgpu::Device, extra: &[wgpu::BindGroupL
         l12,
         l13,
         l14,
+        // 17: Wet Roads' cover map.
+        l17,
     ];
     let mut entries = base.to_vec();
     entries.extend_from_slice(extra);

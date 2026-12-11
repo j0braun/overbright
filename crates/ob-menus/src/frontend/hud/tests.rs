@@ -454,7 +454,7 @@ fn gps_ring_stops_when_the_gps_reads_off() {
         gps: Vec3::ZERO,
         min: Vec2::ZERO,
         max: Vec2::ZERO,
-        polygon: [Vec2::ZERO; 8],
+        polygon: [Vec2::ZERO; 16],
         points: 0,
     };
     let mut gps = crate::frontend::dday::Gps::engage(1, &t, None);

@@ -44,8 +44,9 @@ impl Game {
     /// [`LoadingGate`] once the load takes long enough).
     pub(crate) fn begin_loading(&mut self) {
         self.open_loading();
-        // A race or free-roam start sets a new flow up, which stops the
-        // song (0x60A898 → 0x481440 → state 2, 0x47ADC6: 0x739320); the
+        // A race or free-roam start holds the song while it loads and
+        // sets a new flow up, which stops a held song (0x60A898 →
+        // 0x481440 → state 2, 0x47ADC6: 0x739320; observed); the
         // next one starts once the race runs (0x47B080, not while
         // PC_Loading is up, 0x4A9330).
         if let Some(a) = self.audio.as_mut() {

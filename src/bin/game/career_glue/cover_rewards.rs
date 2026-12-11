@@ -64,7 +64,9 @@ impl Game {
                 self.mc_text(profiles::mc_text::SAVE_FAILED, &name)
             }
         };
-        self.mc_tell(&text, McAct::Continue(AfterSave::Roam))
+        let reward = self.game_data.career.milestones.get(milestone).is_some_and(|m| matches!(m.kind, 3 | 4));
+        let then = if reward { AfterSave::RoamFromReward } else { AfterSave::Roam };
+        self.mc_tell(&text, McAct::Continue(then))
     }
 
     /// UI_MagazineView on milestone `i`'s cover: the setup's photo-shoot

@@ -151,6 +151,20 @@ pub fn pieces(ms: u32, in_game: bool) -> Vec<u32> {
     v
 }
 
+/// The front end's milliseconds a drawn frame `alpha` (0..1) of the way
+/// past the newest tick shows on top of [`GameClock::fe_ms`]: `alpha` of the
+/// shortest package step the next tick at `rate` takes, so the drawn time
+/// moves on every frame between the ticks, never runs ahead of that next
+/// tick and never back across it (monotonic). The screens' state stays on
+/// the ticks; only their drawing reads this (an animation of the menus
+/// or the HUD is a function of the time, so it plays at the display's
+/// rate, as the original with its frame rate unlocked). 0 at α = 0: a
+/// steady 60 Hz display draws exactly the tick's time.
+pub fn fe_lead_ms(rate: crate::frame_clock::Rate, alpha: f32) -> f32 {
+    let alpha = if alpha.is_finite() { alpha.clamp(0.0, 1.0) } else { 0.0 };
+    alpha * package_ms(rate.least_dt()) as f32 / FE_RATE
+}
+
 impl GameClock {
     /// A tick starts (the resets inside it skip its counter step).
     pub fn begin(&mut self) {
@@ -411,5 +425,49 @@ mod tests {
             g.package_ms = ms;
             assert!((g.fe_ms() * FE_RATE - ms as f32).abs() <= ms as f32 * 1e-6, "{ms}");
         }
+    }
+
+    /// The drawn front-end time ([`fe_lead_ms`]) over drawn frames at 30 to
+    /// 240 Hz and a jittered schedule, at both rates: never behind the
+    /// tick's, never back, and above the tick rate every frame moves on (a
+    /// menu over a 1/30 s scene drew at 30 fps, every screen at 60 at most).
+    /// At a steady 60 Hz RACE the drawn time is the tick's.
+    #[test]
+    fn drawn_fe_time_moves_every_frame_and_never_back() {
+        assert_eq!(package_ms(RACE.least_dt()), 19);
+        assert_eq!(package_ms(SCENE.least_dt()), 40);
+        for rate in [RACE, SCENE] {
+            for hz in [30i64, 60, 75, 144, 200, 240, 0] {
+                let mut c = TickClock::default();
+                let mut g = GameClock::default();
+                let (mut last, mut moved, mut frames) = (f32::MIN, 0usize, 0usize);
+                for i in 0..2000u64 {
+                    let units = if hz > 0 { UNITS / hz } else { 144 + (i.wrapping_mul(2_654_435_761) >> 9) as i64 % 1300 };
+                    let mut f = c.begin(units);
+                    while let Some(dt) = c.tick(&mut f, rate) {
+                        g.begin();
+                        g.tick(dt, true, true);
+                    }
+                    let alpha = c.alpha(&f, rate);
+                    let drawn = g.fe_ms() + fe_lead_ms(rate, alpha);
+                    assert!(drawn >= g.fe_ms(), "{hz} Hz: behind the tick");
+                    if hz == 60 && rate == RACE && i > 10 {
+                        assert_eq!(drawn.to_bits(), g.fe_ms().to_bits(), "60 Hz frame {i}: the tick's time");
+                    }
+                    if i > 10 {
+                        assert!(drawn >= last, "{hz} Hz frame {i}: {drawn} < {last}");
+                        frames += 1;
+                        moved += usize::from(drawn > last);
+                    }
+                    last = drawn;
+                }
+                let tick_hz = (1.0 / rate.update).round() as i64;
+                if hz == 0 || hz > tick_hz {
+                    assert!(moved * 100 >= frames * 99, "{hz} Hz at 1/{tick_hz} s: {moved} of {frames} frames moved");
+                }
+            }
+        }
+        assert_eq!(fe_lead_ms(RACE, 0.0), 0.0);
+        assert_eq!(fe_lead_ms(SCENE, f32::NAN), 0.0);
     }
 }

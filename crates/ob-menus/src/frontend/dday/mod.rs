@@ -110,7 +110,7 @@ mod tests {
             gps: Vec3::new(-723.0, -913.0, 17.0),
             min: Vec2::ZERO,
             max: Vec2::ZERO,
-            polygon: [Vec2::ZERO; 8],
+            polygon: [Vec2::ZERO; 16],
             points: 0,
         };
         let start = (Vec3::new(1695.3, -883.6, 24.1), Vec2::new(0.982, -0.190));

@@ -105,7 +105,9 @@ impl Game {
         // The renderers of cars dropped outside an update (a menu
         // key ending a race, a load) go before the frame draws.
         self.render.sweep();
-        let now = self.now();
+        // The layout time between the ticks (`Game::fe_draw_ms`): the
+        // menus' and the HUD's animations at the display's rate.
+        let now = poses.fe_now.unwrap_or_else(|| self.now());
         let span = ob_core::prof::acc::span("hud and menu layout");
         profiling::scope!("hud and menu layout");
         // The per-frame updates the draw path still runs (unchanged,

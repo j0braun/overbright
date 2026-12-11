@@ -188,6 +188,9 @@ impl WorldRenderer {
         *self.rt_shadow_plan.lock().unwrap() = rt_shadow.clone();
         // Wet Road Interaction: its bindings in the main view's group.
         let lamp_frame = self.plan_wet_road(gpu, lamp_frame, params.opts);
+        if main_uniform.wet[0] > 0.5 {
+            self.write_wet_covers(gpu);
+        }
         // The road's Wet Roads branch runs where wet.x > 0.5 (the frame's
         // value from here on): without it, the dry set.
         let dry_road = main_uniform.wet[0] <= 0.5;
@@ -625,6 +628,9 @@ impl WorldRenderer {
         // Wet Road Interaction's trail map (made with the first wet frame).
         if opts.wet_interaction != 0 {
             drop(crate::render::wet_road::WetRoad::new(gpu, opts.wet_interaction));
+        }
+        if opts.wet_roads || opts.wet_interaction != 0 {
+            crate::render::wet_road::warm_cover(gpu);
         }
         // Modern Lighting's traced shadows (Modern + RT): their pass, as
         // the first frame with the traced scene makes it.

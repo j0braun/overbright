@@ -51,10 +51,13 @@ struct WetFxUniform {
     boxes: [[f32; 4]; 3 * MAX_BOXES],
 }
 
-const UNIFORM_SIZE: u64 = std::mem::size_of::<WetFxUniform>() as u64;
+/// Wet Roads' cover map's window after the row's values (wet_road_world.wgsl
+/// `cover_map`), written with Wet Roads whether this row is on or not.
+const COVER_AT: u64 = std::mem::size_of::<WetFxUniform>() as u64;
+const UNIFORM_SIZE: u64 = COVER_AT + 16;
 
 /// Bindings 12–14 of the world views' group 0.
-pub(crate) fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 3] {
+pub(crate) fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 4] {
     [
         wgpu::BindGroupLayoutEntry {
             binding: 12,
@@ -82,6 +85,17 @@ pub(crate) fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 3] {
             ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
             count: None,
         },
+        // Wet Roads' cover map (`materials::world::cover_map`).
+        wgpu::BindGroupLayoutEntry {
+            binding: 17,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        },
     ]
 }
 
@@ -91,6 +105,8 @@ pub(crate) struct WetBindings {
     uniform: wgpu::Buffer,
     map: wgpu::TextureView,
     sampler: wgpu::Sampler,
+    /// 17: Wet Roads' cover map (one per world renderer, in every group of it; 1 × 1 of 0 elsewhere).
+    pub(crate) cover: wgpu::TextureView,
 }
 
 fn sampler(device: &wgpu::Device) -> wgpu::Sampler {
@@ -130,14 +146,15 @@ impl WetBindings {
             },
         );
         let map = map_texture(device, 1).create_view(&Default::default());
-        WetBindings { uniform, map, sampler: sampler(device) }
+        WetBindings { uniform, map, sampler: sampler(device), cover: crate::render::enh::materials::world::cover_map::texture_view(device, 1) }
     }
 
-    pub(crate) fn entries(&self) -> [wgpu::BindGroupEntry<'_>; 3] {
+    pub(crate) fn entries(&self) -> [wgpu::BindGroupEntry<'_>; 4] {
         [
             wgpu::BindGroupEntry { binding: 12, resource: self.uniform.as_entire_binding() },
             wgpu::BindGroupEntry { binding: 13, resource: wgpu::BindingResource::TextureView(&self.map) },
             wgpu::BindGroupEntry { binding: 14, resource: wgpu::BindingResource::Sampler(&self.sampler) },
+            wgpu::BindGroupEntry { binding: 17, resource: wgpu::BindingResource::TextureView(&self.cover) },
         ]
     }
 }
@@ -500,7 +517,7 @@ impl WetRoad {
             tier,
             texels,
             size: MAP_SIZE[t],
-            bindings: WetBindings { uniform, map: map_view.clone(), sampler: sampler(device) },
+            bindings: WetBindings { uniform, map: map_view.clone(), sampler: sampler(device), cover: crate::render::enh::materials::world::cover_map::texture_view(device, 1) },
             map_view,
             map_uniform,
             stamps,
@@ -617,7 +634,51 @@ impl WetRoad {
     }
 }
 
+/// Wet Roads' cover zones: the window's centre and zones for the frames that follow, and the map they are
+/// drawn into (`materials::world::cover_map`; the native world renderer holds this, drawn and read in the
+/// Enhanced passes).
+pub(crate) struct WetCover {
+    pub(crate) zones: Option<(Vec2, Vec<crate::render::enh::materials::world::cover::Cover>)>,
+    map: crate::render::enh::materials::world::cover_map::CoverMap,
+}
+
+impl WetCover {
+    pub(crate) fn new(device: &wgpu::Device) -> WetCover {
+        WetCover { zones: None, map: crate::render::enh::materials::world::cover_map::CoverMap::new(device) }
+    }
+
+    /// The map's texture (binding 17 of every group of its renderer).
+    pub(crate) fn view(&self) -> wgpu::TextureView {
+        self.map.view.clone()
+    }
+}
+
+/// The cover map's pass, made ahead (a load's warm-up) so the first wet frame makes no program.
+pub(crate) fn warm_cover(gpu: &Gpu) {
+    drop(crate::render::enh::materials::world::cover_map::programs(gpu));
+}
+
 impl crate::render::WorldRenderer {
+    /// Wet Roads' cover zones for the frames that follow: the map's centre (`cover::centre`) and its
+    /// zones (`cover::window`); None without Wet Roads or on a dry road.
+    pub fn set_wet_covers(&mut self, covers: Option<(Vec2, Vec<crate::render::enh::materials::world::cover::Cover>)>) {
+        self.wet_cover.zones = covers;
+    }
+
+    /// Wet Roads: the cover map for this frame's window and zones (drawn when they change), and its window
+    /// in the uniform the main view draws with (the placeholder's or the row's).
+    pub(crate) fn write_wet_covers(&mut self, gpu: &Gpu) {
+        let c = &mut self.wet_cover;
+        let window = match c.zones.as_ref() {
+            Some((centre, zones)) => c.map.update(gpu, *centre, zones),
+            None => [0.0; 4],
+        };
+        gpu.queue.write_buffer(&self.wet_placeholder.uniform, COVER_AT, bytemuck::bytes_of(&window));
+        if let Some(w) = self.wet_road.as_ref() {
+            gpu.queue.write_buffer(&w.bindings.uniform, COVER_AT, bytemuck::bytes_of(&window));
+        }
+    }
+
     /// Bindings 12–14 as they stand (the row's when it is on, else the
     /// placeholders).
     pub(crate) fn wet_bindings(&self) -> WetBindings {
@@ -648,7 +709,9 @@ impl crate::render::WorldRenderer {
             return lamp_frame;
         }
         if self.wet_road.as_ref().is_none_or(|w| w.tier() != tier) {
-            let w = WetRoad::new(gpu, tier);
+            let mut w = WetRoad::new(gpu, tier);
+            // The renderer's one cover map.
+            w.bindings.cover = self.wet_placeholder.cover.clone();
             let b = w.bindings.clone();
             self.wet_road = Some(w);
             self.rebind_lamps_wet(gpu, b);
@@ -729,9 +792,9 @@ mod tests {
         sorted.sort_unstable();
         sorted.dedup();
         assert_eq!(sorted.len(), all.len(), "{all:?}");
-        assert_eq!(layout_entries().map(|e| e.binding), [12, 13, 14]);
+        assert_eq!(layout_entries().map(|e| e.binding), [12, 13, 14, 17]);
         let wgsl = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/render/wet_road_world.wgsl"));
-        for b in 12..=14 {
+        for b in [12, 13, 14, 17] {
             assert!(wgsl.contains(&format!("@group(0) @binding({b})")));
         }
     }
@@ -745,9 +808,10 @@ mod tests {
             assert!(s.contains("@group(0) @binding(12) var<uniform> wet_fx: WetFx;"));
             assert!(s.contains("fn wet_interact("));
         }
-        assert_eq!(UNIFORM_SIZE, 16 * (4 + 3 * LIGHT_SLOTS + 3 * MAX_BOXES) as u64);
+        assert_eq!(COVER_AT, 16 * (4 + 3 * LIGHT_SLOTS + 3 * MAX_BOXES) as u64);
         let wgsl = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/render/wet_road_world.wgsl"));
         assert!(wgsl.contains(&format!("lights: array<vec4<f32>, {}>", 3 * LIGHT_SLOTS)));
         assert!(wgsl.contains(&format!("boxes: array<vec4<f32>, {}>", 3 * MAX_BOXES)));
+        assert!(wgsl.contains("    cover_map: vec4<f32>,\n};") && wgsl.contains("@group(0) @binding(17) var wet_cover_tex: texture_2d<f32>;"));
     }
 }

@@ -493,6 +493,13 @@ pub struct Host {
     driver: Option<Source>,
     /// Each pad's last real input (game clock) and its last z-axis reading.
     activity: Vec<(Source, f32, [f32; 2])>,
+    /// The actions pressed on the last poll ([`Host::pressed`]).
+    pressed: u64,
+    /// The copies of presses and of the FE stick rows' steps ([`Echo`]).
+    echo: Echo,
+    stick_echo: Echo,
+    /// The pairs of devices a copied press was logged for.
+    echo_logged: Vec<(Source, Source)>,
 }
 
 /// A stick or trigger counts as input beyond this (a resting virtual pad
@@ -500,6 +507,47 @@ pub struct Host {
 const LIVE: f32 = 0.3;
 /// The driving pad is replaced only after it was idle this long (seconds).
 const IDLE: f32 = 1.5;
+
+/// Two reports of one press (clone; the original reads each controller
+/// once). One controller can reach the game as two devices: a pad beside
+/// the virtual pad a remapping tool or Steam makes of it, or one that two
+/// of the system's interfaces list under different ids. Their presses
+/// arrive a few ms apart, often on two ticks, and each counted. A press on
+/// one device that follows the same press on another within
+/// [`Echo::TICKS`] is that press's copy and is not counted; each press has
+/// one copy at most. One device's own presses all count, and so do two
+/// devices' otherwise (a button one holds down keeps none from the other).
+#[derive(Debug, Default)]
+struct Echo {
+    /// The counted presses a copy may still follow: tick, device, bits.
+    recent: Vec<(i64, Source, u64)>,
+}
+
+impl Echo {
+    /// Ticks of the 60 Hz game clock (50 ms): a copy a tick or two late,
+    /// and one more for a frame that found the reader writing.
+    const TICKS: i64 = 3;
+
+    /// `source`'s new presses on `tick` without the copies, and the device
+    /// whose press was copied last.
+    fn step(&mut self, tick: i64, source: Source, mut new: u64) -> (u64, Option<Source>) {
+        // (A clock that went back starts anew.)
+        self.recent.retain(|r| (0..=Self::TICKS).contains(&(tick - r.0)) && r.2 != 0);
+        let mut of = None;
+        for r in self.recent.iter_mut().filter(|r| r.1 != source) {
+            let copy = new & r.2;
+            if copy != 0 {
+                new &= !copy;
+                r.2 &= !copy;
+                of = (tick != r.0).then_some(r.1).or(of);
+            }
+        }
+        if new != 0 {
+            self.recent.push((tick, source, new));
+        }
+        (new, of)
+    }
+}
 
 fn live(i: &PadInputs, z: [f32; 2]) -> bool {
     i.buttons.iter().any(|b| *b)
@@ -556,6 +604,10 @@ impl Host {
             sticks_armed: false,
             driver: None,
             activity: Vec::new(),
+            pressed: 0,
+            echo: Echo::default(),
+            stick_echo: Echo::default(),
+            echo_logged: Vec::new(),
         }
     }
 
@@ -754,6 +806,16 @@ impl Host {
             d.state = d.layout.state(&o.shape(&d.inputs));
             d.last = d.report;
             d.report = d.map.poll(&d.caps, &d.state);
+        }
+        self.pressed = 0;
+        for i in 0..self.devices.len() {
+            let d = &self.devices[i];
+            let (source, new) = (d.source, !d.report.mask & d.last.mask);
+            let (new, of) = self.echo.step(tick, source, new);
+            self.pressed |= new;
+            if let Some(of) = of {
+                self.log_echo(source, of);
+            }
         }
         self.pick_driver(now);
         if ch.attached || ch.detached {
@@ -1061,9 +1123,24 @@ impl Host {
         self.devices.iter().fold(0, |m, d| m | !d.report.mask)
     }
 
-    /// The actions pressed this frame (held now, not last frame).
+    /// The actions pressed this frame (held now, not last frame), each
+    /// press once when two devices report it ([`Echo`]).
     pub fn pressed(&self) -> u64 {
-        self.devices.iter().fold(0, |m, d| m | (!d.report.mask & d.last.mask))
+        self.pressed
+    }
+
+    /// A press on `copy` repeated one on `of`: a log line, once per pair.
+    fn log_echo(&mut self, copy: Source, of: Source) {
+        if self.echo_logged.contains(&(copy, of)) || self.echo_logged.contains(&(of, copy)) {
+            return;
+        }
+        self.echo_logged.push((copy, of));
+        let name = |s: Source| {
+            self.devices.iter().find(|d| d.source == s).map_or("a pad that went".to_string(), |d| {
+                format!("{:?} ({:04x}:{:04x}, {s:?})", d.name, d.caps.vid, d.caps.pid)
+            })
+        };
+        log::warn!("pads: a press on {} repeated one on {}: counted once (one controller seen as two devices?)", name(copy), name(of));
     }
 
     /// The actions let go this frame (held last frame, not now).
@@ -1074,15 +1151,17 @@ impl Host {
     /// The FE stick rows' presses this poll (up, down, left, right): the
     /// crossing ([`FeRepeat`] at the original's tick 0: no repeat); with the
     /// Modern layout also the repeat while held, on 60 Hz ticks of the game
-    /// clock.
+    /// clock. A step two devices report is one step ([`Echo`]).
     pub fn stick_pressed(&mut self) -> [bool; 4] {
         let mut out = [false; 4];
         for d in &mut self.devices {
             let tick = if d.layout == Layout::Modern { self.tick } else { 0 };
             let wheel = d.caps.dev_type == DevType::Driving;
             let p = d.repeat.step(super::fe_stick(&d.report, wheel), tick);
+            let new = (0..4).fold(0, |m, i| m | u64::from(p[i]) << i);
+            let (new, _) = self.stick_echo.step(self.tick, d.source, new);
             for i in 0..4 {
-                out[i] |= p[i];
+                out[i] |= new & (1 << i) != 0;
             }
         }
         out
@@ -1282,6 +1361,70 @@ mod tests {
             }
         }
         assert_eq!(fired, [90]);
+    }
+
+    /// Runs `script` for two seconds at `hz`: how often each was pressed
+    /// (Shift Up, Menu Select, a stick step right).
+    fn counted(script: &str, hz: f64, layout: u8) -> [u32; 3] {
+        use crate::pad::act::{MENU_SELECT, SHIFT_UP};
+        let mut h = Host::scripted(script);
+        h.set_options(PadOptions { layout, ..Default::default() });
+        let mut n = [0; 3];
+        for k in 0..(2.0 * hz) as u32 {
+            h.poll((f64::from(k) / hz) as f32);
+            let p = h.pressed();
+            n[0] += u32::from(p & (1 << SHIFT_UP) != 0);
+            n[1] += u32::from(p & (1 << MENU_SELECT) != 0);
+            n[2] += u32::from(h.stick_pressed()[3]);
+        }
+        n
+    }
+
+    /// #536: one controller seen as two devices, whose reports come up to
+    /// 20 ms apart (either first, releases too): each press and stick step
+    /// counts once, at 30, 60, 144 and 200 polls a second. The presses fall
+    /// at different places between two ticks.
+    #[test]
+    fn one_controller_seen_as_two_devices_presses_once() {
+        use std::fmt::Write as _;
+        for hz in [30.0, 60.0, 144.0, 200.0] {
+            for lag in [0.0, 0.004, 0.008, 0.016, 0.02] {
+                for (first, second) in [(1, 2), (2, 1)] {
+                    let mut s = String::from("0 connect 1 045e 02ff\n0 connect 2 045e 0b12\n");
+                    for k in 0..4 {
+                        let at = 0.3 + 0.403 * f64::from(k);
+                        for (pad, t) in [(first, at), (second, at + lag)] {
+                            for (dt, v) in [(0.0, 1), (0.08, 0)] {
+                                let t = t + dt;
+                                let _ = write!(s, "{t} button {pad} r1 {v}\n{t} button {pad} a {v}\n{t} axis {pad} lx {v}\n");
+                            }
+                        }
+                    }
+                    assert_eq!(counted(&s, hz, 1), [4, 4, 4], "{hz} Hz, {lag} s apart, pad {first} first");
+                }
+            }
+        }
+    }
+
+    /// Two devices' presses that are not copies all count: apart in time,
+    /// and while the other one holds the same button; and so does every
+    /// press of one pad, however fast.
+    #[test]
+    fn separate_presses_all_count() {
+        let pads = "0 connect 1\n0 connect 2 054c 0ce6\n";
+        for hz in [30.0, 60.0, 144.0, 200.0] {
+            let apart = "0.5 button 1 r1 1\n0.6 button 1 r1 0\n0.62 button 2 r1 1\n0.7 button 2 r1 0\n";
+            assert_eq!(counted(&format!("{pads}{apart}"), hz, 1)[0], 2, "{hz} Hz: apart");
+            let held = "0.1 button 1 r1 1\n0.5 button 2 r1 1\n0.6 button 2 r1 0\n0.8 button 2 r1 1\n";
+            assert_eq!(counted(&format!("{pads}{held}"), hz, 1)[0], 3, "{hz} Hz: one held");
+        }
+        // A press every second poll (two ticks): one pad is never filtered.
+        let mut fast = String::from("0 connect 1\n");
+        for k in 0..10 {
+            let t = 0.505 + f64::from(k) / 30.0;
+            fast += &format!("{t} button 1 r1 1\n{} button 1 r1 0\n", t + 1.0 / 60.0);
+        }
+        assert_eq!(counted(&fast, 60.0, 1)[0], 10);
     }
 
     #[test]

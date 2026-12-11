@@ -598,7 +598,7 @@ mod tests {
             gps: glam::Vec3::ZERO,
             min: Vec2::ZERO,
             max: Vec2::ZERO,
-            polygon: [Vec2::ZERO; 8],
+            polygon: [Vec2::ZERO; 16],
             points: 0,
         };
         let icon = MapIcon {
