@@ -65,12 +65,6 @@ shared mod is [From install to a shared mod](getting-started.md); sharing is [Sh
 **Looks** (painting a game texture in your own paint program) is in the window; the command line has `looks open`,
 `looks import` and `looks watch` too. See [Studio Looks](studio-looks.md).
 
-## Not in this version
-
-These come in a later update (#414):
-
-- **Keys and pads** in Settings: #414 (open).
-
 The map editor ([Map editor](map-editor.md)) is these two workspaces: there is no separate editor program in the
 download.
 
@@ -83,4 +77,4 @@ window, and draws the Browser dock at every size; the details are on the [Studio
 ## Problems
 
 Started from a terminal, Studio prints what went wrong there. Please report anything that looks wrong
-([Troubleshooting](../troubleshooting.md) says what a report needs); the open work is tracked in #98, #414 and #419, and reports shape what comes next.
+([Troubleshooting](../troubleshooting.md) says what a report needs); the open work is tracked in #98 and #419, and reports shape what comes next.
