@@ -1060,7 +1060,8 @@ not followed silently: the window says why.
 World's dock has a **Streaming** tab (Ctrl+Shift+J opens it; the dock's tabs are reached by keyboard and pad as the others
 are) that answers "will my additions stream in". It shows, for the camera's spot: the road section under it, the
 sections the game loads there (the shared 2400, 2500 and 2600, the road's visible list and each listed section's
-other level of detail) with their size on the stream file, and the sections it draws. With one prop selected it says
+other level of detail) with what they take of the original's streaming pool (each section rounded up to 128 bytes,
+out of 58.6 MB), and the sections it draws. With one prop selected it says
 which section the prop is in, how many road sections draw it, and whether the roads near it load its collision.
 
 Below, the flags for the props the mod added or moved:
@@ -1069,8 +1070,9 @@ Below, the flags for the props the mod added or moved:
   all from there;
 - **collision gap**: a road section within 30 m of the prop does not load its section, so a car there passes through
   it (inferred from the loader, not seen in the original);
-- **size**: a spot would load more than the largest set the original itself loads in the region (the original's own
-  pool size is not traced, so the check does not claim a limit).
+- **size**: a spot would load more than the original's Track Streaming pool holds (60,000 KB in a one-player game,
+  each section rounded up to 128 bytes; the original then leaves a section that does not fit unloaded). Other parts
+  of the game can borrow from the pool for a while, so a set close to the limit can still miss at times.
 
 An addition's flag has **Stream with section N**: the section that the most road sections around it draw. It is one
 history step (Ctrl+Z takes it back) and is kept in the mod as `section = N` on the prop's `[prop.add]` entry, and

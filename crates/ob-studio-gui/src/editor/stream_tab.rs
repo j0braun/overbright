@@ -61,7 +61,13 @@ impl StreamTab {
         let spot = self.spot.as_ref().map(|x| x.1.clone()).unwrap_or_default();
         match spot.road {
             Some(road) => {
-                ui.label(words::stream_spot(road, spot.loaded.len(), spot.bytes as f64 / 1_048_576.0, spot.drawn.len()));
+                ui.label(words::stream_spot(
+                    road,
+                    spot.loaded.len(),
+                    spot.pooled as f64 / 1_048_576.0,
+                    streaming::POOL_BYTES as f64 / 1_048_576.0,
+                    spot.drawn.len(),
+                ));
             }
             None => {
                 ui.label(t(words::STREAM_NO_ROAD));

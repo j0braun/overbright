@@ -529,14 +529,26 @@ with the editor's commands on a working copy, never on a profile the game uses:
 | Money 42,150 to 777,777 | bank (career +0x7134) 777,777 | loads 777,777, writes it back |
 | Stage 4 to 5 | stage (career +0x7AF8) 5 | loads 5, writes it back |
 | Races entered 11 to 55 (experimental) | races (career +0x872C) 55 | loads 55, writes it back |
-| Stage record 5 completed on | the record's +0xFC latch 1 | not read by the clone (it derives it from the stage) |
+| Stage record 5 completed on | the record's +0xFC latch 1 | loads it and reads it where the original does (below) |
 | Career slot 1 locked on | the slot's +0x7F4 1 | loads, writes it back |
 | Difficulty Normal to Hard (experimental) | profile +0x250 2 | loads, writes it back |
 | Career slot 1's car 206 to 240SX (a save with $2,450 spent and owned parts) | record type 0x0150FB80 (240SX); the 0xAA part slots equal the editor's stock record; the slot's 0x3C0-byte extra block all 0; head rating 195.92; dyno settings 100; the garage shows the stock 240SX and the bank | loads the 240SX, writes it back |
 | Hood COBRA, vinyl 1A on layer 1 (career slot 1) | record slots 9 / 0x40 hold them; the garage's ride has the parts | loads them fitted, writes them back |
 | Hoods TSUNAMI, SPEEDLINE owned | X+0x295 / X+0x296 bit 0x40; the parts storage lists STOCK, TSUNAMI, SPEEDLINE | loads them owned, writes them back |
 
-The original showed "Load complete." for each. The same loads are tests: `crates/ob-studio/tests/saves_load.rs`
+The original showed "Load complete." for each.
+
+What the completed latch changes, observed under Wine on the stage-4 save (latches 1,1,1,1,0,0,0,0, stage 4), with record 4
+set (latches 1,1,1,1,1) and with record 1 cleared (latches 1,0,1,1,0); the stage stays 4 in all three:
+
+| Screen (reader) | Unedited | Record 4 set | Record 1 cleared |
+|---|---|---|---|
+| World Map stage scroller (0x4CBF80) | Stage 1, 2, 3; no right arrow on Stage 3 | Stage 1 to 4 | an empty label with both arrows; Right keeps changing the map |
+| Career Statistics, Total and Average Reputation (0x4E13C0) | Stage 1 to 4 | Stage 1 to 5 | Stage 1 only |
+| Career Statistics, Hidden Shops Discovered (0x4E13C0) | four regions | five regions | City Core only |
+| Region page, Stage 4 (0x497040) | sponsor, URL and DVD cover rows | the same | Region Completion and World Event Wins only |
+
+Overbright shows the same for the same copies (`an_edited_stage_record_flag_shows_as_in_the_original`). The same loads are tests: `crates/ob-studio/tests/saves_load.rs`
 (Overbright, with the game files and the private saves). Method: a private copy of the Wine setup, the copy placed as
 `<prefix>/drive_c/users/<user>/AppData/Local/NFS Underground 2/<NAME>/<NAME>` (the only profile, so the title's Enter
 loads it; the game folder's `save` folder is not read in that setup), memory read with the Wine harness's `peek`;

@@ -36,8 +36,29 @@ The collision pack of a section is read with the section's other data (a detail 
 section - limit), so a section that is not loaded has no collision. Studio flags a prop whose section a road within
 30 m of it does not load as a collision gap. Not observed in the original.
 
-## Memory (open)
+## Memory: the Track Streaming pool (verified)
 
-The pool the sections are read into, and its size, are not traced; 0x5DACC0 only sums the record sizes per view.
-Studio therefore compares a spot's loaded bytes with the largest loaded set the original itself has in the region
-and says so; it makes no claim about the original's pool limit.
+* **Size.** When a track loads, 0x57A5B8 picks 0x79DC5C[i] KB: i = 1 in a two-player game (0x89E7C0 = 2), i = 2 on
+  the region L4RG, else 0. The table holds **60,000**, 43,000 and 36,000 KB, so a one-player game on Bayview (L4RA)
+  has a pool of 61,440,000 bytes (58.6 MB). The size goes to **0x5E4E80** on the streamer 0x88EB00.
+* **Allocation.** 0x5E4E80 takes the whole block from the main heap once (bMalloc 0x440820, flags 0x2000) and keeps
+  base +0x69C, size +0x6A0; **0x5E4B80** makes it memory pool 1, "Track Streaming" (+0x6A4: a free list of blocks,
+  each address +8, size +0x0C, used +0x10).
+* **Filling.** **0x5DADC0** walks the wanted sections (+0x29C, count +0x298) and gives each one that is not loaded
+  (state +0x0C = 0) a block of its stream size (+0x18) with bMalloc(size, 0x2011): pool 1, best fit, from the top
+  of the free block. **0x5DA4B0** rounds every block up to a multiple of 0x80 bytes. A section larger than the
+  largest free block (0x43E910 → 0x5DEF10) is not given one: it is counted (+0x28) and stays unloaded until room is
+  made. At most two blocks are handed out per call.
+* **Other users.** 0x5E8680 lends blocks of the same pool to other code (0x435C98, for requests of 20,000 to
+  1,600,000 bytes; count +0x6A8), and 0x5E8790 takes 0x1770-byte blocks; while they hold them the sections have less
+  room. Not modelled by Studio: the check uses the whole pool.
+* **Observed** (memory reads in the original, free roam on Bayview, docs/evidence/stream-pool/pool.json): the pool is
+  61,440,000 bytes at the streamer's base, nothing borrowed; its blocks add up to the size and every used block is a
+  multiple of 128 bytes. At the airport 12 sections hold 36,757,248 bytes, after a drive 15 hold 37,500,032 bytes; each
+  block is its section's stream size rounded up to 128, and the held sets and bytes are the ones Studio computes for
+  that road section. No section was left without a block (+0x28 = 0).
+
+Studio's size check adds each loaded section as the pool holds it (rounded to 0x80) and flags a road section whose
+loaded set, with the additions in their sections, is larger than the one-player pool. Every road section of
+Bayview loads at most 40,381,056 bytes this way (test `every_loaded_set_of_bayview_fits_the_streaming_pool`), about
+two thirds of the pool.

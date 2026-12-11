@@ -25,7 +25,13 @@ pub(super) fn world_map_race(game: &mut Game) -> Result<WorldMapRace> {
     game.menu_key(Key::Left)?;
     game.menu_key(Key::Accept)?;
     println!("garage: {:?}", menu(game));
+    // The crib offers the World Map from stage 2 on, and the map lists
+    // the finished stages (stage record +0xFC, 0x4CBF80 / 0x4B1360): stage
+    // 1's record is set for the opening, as a stage-2 career's is, and
+    // taken back after it (the career here is still in stage 1).
+    game.profile.as_mut().context("profile")?.stage_done.insert(1);
     game.act(Action::WorldMap, MenuKind::Crib)?;
+    game.profile.as_mut().context("profile")?.stage_done.remove(&1);
     let Mode::Menu(Menu::WorldMap(map)) = &game.mode else { anyhow::bail!("world map") };
     // The first open circuit (in the open events' order, 0x527D40).
     let open = game.profile.as_ref().context("profile")?.open_events(&game.game_data.career);

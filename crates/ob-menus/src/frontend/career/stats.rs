@@ -160,14 +160,16 @@ impl CareerStats {
         let need = s.normal.1 + s.stage_dvds.1 + s.url.1 + s.sponsor.1;
         s.region =
             if need == 0 { 0.0 } else { (s.normal.0 + s.stage_dvds.0 + s.url.0 + s.sponsor.0) as f32 / need as f32 };
-        // Stage record k's +0xFC (0x500C00): set only by the stage end
-        // 0x532C70 (run by the win handler 0x541430 on the won event's
-        // stage record, +0x37), which then calls 0x528330(k), the only
-        // writer of the stage (career +0x7AF8, 0x528342): stage + 1 when k
-        // is the current stage. So record k is unlocked exactly when the
-        // career has passed stage k.
+        // Stage record k's +0xFC (0x500C00), read from the record itself:
+        // set only by the stage end 0x532C70 (run by the win handler
+        // 0x541430 on the won event's stage record, +0x37), which then
+        // calls 0x528330(k), the only writer of the stage (career +0x7AF8,
+        // 0x528342): stage + 1 when k is the current stage. In a career the
+        // game played, record k is set exactly when the career has passed
+        // stage k; a save edited to set or clear a record shows that record
+        // as it is, as the original's readers do.
         for k in 0..8 {
-            s.unlocked[k] = (k as u8) < profile.stage;
+            s.unlocked[k] = profile.stage_done.contains(&(k as u8));
         }
         s
     }

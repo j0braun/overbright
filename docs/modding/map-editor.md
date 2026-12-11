@@ -278,7 +278,7 @@ copy. The same edit is `props swap`, `props tint` and `props look reset` in the 
   into that leg, in the middle of its road (one undo step, the same edit as `race point add --index`). Under the
   name stands the race's badge: can't race, not tested or tested. Tab and the arrows move between the stops and the
   buttons, Enter takes one (A on the pad).
-- **Streaming** (bottom tab, World): what loads and draws from the camera's spot, and whether the props the mod added or moved pop in, leave a collision gap or push a spot over the original's largest set, with **Show** and, for an addition, **Stream with section N** (one undo step); see [Studio, Streaming check](studio.md#streaming-check).
+- **Streaming** (bottom tab, World): what loads and draws from the camera's spot, and whether the props the mod added or moved pop in, leave a collision gap or push a spot past the original's streaming pool, with **Show** and, for an addition, **Stream with section N** (one undo step); see [Studio, Streaming check](studio.md#streaming-check).
 - **Validation** (bottom tab): every problem of every race, each with **Show** and, where one exists, a
   one-click fix (**Try base track N**, **Snap grid to road**, **Snap start to road**, **Snap finish to route**,
   **Turn start along route**, **Set laps to N**, **Rename to …**). A start line facing more than 45° off the

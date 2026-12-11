@@ -334,6 +334,16 @@ impl Profile {
     pub fn my_cars_free(&self) -> Option<usize> {
         self.my_cars.iter().take(MY_CARS).position(Option::is_none)
     }
+
+    /// The stages UI_CareerWorldMap's top scroller lists (0x4CBF80): one
+    /// "Stage n" item for n = 1, 2, … while 0x500C00(n) finds stage record
+    /// n set (+0xFC, `stage_done`). In a career the game played, record n is
+    /// set once stage n is finished, so the scroller holds the finished
+    /// stages. 0x500C00 reads only records 0..7 (n ≥ 8 dereferences a null
+    /// record), so the count stops at 7.
+    pub fn world_map_stages(&self) -> u8 {
+        (1..8u8).take_while(|n| self.stage_done.contains(n)).count() as u8
+    }
 }
 
 /// Whether the bank is short of a price, as 0x563D10 tests it at

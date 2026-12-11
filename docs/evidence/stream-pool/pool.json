@@ -1,0 +1,72 @@
+{
+ "what": "Track Streaming pool read from the original's memory (streamer 0x88EB00 and its pool object) in free roam, one player, Bayview",
+ "spots": {
+  "airport": {
+   "size": 61440000,
+   "borrowed": 0,
+   "pool_size": 61440000,
+   "blocks": 13,
+   "used_blocks": 12,
+   "used_bytes": 36757248,
+   "free_bytes": 24682752,
+   "largest_free": 24682752,
+   "all_128": true,
+   "sum_is_size": true,
+   "list_count": 12,
+   "sections_holding_blocks": 12,
+   "held_rounded_ok": true,
+   "held_bytes": 36757248,
+   "held_sections": [
+    198,
+    595,
+    598,
+    798,
+    799,
+    1729,
+    1733,
+    1736,
+    1738,
+    2400,
+    2500,
+    2600
+   ],
+   "studio_road_section": 1718,
+   "studio_pooled_bytes": 36757248
+  },
+  "after_driving": {
+   "size": 61440000,
+   "borrowed": 0,
+   "pool_size": 61440000,
+   "blocks": 17,
+   "used_blocks": 15,
+   "used_bytes": 37500032,
+   "free_bytes": 23939968,
+   "largest_free": 23932416,
+   "all_128": true,
+   "sum_is_size": true,
+   "list_count": 15,
+   "sections_holding_blocks": 15,
+   "held_rounded_ok": true,
+   "held_bytes": 37500032,
+   "held_sections": [
+    198,
+    595,
+    798,
+    799,
+    1729,
+    1730,
+    1731,
+    1732,
+    1733,
+    1736,
+    1738,
+    1832,
+    2400,
+    2500,
+    2600
+   ],
+   "studio_road_section": 1716,
+   "studio_pooled_bytes": 37500032
+  }
+ }
+}

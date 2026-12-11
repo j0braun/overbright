@@ -201,3 +201,36 @@ fn a_prop_whose_section_a_road_beside_it_does_not_load_is_a_collision_gap() {
     assert_eq!(gaps.iter().map(|g| g.0).collect::<Vec<_>>(), vec![101]);
     assert!(!loaded_for(&w.visibility, 101).contains(&103));
 }
+
+/// 0x5DA4B0 rounds every block of the pool up to 0x80 bytes; the pool is 0x79DC5C[0] = 60,000 KB.
+#[test]
+fn the_pool_holds_sixty_thousand_kb_in_blocks_of_128_bytes() {
+    assert_eq!(POOL_BYTES, 61_440_000);
+    assert_eq!(POOL_BYTES % POOL_ALIGN, 0);
+    assert_eq!([pooled(0), pooled(1), pooled(128), pooled(129)], [0, 128, 128, 256]);
+}
+
+/// A loaded set that fits the pool only before an addition is flagged once the addition is in: the addition's bytes
+/// go into its section, and the section then needs one more 128-byte block than the pool has left.
+#[test]
+fn an_addition_that_pushes_a_loaded_set_past_the_pool_is_flagged() {
+    let (mut s, _) = session_with_addition();
+    let section = |number: u32, size: u64| ob_formats::formats::track::StreamingSection {
+        name: format!("S{number}"),
+        number,
+        file_offset: 0,
+        size: size as u32,
+    };
+    // Section 103 alone fills the pool to its last block: 63 bytes short of it, rounded up to all of it.
+    s.world.sections = vec![section(103, POOL_BYTES - 63)];
+    let at = Vec2::new(250.0, 50.0);
+    let sp = spot(&s.world, at);
+    assert_eq!((sp.bytes, sp.pooled), (POOL_BYTES - 63, POOL_BYTES), "{sp:?}");
+    // The cone added in road 103's strip adds its instance record (the region already has its model in the set).
+    let f = findings(&s.world);
+    let m = f.iter().find(|f| f.kind == Kind::Memory).expect("over the pool");
+    assert!(m.text.starts_with("2 road sections would load more than the original's streaming pool holds (58.6 MB)"), "{}", m.text);
+    // With room for the record the set fits again.
+    s.world.sections = vec![section(103, POOL_BYTES - 63 - INSTANCE_BYTES)];
+    assert!(findings(&s.world).iter().all(|f| f.kind != Kind::Memory));
+}
