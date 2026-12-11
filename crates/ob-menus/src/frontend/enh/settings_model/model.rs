@@ -173,6 +173,7 @@ pub static MODEL: &[RowModel] = &[
     // Packs.
     m(RowId::HdUi, Packs, Enhanced, Restart),
     m(RowId::ReloadPacks, Packs, Utility, Live),
+    m(RowId::OwnMusic, Packs, Enhanced, Live),
     m(RowId::TexturePack, Packs, Enhanced, NextLoad("the city or a car")),
     m(RowId::GenerateTexturePack, Packs, Utility, Live),
 ];

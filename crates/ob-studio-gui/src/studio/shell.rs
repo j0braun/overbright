@@ -1514,6 +1514,59 @@ impl Studio {
                         .err(),
                 };
             }
+            browser::Act::PlayEngine { name } => {
+                // The sound bench: the rpm sweep through the game's granular player, played on this click only.
+                let Some(game) = self.game.clone().flatten() else {
+                    self.verdict = Some(words::t(words::GAME_FOLDER_NOT_SET).into());
+                    return;
+                };
+                let mod_dir = self.open_mod().map(|m| m.dir.clone());
+                let all = ob_studio::engine_sounds::list(Some(&game), mod_dir.as_deref());
+                let sweep = ob_studio::engine_sounds::named(&all, &name).ok_or_else(|| format!("{name} is not an engine recording")).and_then(|r| {
+                    let g = ob_studio::engine_sounds::gin_of(r)?;
+                    Ok(ob_studio::engine_sounds::sweep_gin(g, r.header.min_rpm, r.header.max_rpm, 6.0, true))
+                });
+                self.verdict = match sweep {
+                    Err(e) => Some(e),
+                    Ok((rate, s)) => self
+                        .player
+                        .get_or_insert_with(ob_studio::player::Player::new)
+                        .play(rate, s.into_iter().map(f32::from).collect())
+                        .err(),
+                };
+            }
+            browser::Act::ExportEngine { name } => {
+                let Some(folder) = self.open_mod().map(|m| m.dir.clone()) else { return };
+                let Some(game) = self.game.clone().flatten() else {
+                    self.verdict = Some(words::t(words::GAME_FOLDER_NOT_SET).into());
+                    return;
+                };
+                let m = folder;
+                let all = ob_studio::engine_sounds::list(Some(&game), Some(&m));
+                let dir = ob_studio::browser::gltf::reference_dir(&m);
+                self.verdict = Some(match ob_studio::engine_sounds::named(&all, &name) {
+                    None => format!("{name} is not an engine recording"),
+                    Some(r) => match ob_studio::engine_sounds::write_sweep(&dir, Some(&game), r, r.header.min_rpm, r.header.max_rpm, 6.0) {
+                        Ok((f, ..)) => format!("{name}'s rpm sweep written to {}: for your own use, never shared with the mod", f.display()),
+                        Err(e) => format!("{name}'s rpm sweep was not written: {e}"),
+                    },
+                });
+            }
+            browser::Act::AssignEngine { name } => {
+                let Some(folder) = self.open_mod().map(|m| m.dir.clone()) else { return };
+                let Some(car) = self.bench.car.clone() else {
+                    self.verdict = Some(words::t(words::BENCH_CAR_FIRST).into());
+                    return;
+                };
+                let m = folder;
+                self.verdict = Some(match ob_studio::engine_sounds::assign(&m, &car, &[0, 1, 2, 3], Some(&name), None) {
+                    Ok(_) => {
+                        self.browser.reload_engines();
+                        format!("{car} plays {name} in this mod (every engine level)")
+                    }
+                    Err(e) => format!("{name} was not given to {car}: {e}"),
+                });
+            }
             browser::Act::ExportArea => {
                 let Some(folder) = self.open_mod().map(|m| m.folder.clone()) else { return };
                 let Some(st) = self.editor.as_ref().and_then(|h| h.app.state.as_ref()) else { return };
@@ -3699,6 +3752,7 @@ impl Studio {
             let game = self.game.get_or_insert_with(ob_assets::qol::setup::game_root).clone();
             let Studio { editor, browser, .. } = self;
             browser.compact = compact;
+            browser.mod_dir = self.open.map(|i| self.mods[i].dir.clone());
             // The animation playing in World, as the editor has it (Esc there stops it).
             browser.playing = editor.as_ref().and_then(|h| h.app.state.as_ref()).and_then(crate::editor::anim_play::which);
             let a = match editor.as_ref().and_then(|h| h.app.state.as_ref().map(|s| (h, s))) {

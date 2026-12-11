@@ -1071,6 +1071,44 @@ pub const COMMANDS: &[Command] = &[
         args: &[f("text", TEXT, Req::No, "Words of the line's bank, entry or keys (all must be in it)")],
     },
     Command {
+        name: "engine.list",
+        kind: CommandKind::Read,
+        summary: "List the engine recordings, the game's and the mod's, with their rpm range and the cars that play them, as the Browser's Engine sounds chip does",
+        args: &[f("text", TEXT, Req::No, "Words of the recording's name or of a car that plays it (all must be in it)")],
+    },
+    Command {
+        name: "engine.sweep",
+        kind: CommandKind::Run,
+        summary: "The sound bench: an rpm sweep of a recording through the game's own granular player, written as a WAV file with its loudness over time (marked as from the game files when it is the game's recording)",
+        args: &[
+            f("text", TEXT, Req::Yes, "The recording's name (GIN_Mazda_RX7), any case"),
+            f("from", F32, Req::No, "The rpm the sweep starts at (default the recording's lowest)"),
+            f("upto", F32, Req::No, "The rpm the sweep reaches (default the recording's highest)"),
+            f("seconds", F32, Req::No, "How long the sweep lasts (default 6; up and down again)"),
+            f("to", TEXT, Req::No, "The folder to write (default the mod's .editor/reference; never inside the game's folder)"),
+        ],
+    },
+    Command {
+        name: "engine.add",
+        kind: CommandKind::Run,
+        summary: "Add a GIN engine recording to the mod (audio/engine/recordings): a new name, or one of the game's names to replace that recording",
+        args: &[
+            f("file", TEXT, Req::Yes, "The GIN file (Gnsu20, as the community's engine sound tools write it)"),
+            f("name", TEXT, Req::No, "The recording's name (default the file's name without .gin): letters, digits and _"),
+        ],
+    },
+    Command {
+        name: "engine.assign",
+        kind: CommandKind::Run,
+        summary: "Give a car type an engine recording in the mod (audio/engine/assign.toml): the accel layer at the engine levels given; without a recording the car plays the game's choice again",
+        args: &[
+            f("car", TEXT, Req::Yes, "The car type's name, as `data show --kind car` gives it (350Z)"),
+            f("recording", TEXT, Req::No, "The recording's name, the game's or the mod's (none: the game's choice)"),
+            f("decel", TEXT, Req::No, "The decel layer's recording (cars whose engine has one)"),
+            f("levels", TEXT, Req::No, "The engine levels, 0 stock to 3 (default all: 0,1,2,3)"),
+        ],
+    },
+    Command {
         name: "browser.wav",
         kind: CommandKind::Run,
         summary: "Write a sound as a WAV file (marked as from the game files, local-only)",

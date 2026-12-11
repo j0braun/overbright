@@ -28,6 +28,7 @@ Pages for players: starting the game, the settings, and what differs from the or
 | [Replay cameras](replay-cameras.md) | The automatic replay camera compared with the original. |
 | [Photo mode](photo-mode.md) | A free camera around your car and large pictures. |
 | [Mark This Spot](mark-spot.md) | A key that writes where you are (position, camera, settings) to a file for a bug report. |
+| [Your own music](own-music.md) | Your own songs in place of EA Trax: the music folder, the formats, the playlist. |
 | [Performance overlay](perf-overlay.md) | Frame rate, frame times and GPU readings on screen. |
 
 ## Optional graphics settings

@@ -5,6 +5,7 @@ use crate::*;
 pub(crate) mod testkit;
 mod basics;
 mod dyno_audio;
+mod engine_assign;
 mod encounters;
 // Free roam's encounter racers loaded ahead in the menus.
 #[cfg(test)]

@@ -117,6 +117,7 @@ impl Game {
         let music = if in_game { st.game_music } else { st.menu_music };
         let levels = ob_audio::audio::streams::Streams::levels(st.master, st.effects, st.engine, st.speech, music);
         let (trax, random) = (st.trax_playlist(), st.trax_random);
+        let own_music = st.enh.own_music;
         // The score's music context (0x46B330): the front end's 0x1C; in
         // game field 0 (an int) of the "Ambience" parameter map (0x82C710)
         // at the player car's x, y (the car object's +0x60 / +0x64,
@@ -241,6 +242,18 @@ impl Game {
         // The NIS stream object's update after its kind-2 part (0x475330):
         // the button-through start of the backup line and its cleanups.
         a.streams.backup_update(&a.mixer, race_status);
+        // The player's own music (opt-in `enh.own_music`, docs/playing/own-music.md): the folder is read when the
+        // row is turned on (and at the start with it on); off, nothing is read and EA Trax plays as the original.
+        if a.own_music != Some((own_music, random)) {
+            a.own_music = Some((own_music, random));
+            let songs = own_music.then(|| {
+                let dir = ob_core::platform::dirs::app().join(ob_audio::audio::music::own::DIR);
+                let songs = ob_audio::audio::music::own::songs(&dir).unwrap_or_default();
+                ob_core::log_file::fact(&format!("music: your own music on, {} songs in {}", songs.len(), dir.display()));
+                songs
+            });
+            a.streams.set_own_music(&a.mixer, songs, random);
+        }
         let caption = a.streams.music_frame(&a.mixer, context, &trax, random, zone, music_levels, volumes_mb, dt);
         // The music's state for the support file, when it changed (no
         // native counterpart): the volumes, the context, the mix map's

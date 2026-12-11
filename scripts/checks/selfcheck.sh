@@ -266,6 +266,10 @@ expect fail checks-shots-none checks checks-shots-none "" shots
 expect fail checks-no-harness checks checks-no-harness "noharness" shots explore race
 expect fail checks-shots-panic checks checks-shots-panic "panic:race" shots explore race
 expect fail checks-shots-rc checks checks-shots-rc "rc:race" shots explore race
+# Never heard: a stub that would open a sound output finds none (checks.sh sets NFSU2_AUDIO_HOST=none: pass); one
+# that opens one anyway (its own host) leaves a line in the sink record and fails the set.
+expect pass checks-shots-sink-host-none checks checks-shots-sink-host-none "sink:race" shots explore race
+expect fail checks-shots-sink-opened checks checks-shots-sink-opened "sinkalways:race" shots explore race
 expect fail checks-shots-nondet checks checks-shots-nondet "nondet:race" shots explore race -- DET=1
 expect fail checks-shots-nopng-det checks checks-shots-nopng-det "noshot:race" shots explore race -- DET=1
 expect pass checks-fast-good checks checks-fast-good "" fast -- FAST_SHOTS_FILE="$O/two-shots.txt"

@@ -102,6 +102,7 @@ tpf_import ob-assets
 texwizard_import ob-assets
 hud_layout ob-assets
 engine_tables ob-assets
+engine_sounds ob-assets
 hud_mod ob-assets
 words_table ob-assets
 upscale ob-assets

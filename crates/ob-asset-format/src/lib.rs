@@ -22,6 +22,8 @@
 //! - [`docs`]: the generated parts of the specification (rule tables, field tables, schemas) and the check that
 //!   the pages and the code agree.
 //!
+//! - [`engine_sounds`]: engine recordings and the engine-sound assignment of mod packs (audio.md §3.3).
+//!
 //! - [`mount`]: a finished base set mounted as the game's asset layer (import.md §13).
 //!
 //! The game reads its files through [`mount`] when an import exists; the rest of the format is still a draft
@@ -32,6 +34,7 @@
 
 pub mod bundle;
 pub mod digest;
+pub mod engine_sounds;
 pub mod engine_tables;
 pub mod docs;
 pub mod fields;

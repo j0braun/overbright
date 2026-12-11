@@ -458,6 +458,7 @@ fn saving_respects_the_first_run() {
         skip_movies: true,
         skip_title: false,
         car_sound_tuner: false,
+        own_music: false,
         texture_pack: String::new(),
         hud_mod: false,
         language: String::new(),
@@ -626,6 +627,7 @@ fn first_write_uses_the_probes_card() {
         skip_movies: false,
         skip_title: false,
         car_sound_tuner: false,
+        own_music: false,
         texture_pack: String::new(),
         hud_mod: false,
         language: String::new(),
@@ -3512,6 +3514,24 @@ fn mods_car_sound_tuner_line_is_the_opt_in_setting() {
     let mut s = ob_menus::frontend::options::Settings::default();
     super::model::apply_choices(&mut s, &Choices { car_sound_tuner: true, ..a.model.choices.clone() });
     assert!(s.enh.car_sound_tuner);
+}
+
+/// The Your own music line: shown with the setting on (or a music folder in Overbright's folder), its toggle is the
+/// setting `enh.own_music`, off by default.
+#[test]
+fn mods_own_music_line_is_the_opt_in_setting() {
+    let fonts = Fonts::new();
+    let env = FakeEnv;
+    let mut a = app(&env, &fonts, Screen::Mods, 1280, 720, 1.0);
+    assert!(!a.model.choices.own_music, "off by default");
+    let has = |a: &App| super::screens::mod_lines(&a.model).iter().any(|l| l.id == "own_music");
+    a.model.choices.own_music = true;
+    assert!(has(&a));
+    a.event(&Event::Toggle("own_music"));
+    assert!(!a.model.choices.own_music);
+    let mut s = ob_menus::frontend::options::Settings::default();
+    super::model::apply_choices(&mut s, &Choices { own_music: true, ..a.model.choices.clone() });
+    assert!(s.enh.own_music);
 }
 
 /// naming its kind; the filter chips narrow it by kind; the actions under it follow the chosen row's kind.

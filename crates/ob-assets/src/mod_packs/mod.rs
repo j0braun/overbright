@@ -241,6 +241,7 @@ pub fn mount(taken: &[String]) -> Mounted {
         ui_art::mount(&[]);
         strings::mount(&[]);
         crate::engine_tables::mount(&[]);
+        crate::engine_sounds::mount(&[]);
         ROOTS.write().unwrap_or_else(|e| e.into_inner()).clear();
         ACTIVE.write().unwrap_or_else(|e| e.into_inner()).clear();
         return Mounted::default();
@@ -280,6 +281,7 @@ pub fn mount(taken: &[String]) -> Mounted {
     ui_art::mount(&roots);
     strings::mount(&roots);
     crate::engine_tables::mount(&roots);
+    crate::engine_sounds::mount(&roots);
     *ROOTS.write().unwrap_or_else(|e| e.into_inner()) = roots;
     *ACTIVE.write().unwrap_or_else(|e| e.into_inner()) = out.packs.clone();
     out

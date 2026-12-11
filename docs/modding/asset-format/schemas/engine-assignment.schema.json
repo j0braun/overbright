@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "engine-assignment.schema.json",
+  "title": "ob.engine-assignment: the engine recordings a pack gives car types",
+  "description": "audio.md 3.3.1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "type": "string",
+      "pattern": "^ob\\.engine\\-assignment/1\\.[0-9]+$"
+    },
+    "car": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 31,
+            "pattern": "^[!-~]+$"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "minItems": 1,
+            "maxItems": 4
+          },
+          "accel": {
+            "type": "string",
+            "pattern": "^engine-recording:[A-Za-z0-9_]{1,63}$"
+          },
+          "decel": {
+            "type": "string",
+            "pattern": "^engine-recording:[A-Za-z0-9_]{1,63}$"
+          }
+        },
+        "required": [
+          "type",
+          "accel"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "extras": {
+      "$ref": "common.schema.json#/$defs/extras"
+    },
+    "ext": {
+      "$ref": "common.schema.json#/$defs/ext"
+    }
+  },
+  "required": [
+    "schema"
+  ],
+  "additionalProperties": false
+}

@@ -145,6 +145,7 @@ pub(crate) fn qol_rows(s: &Settings) -> Vec<Row> {
         row(RowId::OverlayScale, OVERLAY_SCALE, Kind::Cycle, Some(Value::Owned(format!("{}%", s.overlay.scale)))),
         row(RowId::OverlayLog, OVERLAY_LOG, Kind::Cycle, on_off(s.overlay.csv)),
         row(RowId::ReloadPacks, RELOAD_PACKS, Kind::Cycle, on_off(e.reload_packs)),
+        row(RowId::OwnMusic, OWN_MUSIC, Kind::Cycle, on_off(e.own_music)),
         // See docs/playing/controller-support.md.
         row(RowId::PadLayout, PAD_LAYOUT, Kind::Cycle, Some(pad_layout_value(e.pad.layout))),
         row(
@@ -393,6 +394,9 @@ pub fn detail(category: Category, id: RowId, s: &Settings) -> Option<String> {
         }
         RowId::ReloadPacks => {
             "Watches the HD UI pack and the world and car texture packs: a changed, added or removed image shows within a second, without a restart; Ctrl+R reloads them all. The HD UI and World Texture Pack rows then apply at once. Off: packs are read at startup."
+        }
+        RowId::OwnMusic => {
+            "Plays your own songs (MP3, Ogg Vorbis, FLAC or WAV files) from the music folder in Overbright's data folder where the game would play an EA Trax song, in the order of its playlist.txt or by name. Off: EA Trax, as the original."
         }
         RowId::GenerateTexturePack => {
             use ob_assets::upscale_pack::JobStatus;

@@ -13,6 +13,9 @@ Faults: one per line in the file `faults` next to this script (absent: none), ea
   shotdiff:NAME     --shot NAME draws a different pixel
   nondet:NAME       --shot NAME draws a random pixel (differs run to run)
   panic:NAME        a "panicked at" line in the log of shot / flow / bench NAME
+  sink:NAME         shot / flow / bench NAME opens a sound output (a line in NFSU2_AUDIO_SINK_LOG, as the game's
+                    device path writes it) unless NFSU2_AUDIO_HOST=none, as the game finds no host then
+  sinkalways:NAME   the same, whatever NFSU2_AUDIO_HOST says (a program that opens its own output)
   wavdiff           NFSU2_AUDIO_WAV gets different bytes
   hashdiff:NAME     flow NAME's state hash differs from step 50
   nohash:NAME       flow NAME writes no state hash table
@@ -352,6 +355,12 @@ def main(a):
         print(f'asset layer: 12 reads (1 MB) from base set stub, 0 not in the install, 0 game files from the folder', file=sys.stderr)
     if has('panic', name):
         print(f"thread 'main' panicked at src/stub.rs:1:1: stub panic in {name}")
+    if has('sink', name) and os.environ.get('NFSU2_AUDIO_HOST') != 'none' and os.environ.get('NFSU2_AUDIO_SINK_LOG'):
+        with open(os.environ['NFSU2_AUDIO_SINK_LOG'], 'a') as f:
+            f.write(f'game pid {os.getpid()}: PulseAudio output: stub ({name})\n')
+    if has('sinkalways', name) and os.environ.get('NFSU2_AUDIO_SINK_LOG'):
+        with open(os.environ['NFSU2_AUDIO_SINK_LOG'], 'a') as f:
+            f.write(f'game pid {os.getpid()}: ALSA output: stub ({name})\n')
     if has('rc', name):
         rc = 1
     return 1 if rc else 0

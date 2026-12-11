@@ -157,6 +157,21 @@ pub const SEARCH_ANIMATIONS: &str = "Search animations by the model they move";
 pub const SEARCH_MAGAZINES: &str = "Search magazine covers by name";
 pub const SEARCH_MOVIES: &str = "Search movies by name";
 pub const SEARCH_SPEECH: &str = "Search speech lines by bank, entry or keys";
+/// The Browser's Engine sounds (docs/modding/studio.md "Engine sounds"): the recordings, the bench, the assignment.
+pub const ENGINE_SOUNDS: &str = "Engine sounds";
+pub const SEARCH_ENGINES: &str = "Search engine recordings by name or by a car that plays one";
+pub const HINT_ENGINES: &str = "Engine recordings: Enter plays an rpm sweep, Ctrl+U writes it as a WAV";
+pub const NO_ENGINES: &str = "The game has no engine recordings here";
+pub const PREVIEW_ENGINE: &str = "Engine recording";
+pub const PLAY_SWEEP: &str = "Play sweep";
+pub const USE_FOR_BENCH_CAR: &str = "Use for the Bench car";
+pub const BENCH_CAR_FIRST: &str = "Choose a car on the Bench first: the recording is given to that car";
+pub const RPM_TABLE: &str = "Rpm table";
+pub const LABEL_RPM_RANGE: &str = "Rpm range";
+pub const LABEL_SAMPLE_RATE: &str = "Sample rate";
+pub const LABEL_CYCLES: &str = "Cycles";
+pub const LABEL_PLAYED_BY: &str = "Played by";
+pub const LABEL_GIVEN_BY_MOD: &str = "Given by the mod to";
 pub const HINT_MENUS: &str = "The front end's screens: the preview is the screen as it starts";
 pub const HINT_FONTS: &str = "The front end's bitmap fonts: the glyph sheet and a sample line";
 pub const HINT_ANIMATIONS: &str = "The region's world animations: Enter plays one in World";
@@ -1134,6 +1149,20 @@ pub fn dyno_was(v: &str) -> String {
     SEARCH_MAGAZINES,
     SEARCH_MOVIES,
     SEARCH_SPEECH,
+    ENGINE_SOUNDS,
+    SEARCH_ENGINES,
+    HINT_ENGINES,
+    NO_ENGINES,
+    PREVIEW_ENGINE,
+    PLAY_SWEEP,
+    USE_FOR_BENCH_CAR,
+    BENCH_CAR_FIRST,
+    RPM_TABLE,
+    LABEL_RPM_RANGE,
+    LABEL_SAMPLE_RATE,
+    LABEL_CYCLES,
+    LABEL_PLAYED_BY,
+    LABEL_GIVEN_BY_MOD,
     HINT_MENUS,
     HINT_FONTS,
     HINT_ANIMATIONS,

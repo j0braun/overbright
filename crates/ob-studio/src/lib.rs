@@ -5,6 +5,11 @@
 //! ob-audio, ob-menus) and talks to a running test game through the programs, not a library link
 //! (`scripts/checks/crate_layers.sh` refuses the dependency).
 
+#[cfg(test)]
+mod testkit {
+    ob_testkit::bind!();
+}
+
 pub mod automation;
 pub mod browse;
 pub mod browser;
@@ -19,6 +24,7 @@ pub mod create;
 pub mod data;
 pub mod extensions;
 pub mod dyno;
+pub mod engine_sounds;
 pub mod history;
 pub mod keys;
 pub mod looks;

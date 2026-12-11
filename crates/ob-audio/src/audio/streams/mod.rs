@@ -62,6 +62,9 @@ pub enum MusicContext {
     Stopped,
 }
 
+/// The song index of one of the player's own songs ([`Streams::song`]).
+pub const OWN_SONG: usize = usize::MAX;
+
 /// The speech library's seed before the game runs its init
 /// ([`speech::Library::init`]; 0x82BA34 is .bss 0, not a static 9).
 pub const SPEECH_SEED: u32 = speech::UNINIT_SEED;
@@ -103,8 +106,10 @@ pub struct Streams {
     /// Since when the speech and NIS streams are held (0x46C8D0, the
     /// game's pause), if they are.
     held: Option<LineStamp>,
-    /// The song playing: (index, track, its buffer).
+    /// The song playing: (index, track, its buffer); [`OWN_SONG`] for one of the player's own.
     song: Option<(usize, u32, TrackBuf)>,
+    /// The player's own songs when that opt-in is on (`music::own`): they play where an EA Trax song would.
+    own: Option<music::own::Playlist>,
     /// The music object's playlist state (0x46BAA0's masks and pools).
     /// Its Random mode draws Rand_Int (0x43C1C0) on the game's one state
     /// 0x7EA624 (docs/native-fixes/N-RNG.tsv, 0x46B86F / 0x46BA2F): the audio's
@@ -165,6 +170,7 @@ impl Streams {
             nis_kind: 0,
             held: None,
             song: None,
+            own: None,
             playlist: None,
             title_pick: false,
             context: MusicContext::Off,

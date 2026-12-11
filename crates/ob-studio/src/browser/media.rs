@@ -399,6 +399,7 @@ impl Media for GameMedia {
                 self.with_streaming(|t| views::covers(&mags, &names, &|h| t.get(&h).map(|x| x.name.clone())))
             }
             Kind::Movies => views::movies(&self.root, ob_assets::game_assets::text_language()),
+            Kind::Engines => views::engines(&self.root),
             Kind::Speech => self
                 .with_speech(|_, banks| banks.iter().flat_map(|(n, b)| views::speech(n, b)).collect())
                 .unwrap_or_default(),

@@ -25,7 +25,7 @@ macro_rules! bail {
 /// The note written beside every export.
 pub const NOTE_FILE: &str = "LOCAL-ONLY.txt";
 
-pub(super) const NOTE: &str = "These files are exported from your own copy of the game, for looking at and working from in your own \
+pub(crate) const NOTE: &str = "These files are exported from your own copy of the game, for looking at and working from in your own \
 3D program.\norigin = \"from-game-files\"\nshare = \"local-only\"\nDo not share or publish them: they hold the game's \
 models, textures and sounds.\n";
 

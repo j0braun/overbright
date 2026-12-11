@@ -59,7 +59,7 @@ impl Page {
         let side = if r.height() < 260.0 { (r.height() - 2.0 * pad).clamp(64.0, PIC_MAX) } else { PIC_MAX };
         let pic = match &item.data {
             Data::Menu(_) => Some(Rect::from_min_size(r.left_top() + vec2(pad, pad), vec2((side * 4.0 / 3.0).min(r.width() * 0.5), side.min((r.width() * 0.5) * 0.75)))),
-            Data::Font(_) | Data::Cover(_) => Some(Rect::from_min_size(r.left_top() + vec2(pad, pad), vec2(side, side))),
+            Data::Font(_) | Data::Cover(_) | Data::Engine(_) => Some(Rect::from_min_size(r.left_top() + vec2(pad, pad), vec2(side, side))),
             _ => None,
         };
         let mut budget = PICS_PER_FRAME;
@@ -81,6 +81,7 @@ impl Page {
                     let id = f.texture.and_then(|h| self.picture(&ctx, h, &mut budget));
                     font_sheet(clip, pic, f, id);
                 }
+                Data::Engine(e) => rpm_table(clip, pic, e),
                 Data::Cover(c) => {
                     let first = c.layers.iter().find_map(|l| l.1.first()).map(|p| p.0);
                     let id = first.and_then(|h| self.picture(&ctx, h, &mut budget));
@@ -106,6 +107,7 @@ impl Page {
             Data::Cover(_) => words::PREVIEW_COVER,
             Data::Movie(_) => words::PREVIEW_MOVIE,
             Data::Speech(_) => words::PREVIEW_SPEECH,
+            Data::Engine(_) => words::PREVIEW_ENGINE,
         };
         let g = clip.layout(words::t(kind_line).to_string(), font("body", 13.0), rgb(t.dim), text_w);
         let gh = g.size().y;
@@ -180,6 +182,27 @@ impl Page {
                 }
                 drawn.buttons.push(br);
             }
+            Data::Engine(e) => {
+                // The sound bench: Play sweep, Export WAV, and the recording given to the Bench's car.
+                if ui.put(br, small_button(words::t(words::PLAY_SWEEP), false)).clicked() {
+                    *act = self.act_for_item(h);
+                }
+                drawn.buttons.push(br);
+                let er = Rect::from_min_size(br.right_top() + vec2(8.0, 0.0), vec2(120.0, 24.0));
+                if er.right() <= r.right() - 4.0 {
+                    if ui.put(er, small_button(words::t(words::EXPORT_WAV), false)).clicked() {
+                        *act = Some(Act::ExportEngine { name: e.name.clone() });
+                    }
+                    drawn.buttons.push(er);
+                }
+                let ar = Rect::from_min_size(er.right_top() + vec2(8.0, 0.0), vec2(190.0, 24.0));
+                if ar.right() <= r.right() - 4.0 {
+                    if ui.put(ar, small_button(words::t(words::USE_FOR_BENCH_CAR), false)).clicked() {
+                        *act = Some(Act::AssignEngine { name: e.name.clone() });
+                    }
+                    drawn.buttons.push(ar);
+                }
+            }
             _ => {}
         }
         let _ = (LABEL, theme::dim());
@@ -249,6 +272,30 @@ fn menu_preview(p: &egui::Painter, area: Rect, m: &ob_studio::browser::views::Me
         }
         clip.add(egui::Shape::mesh(mesh));
     }
+    p.rect_stroke(area, 4.0, Stroke::new(1.0, rgb(t.outline)), StrokeKind::Inside);
+}
+
+/// An engine recording's rpm table in `area`: the sample position the granular player reads at each rpm step
+/// (lowest rpm left, highest right; the recording's start at the bottom), the curve the bench sweeps along.
+fn rpm_table(p: &egui::Painter, area: Rect, e: &ob_studio::browser::views::Engine) {
+    let t = tokens();
+    p.rect_filled(area, 4.0, draw::page_fill());
+    let inner = area.shrink(10.0);
+    let n = e.positions.len().max(2) - 1;
+    let pts: Vec<Pos2> = e
+        .positions
+        .iter()
+        .enumerate()
+        .map(|(i, &s)| {
+            let x = inner.left() + inner.width() * i as f32 / n as f32;
+            let y = inner.bottom() - inner.height() * (s as f32 / e.frames.max(1) as f32);
+            pos2(x, y)
+        })
+        .collect();
+    p.add(egui::Shape::line(pts, Stroke::new(1.5, rgb(t.lime))));
+    p.text(inner.left_top(), Align2::LEFT_TOP, words::t(words::RPM_TABLE), font("body", 12.0), rgb(t.dim));
+    p.text(inner.left_bottom(), Align2::LEFT_BOTTOM, format!("{:.0}", e.min_rpm), font("body", 12.0), rgb(t.dim));
+    p.text(inner.right_bottom(), Align2::RIGHT_BOTTOM, format!("{:.0}", e.max_rpm), font("body", 12.0), rgb(t.dim));
     p.rect_stroke(area, 4.0, Stroke::new(1.0, rgb(t.outline)), StrokeKind::Inside);
 }
 

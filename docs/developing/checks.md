@@ -868,6 +868,11 @@ and our Xvfb (by PID) are stopped.
   headless run) writes the status `exit()` was given before it carries on; rc 137 with the program's own note
   counts as that status and is listed in a `wine_exit_kills:` line, rc 137 without one (killed before it exited)
   stays a failure. Without `cc` the runs go as before (`exit notes: off`). `--env-check` proves both cases.
+- No sound output: `checks.sh` exports `NFSU2_AUDIO_HOST=none` for everything it starts (the game finds no sound
+  host, so it opens no device; its captures use the offline mixer and `NFSU2_AUDIO_WAV` files) and
+  `NFSU2_AUDIO_SINK_LOG=<outdir>/audio-sinks.log`: the game's device path adds a line to that file for every output
+  it opens. The step "no sound output" at the end fails the set when the file has a line ("sound output opened").
+  `selfcheck.sh` proves both sides (`checks-shots-sink-host-none`, `checks-shots-sink-opened`).
 - `NFSU2_HEADLESS_ONLY`: `checks.sh` exports it for everything it starts, and Wine hands the Unix environment to
   the Windows program, so the windowed steps (`w_window`, `l_play`) drop it (one wrapper, only with our own
   display set); every other Wine run sets it itself (stand-alone runs too), and the Linux reference shots do.

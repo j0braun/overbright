@@ -2264,6 +2264,24 @@ pub fn mod_lines(m: &Model) -> Vec<ModLine> {
             note: None,
         });
     }
+    // The player's own songs in place of EA Trax (`enh.own_music`, docs/playing/own-music.md): opt-in, shown when the
+    // music folder is there or the setting is on.
+    let folder = ob_core::platform::dirs::app().join("music");
+    if folder.is_dir() || m.choices.own_music {
+        v.push(ModLine {
+            kind: ListKind::Sound,
+            id: "own_music",
+            name: "Your own music".into(),
+            detail: format!(
+                "{} · the songs in {} (MP3, Ogg Vorbis, FLAC, WAV). Off: EA Trax",
+                ListKind::Sound.one(),
+                folder.display()
+            ),
+            on: m.choices.own_music && live,
+            enabled: live,
+            note: None,
+        });
+    }
     for (i, r) in mods.maps.iter().enumerate().take(MAP_IDS.len()) {
         let detail = match m.studio_seen.held_on(&r.folder) {
             Some(h) if h.by_studio() => format!("{} · being edited in Studio", map_detail(r)),
@@ -4629,6 +4647,7 @@ impl<'e> App<'e> {
             (Screen::Mods, Event::Toggle("car_sounds")) => {
                 self.model.choices.car_sound_tuner = !self.model.choices.car_sound_tuner
             }
+            (Screen::Mods, Event::Toggle("own_music")) => self.model.choices.own_music = !self.model.choices.own_music,
             (Screen::Mods, Event::Activate("hud_add")) => {
                 let start = self.model.browse.dir.clone();
                 let start = (self.model.browse.purpose == BrowseFor::HudMod && !start.as_os_str().is_empty())

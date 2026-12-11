@@ -270,6 +270,9 @@ impl Old for Enhancements {
         if self.car_sound_tuner {
             v.push("Car Sound Tuner sounds".into());
         }
+        if self.own_music {
+            v.push("own music".into());
+        }
         v
     }
 
@@ -489,6 +492,9 @@ impl Old for Enhancements {
         if self.car_sound_tuner != d.car_sound_tuner {
             out.push_str(&format!("enh.car_sound_tuner {}\n", u8::from(self.car_sound_tuner)));
         }
+        if self.own_music != d.own_music {
+            out.push_str(&format!("enh.own_music {}\n", u8::from(self.own_music)));
+        }
     }
 
     /// An options.txt line's key and value; false when the key is not one
@@ -510,6 +516,7 @@ impl Old for Enhancements {
             "enh.skip_title" => self.skip_title = value.parse::<u32>().map_or(self.skip_title, |v| v.min(2) as u8),
             "enh.skip_movies" => self.skip_movies = value != "0",
             "enh.car_sound_tuner" => self.car_sound_tuner = value != "0",
+            "enh.own_music" => self.own_music = value != "0",
             "enh.boot_loading_min_ms" => {
                 self.boot_loading_min_ms = value
                     .parse::<u32>()
@@ -777,6 +784,7 @@ pub(super) fn old_preset_base(e: &mut Enhancements) {
         skip_title: qol.skip_title,
         skip_movies: qol.skip_movies,
         car_sound_tuner: qol.car_sound_tuner,
+        own_music: qol.own_music,
         lists_open_installed: qol.lists_open_installed,
         fix_models: qol.fix_models,
         pad: qol.pad,

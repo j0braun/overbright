@@ -124,6 +124,7 @@ references (by name or hash) resolve in the referencing unit by the engine's ori
 | – | `ob.credits/1.0`, `ob.legal-text/1.0`, `ob.memcard-text/1.0`, `ob.subtitles/1.0` | `credits:<language>/<FILE>`, `legal-text:<language>/<FILE>`, `memcard-text:<language>`, `subtitles:<NAME>` | [text.md](text.md) |
 | `sound-bank`, `sound`, `sound-event` | `ob.sound-bank/1.0` | `<DIR>/<STEM>` (`IG_GLOBAL/ENV_COMMON_MB`), `…/<slot>`, `…/<EVENT>` (file names: no case) | [audio.md](audio.md) |
 | `engine-recording` | `ob.engine-recording/1.0` | file stem (no case) | [audio.md](audio.md) |
+| – | `ob.engine-assignment/1.0` (packs) | one per pack (`audio/engine/assign.toml`); a line per car type and engine level | [audio.md](audio.md) |
 | `speech-line`, `speech-event` | `ob.speech-bank/1.0` | `<bank>/<entry>/<record>`, `<bank>/0xNNNN` | [audio.md](audio.md) |
 | `music-stream`, `music-event` | `ob.music-map/1.0` | `<map>/<index>` | [audio.md](audio.md) |
 | `mix-map`, `reverb-preset` | `ob.mix-map/1.0`, `ob.reverb-preset/1.0` | file stem | [audio.md](audio.md) |
