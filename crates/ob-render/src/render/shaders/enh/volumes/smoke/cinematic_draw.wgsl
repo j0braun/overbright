@@ -21,6 +21,14 @@ struct Frame {
     lamps: array<vec4<f32>, 32>,
     spots: array<vec4<f32>, 12>,
     points: array<vec4<f32>, 32>,
+    // The volumetric grid's box (min, the blend band; max, 1 with the
+    // volume on: only the far field is drawn here).
+    grid_lo: vec4<f32>,
+    grid_hi: vec4<f32>,
+    // The far field's light and opacity gains (smoke_cinematic `FAR_LIGHT`,
+    // `FAR_OPACITY`: the billboards as bright and dense as the volume at the
+    // hand-over), 0, 0.
+    far: vec4<f32>,
 }
 
 @group(0) @binding(0) var<storage, read> puffs: array<Puff>;
@@ -115,11 +123,17 @@ fn vs_puff(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     // same smoke covers more (mass kept roughly).
     let grow = 1.0 + puff.p4.z * sqrt(puff.p0.w);
     var size = cubic(d.size, min(tn, 1.0)).x * puff.p3.x * grow;
-    var col = clamp(cubic(colors[puff.ids.y], select(t, min(t * 1.6, 1.0), haze)), vec4(0.0), vec4(255.0)) / 255.0;
+    // The opacity runs the native colour curve over the native life (the
+    // original's onset and fade); the haze over 1.25 native lives.
+    var col = clamp(cubic(colors[puff.ids.y], min(select(tn, t * HAZE_COLOUR, haze), 1.0)), vec4(0.0), vec4(255.0)) / 255.0;
     // The procedural lump replaces the sprite's opacity: the same smoke
     // mass (the sprite's mean opacity over a lump's, about 0.4).
     col.a *= puff.p4.y / pow(grow, 0.5) * d.params3.x * 2.5;
-    col.a *= smoothstep(0.0, select(0.08, 0.6, haze), puff.p0.w) * (1.0 - smoothstep(select(0.6, 0.4, haze), 1.0, t));
+    col.a *= smoothstep(0.0, select(0.08, 0.3, haze), puff.p0.w) * (1.0 - smoothstep(select(0.6, 0.4, haze), 1.0, t));
+    // With the volume on: only the part outside its grid (the far field).
+    if (f.grid_hi.w > 0.5) {
+        col.a *= 1.0 - inside_weight(puff.p0.xyz, f.grid_lo, f.grid_hi.xyz);
+    }
     let rel = puff.p0.xyz - f.eye.xyz;
     let depth = dot(rel, f.forward.xyz);
     if (size <= 0.0 || depth <= 0.05 || col.a <= 0.002) {
@@ -218,12 +232,22 @@ fn fs_puff(in: Out) -> OitOut {
     if (a <= 0.002) {
         discard;
     }
+    if (f.grid_hi.w > 0.5) {
+        a *= f.far.y;
+    }
     a = clamp(a, 0.0, 0.97);
     // The native colour (2 · tex · colour) as the smoke's albedo; steam
     // (wet road) whiter.
     let tex = textureSampleLevel(smoke_tex, smoke_samp, in.cell.xy + in.uv * in.cell.zw, i32(in.misc.w), 0.0);
     var albedo = clamp(2.0 * tex.rgb * in.color.rgb, vec3(0.0), vec3(1.0));
     albedo = mix(albedo, max(albedo, vec3(f.params2.z)), in.kind.x);
+    // The far field (the volume on): the volume's albedo (smoke_volume.wgsl:
+    // mostly the native colour's grey, lifted to a smoke grey; volume.rs
+    // LOOK tint 0.12, grey 0.78), so the hand-over at the grid keeps the hue.
+    if (f.grid_hi.w > 0.5) {
+        let lum = dot(albedo, vec3(0.3, 0.59, 0.11));
+        albedo = mix(vec3(lum), albedo, 0.12) * (max(lum, 0.78) / max(lum, 1e-3));
+    }
     // A normal from the billow's shape: a sphere bent by the density
     // gradient (bumps face out of the cloud).
     let nz = sqrt(max(1.0 - r2, 0.0));
@@ -246,6 +270,9 @@ fn fs_puff(in: Out) -> OitOut {
     rgb += albedo * in.light * wrap * shadow * rim * f.params.z;
     // Weighted blended OIT (McGuire & Bavoil 2013, eq. 10 on the view depth).
     let w = clamp(10.0 / (1e-5 + pow(z / 5.0, 2.0) + pow(z / 200.0, 6.0)), 1e-2, 3e3);
+    if (f.grid_hi.w > 0.5) {
+        rgb *= f.far.x;
+    }
     o.accum = vec4(rgb * a, a) * w;
     o.reveal = vec4(a, 0.0, 0.0, 0.0);
     return o;

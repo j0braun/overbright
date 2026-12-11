@@ -609,6 +609,65 @@ now also checks the steam share and builds the volume.
 * The stronger wet interaction (docs/notes/graphics/wet-road-car.md "Clearly visible, volumetric") is the second player: Wet Road Interaction's spray through its own
   `VolumeFx` (CPU particles, a flatter grid nearer the eye via `set_anchor`, more march steps for long thin media).
 
+## Cinematic smoke timing against the original
+
+Reported: the Cinematic smoke appeared too late, was too big, lived too long and ended a few tens of metres
+from the camera, where Ultra's reaches the native emitters' range.
+
+**The original (measured).** Under Wine, the vanilla game, a Quick Race (the 206, City Park), a handbrake
+skid at ~34 mph to a stop, 30 frames a second, the game clock at 101 % of real time (load ~18): smoke is
+visible behind the wheels within ~0.3 s of the skid's start; the car stops ~1.2 s later; the cloud is dense
+until ~1.6 s after that, faint at ~2.0 s, a trace at ~2.3 s and gone ~2.6 s after the emission ended
+(the maintainer's private capture, `native_skid_series`). This matches the road smoke's descriptions in
+GLOBALB (XETT_RoadSk_SmkA / RoadSp_SmkA: life 4.0 s ± 0.3; opacity 0 → 88 at 0.4 s, peak 152 at 1.2 s,
+below 20 by 3.2 s; size 0.2 → 1.1 m at 1.2 s, 4.3 m at 3.4 s, 7 m at the end; spawning within 200 m).
+
+**Cinematic before.** A billow lived 1.9 native lives (7.6 s) and its opacity ran the native curve over
+that stretched life: dense only after ~0.8 s, peak at 2.3 s, visible to ~6 s; a haze puff per birth lived 3.2
+native lives (12.8 s, its curve over 8 s); sizes 0.8 × the native curve × (1 + 0.22 √age), haze 1.3 ×
+(1 + 0.45 √age). The volume's grid (64 × 64 × 16 m) sits 22 m ahead of the eye: smoke more than ~54 m ahead
+or ~10 m behind was not drawn.
+
+**Now** (`smoke_cinematic::CINEMATIC`, `smoke_volume.wgsl`, `cinematic_draw.wgsl`):
+* A billow's opacity runs the native colour curve over the **native life** (as the original: visible
+  within 0.3 s, densest at 1.2 s, gone by ~3.5 s), and it lives 1.15 native lives (a short tail); size
+  0.6 × the native curve × (1 + 0.12 √age).
+* The haze puff: 1.6 native lives, its curve over 1.25 native lives (gone ~4 s), fades in over 0.3 s (was
+  0.6), size 1.0 × (1 + 0.25 √age).
+* **Draw distance as Ultra**: the smoke outside the volume's grid is drawn by the Cinematic billboards (the
+  far field; the same pool and lights, the volume's grey albedo so the hue matches), the smoke inside by the
+  volume; across a 6 m band inside the grid's walls and roof (1 m above its floor) the two share each puff
+  (`smoke_volume::inside_weight`, smooth: no seam, no pop as the grid follows the eye). The spawning range
+  is the native emitters' (150–200 m), as for High / Ultra. The far field is the cheaper algorithm for small,
+  distant smoke (a billboard per puff at the reduced resolution instead of a larger grid).
+* Steam, wakes, lights and the volume's look are unchanged.
+
+Evidence (the maintainer's private captures, 1920 × 1080, `--bench racing 700` with NFSU2_BENCH_KIND=drift,
+perf.sh's Extreme lines plus the Particles row, frames dumped; columns Original | Ultra | Cinematic before |
+Cinematic after): `cmp_start` (the race-start burnouts, 0.25 s apart: the cloud is smaller and clears ~1 s
+sooner), `cmp_drift` (the drift: no wall behind the car), `farall` (a build with an empty grid: every puff
+drawn by the far field, against the volume). The same shots at 3840 × 2160 were taken for the cost runs.
+
+**Cost** (GPU busy ms/frame, reference desktop GPU (RADV), 3840 × 2160, the drift bench above, 600 frames,
+same session, load 50–70 from other work): Original 9.86 (2 runs); Cinematic before 10.16 (4 runs), after
+10.21 (4 runs): +0.30 → +0.35 over Original. The far-field passes cost 0.18 ms at 4K and 0.05 ms at 1080p
+(`graphics: smoke cinematic draw`); the smaller, shorter-lived smoke pays most of it back. The row's cost
+(`PARTICLES_CINEMATIC_COST_4K`, the budget table's explore burnout, 1.35) is raised by the measured net
++0.05 to 1.40 (**derived**, not re-measured in that scene).
+
+Tests: `smoke_cinematic::tests::native_timing` (life, sizes, the curve on the native life in both
+shaders, the haze's constant), `smoke_volume::tests::far_field_hand_over` (the grid's reach, the
+hand-over's continuity, the shaders' mirror).
+
+**The hand-over without a step.** Untoned, the far-field billboards were about twice as bright and denser
+than the volume (no self-shadowing): a rival's trail crossing the grid's edge turned whiter beyond it. Measured
+on the same puffs drawn both ways (a build drawing every puff as billboards, the drift bench, six frames, the
+smoke's mean lift over the bare scene): volume 33.7, billboards 67.0 untoned, 30.8 with the far field's light
+× 0.75 and opacity × 0.55 (`FAR_LIGHT`, `FAR_OPACITY`), which it now uses. Evidence `seam_zoom` (the
+maintainer's private captures, `--bench racing` drift frames 2460 / 2480 at 1920 × 1080, a rival's trail across
+the grid's edge: without the far field | untoned | toned). The billboards still cannot be as dark in a
+dense core as the volume; at the hand-over's distance (≥ 30 m) the puffs are old and thin.
+
 ## Tyre smoke toward current games
 
 Goal: smoke closer to current games. Scope (frozen): polish

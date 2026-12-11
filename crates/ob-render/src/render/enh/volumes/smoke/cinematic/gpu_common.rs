@@ -31,6 +31,13 @@ pub(super) struct FrameUniform {
     pub(super) lamps: [[f32; 4]; 2 * MAX_LAMPS],
     pub(super) spots: [[f32; 4]; 3 * MAX_SPOTS],
     pub(super) points: [[f32; 4]; 2 * MAX_POINTS],
+    /// The volumetric grid's box this frame (min xyz, the blend band; max
+    /// xyz, 1 with the volume on): the billboards draw only the smoke
+    /// outside it (the far field, `smoke_volume::inside_weight`).
+    pub(super) grid_lo: [f32; 4],
+    pub(super) grid_hi: [f32; 4],
+    /// The far field's light and opacity gains ([`FAR_LIGHT`], [`FAR_OPACITY`]), 0, 0.
+    pub(super) far: [f32; 4],
 }
 
 #[repr(C)]

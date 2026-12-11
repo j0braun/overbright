@@ -11,6 +11,8 @@ pub(super) struct Uniform {
     p0: [f32; 4],
     p1: [f32; 4],
     p2: [f32; 4],
+    /// x, y the cloud layer's drift (m, [`Clouds::drift`]), z, w 0.
+    p3: [f32; 4],
     main_rows: [[f32; 4]; PAIRS * ROWS * 3],
     cap_rows: [[f32; 4]; PAIRS * ROWS * 3],
 }
@@ -27,6 +29,68 @@ pub struct SkyParams {
     /// The pair drawn and, while fading, the pair faded from and SKYMORPHALPHA.
     pub set: usize,
     pub morph: Option<(usize, f32)>,
+    /// The cloud layer at the newest tick ([`CloudState`]); None before
+    /// the first tick (then the rain as it is, the drift from the clock).
+    pub clouds: Option<Clouds>,
+}
+
+/// The cloud layer's time constant (s): its rain look (cover, height,
+/// darkness, wind) follows the weather's rain amount this slowly, so
+/// clouds build up and clear over some 20 s instead of jumping with the
+/// rain (which reaches its amount in about a second, 0x61F130).
+pub const CLOUD_TAU: f32 = 8.0;
+
+/// The cloud layer's wind (m/s) at `rain` (0..1): faster in rain.
+pub fn cloud_wind(rain: f32) -> glam::Vec2 {
+    glam::Vec2::new(6.0, 2.5) * (1.0 + 1.2 * rain)
+}
+
+/// The cloud layer's state at a tick: its smoothed rain and how far the
+/// wind has carried it (m). The drift is integrated tick by tick, so a
+/// change of the wind's speed (rain coming in) changes how fast the clouds
+/// move, never where they are (before, the offset was speed × clock: the
+/// rain's ramp threw the whole layer kilometres across the sky in a second,
+/// and the panorama's quarter-row update showed it as streaks).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Clouds {
+    pub rain: f32,
+    pub drift: glam::Vec2,
+}
+
+/// [`Clouds`] stepped on the world tick (the same at every display rate).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CloudState {
+    /// The last tick's clock and clouds.
+    last: Option<(f32, Clouds)>,
+}
+
+impl CloudState {
+    /// The clouds after a tick of `dt` s ending at clock `time` with the
+    /// weather's `rain`. The first tick (and after a clock jump: a load,
+    /// a restart) starts from the rain as it is and the drift the old
+    /// formula gave (speed × clock: an unchanged dry sky), not from zero.
+    pub fn step(&mut self, time: f32, rain: f32, dt: f32) -> Clouds {
+        let rain = rain.clamp(0.0, 1.0);
+        let c = match self.last {
+            Some((t0, c)) if time >= t0 && time - t0 <= 1.0 => {
+                let r = c.rain + (rain - c.rain) * (1.0 - (-dt.max(0.0) / CLOUD_TAU).exp());
+                Clouds { rain: r, drift: c.drift + cloud_wind(r) * dt.max(0.0) }
+            }
+            _ => Clouds { rain, drift: cloud_wind(rain) * time },
+        };
+        self.last = Some((time, c));
+        c
+    }
+
+    /// The newest tick's clouds.
+    pub fn current(&self) -> Option<Clouds> {
+        self.last.map(|(_, c)| c)
+    }
+
+    /// Forget the state (the row off: the next tick starts afresh).
+    pub fn reset(&mut self) {
+        self.last = None;
+    }
 }
 
 /// The sky at one tick, as its panorama rows are drawn from it
@@ -42,6 +106,9 @@ pub struct SkyTick {
     pub rain: f32,
     pub set: usize,
     pub morph: Option<(usize, f32)>,
+    /// The cloud layer at this tick (the renderer's [`CloudState`] sets
+    /// it when the tick is queued).
+    pub clouds: Clouds,
 }
 
 /// The panorama's per-tick uniforms (one frame commits at most this many
@@ -75,6 +142,13 @@ pub fn night_weight(set: usize, morph: Option<(usize, f32)>) -> f32 {
         }
         None => night(set),
     }
+}
+
+/// The uniform's drift (`p3`): the clouds' drift, plus the wind over
+/// `NFSU2_NIGHT_SKY_TIME`'s offset (a tuning aid).
+fn drift_uniform(c: Clouds) -> [f32; 4] {
+    let d = c.drift + cloud_wind(c.rain) * crate::render::debug_env::nfsu2_night_sky_time().unwrap_or(0.0);
+    [d.x, d.y, 0.0, 0.0]
 }
 
 /// The flattened rows of a [`Palette`] (made at every world load: < 5 ms, so the row can be switched on in game).
@@ -422,6 +496,7 @@ impl NightSky {
         let (from, alpha) = p.morph.unwrap_or((p.set, 1.0));
         let weight = night_weight(p.set, p.morph);
         self.weight.store(weight.to_bits(), Ordering::Relaxed);
+        let clouds = p.clouds.unwrap_or(Clouds { rain: rain(), drift: cloud_wind(rain()) * p.time });
         let u = Uniform {
             inv_view_proj: p.view_proj.inverse().to_cols_array_2d(),
             view_rot_proj: p.view_proj.to_cols_array_2d(),
@@ -430,7 +505,7 @@ impl NightSky {
             fog_color: [p.fog_color[0], p.fog_color[1], p.fog_color[2], 1.0],
             p0: [
                 p.time + crate::render::debug_env::nfsu2_night_sky_time().unwrap_or(0.0),
-                rain(),
+                crate::render::debug_env::nfsu2_night_sky_rain().unwrap_or(clouds.rain),
                 (p.set / 2).min(PAIRS - 1) as f32,
                 (from / 2).min(PAIRS - 1) as f32,
             ],
@@ -447,6 +522,7 @@ impl NightSky {
                 weight,
                 0.0,
             ],
+            p3: drift_uniform(clouds),
             main_rows: self.rows.0,
             cap_rows: self.rows.1,
         };
@@ -474,11 +550,12 @@ impl NightSky {
             u.eye = k.eye.extend(1.0).to_array();
             u.p0 = [
                 k.time + crate::render::debug_env::nfsu2_night_sky_time().unwrap_or(0.0),
-                crate::render::debug_env::nfsu2_night_sky_rain().unwrap_or(k.rain),
+                crate::render::debug_env::nfsu2_night_sky_rain().unwrap_or(k.clouds.rain),
                 (k.set / 2).min(PAIRS - 1) as f32,
                 (from / 2).min(PAIRS - 1) as f32,
             ];
             u.p1[0] = alpha;
+            u.p3 = drift_uniform(k.clouds);
             u.p2[0] = phase as f32;
             u.p2[2] = night_weight(k.set, k.morph);
             u

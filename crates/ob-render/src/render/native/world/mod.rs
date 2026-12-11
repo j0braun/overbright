@@ -112,6 +112,8 @@ pub struct WorldRenderer {
     pub(in crate::render) fx_sim: crate::render::enh::weather::host::WeatherSim,
     /// The ticks whose sky panorama rows the next frame commits.
     pub(in crate::render) sky_ticks: Vec<sky_ng::SkyTick>,
+    /// The Next-Gen sky's cloud layer, stepped on the tick.
+    pub(in crate::render) sky_clouds: sky_ng::CloudState,
     /// Wet Road Interaction (docs/notes/graphics/wet-road-car.md): made when the row
     /// is first on in a wet scene; bindings 12–14's placeholders.
     pub(in crate::render) wet_road: Option<wet_road::WetRoad>,
@@ -393,6 +395,7 @@ impl WorldRenderer {
             fx_view: None,
             fx_sim: Default::default(),
             sky_ticks: Vec::new(),
+            sky_clouds: Default::default(),
             wet_road: None,
             spray_volume: None,
             wet_placeholder,

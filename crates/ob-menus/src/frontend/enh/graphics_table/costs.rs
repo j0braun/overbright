@@ -41,8 +41,9 @@ pub(super) const PARTICLES_ULTRA_COST_4K: f32 = 3.68;
 /// The values are now the budget table's (`SSAA_COSTS_4K` above);
 /// before:
 /// The volumetric Cinematic smoke (docs/notes/graphics/smoke.md "Cost": GPU
-/// busy ms over Original at 4K, light drift smoke, same bench as High / Ultra).
-pub(super) const PARTICLES_CINEMATIC_COST_4K: f32 = 1.35;
+/// busy ms over Original at 4K, light drift smoke, same bench as High / Ultra),
+/// plus the far field's net +0.05 ("Cinematic smoke timing against the original").
+pub(super) const PARTICLES_CINEMATIC_COST_4K: f32 = 1.40;
 /// Sparks & Fire Next-Gen at 4K (docs/notes/graphics/sparks-fire.md, "Cost"): a scrape or a shot.
 pub(super) const SPARKS_FIRE_COST_4K: f32 = 0.2;
 /// Ambient Detail's measured costs (docs/notes/graphics/ambient-detail.md "Cost": GPU busy ms over

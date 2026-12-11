@@ -220,13 +220,16 @@ impl WorldRenderer {
             });
         }
         // The Next-Gen sky's panorama rows (one quarter a tick).
-        if let Some(k) = t.sky.filter(|_| o.sky != 0) {
+        if let Some(mut k) = t.sky.filter(|_| o.sky != 0) {
+            // The cloud layer on the tick (smoothed rain, integrated drift).
+            k.clouds = self.sky_clouds.step(k.time, k.rain, t.dt);
             self.sky_ticks.push(k);
             if self.sky_ticks.len() > 4 {
                 self.sky_ticks.remove(0);
             }
         } else {
             self.sky_ticks.clear();
+            self.sky_clouds.reset();
         }
     }
 
