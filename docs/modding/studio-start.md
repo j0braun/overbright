@@ -32,7 +32,7 @@ If the launcher says Studio's program is not beside it, unpack the whole downloa
   mod, go to a street, place a prop, drive it in the game and share it. *Make your first race* takes six: make a
   mod, choose a base track, place the start, add race points, test the race and share it.
 - **World and Races**: the map editor inside Studio, on the open mod. World brings the prop tools forward, Races
-  the race tools. It is the same editor `overbright-editor` opens. The right dock's **Browser** tab (also in Runs
+  the race tools. The launcher's "Open in Studio" on a map mod opens it here. The right dock's **Browser** tab (also in Runs
   and on the Mod page) is the Browser's search beside your work, so you need not leave the place you are in.
 - **Changes** (Ctrl+D): every value your mod changes, beside the original, and which mod wins where two give the
   same value, textures you painted included. *Reset* gives a value back.
@@ -71,8 +71,8 @@ These come in a later update (#414):
 
 - **Keys and pads** in Settings: #414 (open).
 
-The map editor (`overbright-editor`, [Map editor](map-editor.md)) is still in the download and edits the same map
-mods.
+The map editor ([Map editor](map-editor.md)) is these two workspaces: there is no separate editor program in the
+download.
 
 ## How it is checked
 

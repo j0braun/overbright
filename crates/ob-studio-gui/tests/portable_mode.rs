@@ -1,6 +1,6 @@
-//! Portable mode end to end for the map editor (docs/playing/platform-dirs.md,
+//! Portable mode end to end for Studio (its World workspace hosts the map editor) (docs/playing/platform-dirs.md,
 //! "Portable mode"; the game's side is the root package's
-//! tests/portable_mode.rs): the editor binary, linked into a program folder
+//! tests/portable_mode.rs): the Studio binary, linked into a program folder
 //! with `portable.txt` beside it, run under a fake home (HOME, XDG unset,
 //! LOCALAPPDATA, APPDATA, TMPDIR all inside the test's folder): everything
 //! it writes lands in `<program>/data`, nothing in the fake home or
@@ -15,7 +15,7 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-/// The test's folder: `prog/` (the editor binary, hard-linked, else copied),
+/// The test's folder: `prog/` (the Studio binary, hard-linked, else copied),
 /// `home/`, `appdata/`, `tmp/` and `cwd/` (the current folder of the run).
 /// Under the target folder, so the hard link works; removed when dropped.
 struct Install(PathBuf);
@@ -26,9 +26,9 @@ impl Install {
         for d in ["prog", "home", "appdata", "tmp", "cwd"] {
             std::fs::create_dir_all(base.join(d)).unwrap();
         }
-        let exe = base.join("prog/overbright-editor");
-        if std::fs::hard_link(env!("CARGO_BIN_EXE_overbright-editor"), &exe).is_err() {
-            std::fs::copy(env!("CARGO_BIN_EXE_overbright-editor"), &exe).unwrap();
+        let exe = base.join("prog/overbright-studio");
+        if std::fs::hard_link(env!("CARGO_BIN_EXE_overbright-studio"), &exe).is_err() {
+            std::fs::copy(env!("CARGO_BIN_EXE_overbright-studio"), &exe).unwrap();
         }
         if portable {
             std::fs::write(base.join("prog/portable.txt"), "").unwrap();
@@ -40,7 +40,7 @@ impl Install {
         self.0.join(rel)
     }
 
-    /// The program `name` (`overbright-editor`) with `args`, in `cwd`
+    /// The program `name` (`overbright-studio`) with `args`, in `cwd`
     /// (default: the test's `cwd/`), with nothing of this machine's
     /// environment but PATH and the extra variables `vars`.
     fn run_program(&self, name: &str, args: &[&str], cwd: Option<&Path>, vars: &[(&str, &Path)]) -> Output {
@@ -87,7 +87,7 @@ impl Install {
             .files("prog")
             .into_iter()
             .filter(|f| {
-                f != "prog/overbright-editor"
+                f != "prog/overbright-studio"
                     && f != "prog/portable.txt"
                     && f != "prog/data"
                     && !f.starts_with("prog/data/")
@@ -103,7 +103,7 @@ impl Drop for Install {
     }
 }
 
-/// The map editor in a portable install follows the same rules as the
+/// Studio's World workspace in a portable install follows the same rules as the
 /// game: it finds the game folder kept in `data/game-root.txt`, opens the
 /// map mod in `data/maps`, keeps its recent list in `data/` and the
 /// driver's shader caches in `data/cache/driver`; nothing is written in
@@ -111,7 +111,7 @@ impl Drop for Install {
 /// the home folders. Drawn off-screen (`--shot`): no window.
 #[test]
 #[cfg_attr(not(ob_game), ignore = "needs NFSU2_ROOT (the player's own game files)")]
-fn the_map_editor_writes_only_beside_the_program_when_portable() {
+fn studio_world_writes_only_beside_the_program_when_portable() {
     let root = ob_core::platform::paths::absolute(&common::game_root());
     // The asset cache: the tests' own (not the install's), so the run
     // does not rebuild it.
@@ -126,8 +126,8 @@ fn the_map_editor_writes_only_beside_the_program_when_portable() {
         let shot = data.join("shot.png");
         let shot_s = shot.to_str().expect("a UTF-8 test path");
         let out = i.run_program(
-            "overbright-editor",
-            &["--shot", shot_s, "--size", "320x240", "--mod", "portable-test"],
+            "overbright-studio",
+            &["--shot", shot_s, "--size", "320x240", "--workspace", "world", "--mod", "portable-test"],
             None,
             &[("NFSU2_CACHE_DIR", &cache)],
         );
@@ -139,7 +139,7 @@ fn the_map_editor_writes_only_beside_the_program_when_portable() {
             "portable-test\n"
         );
         if portable {
-            i.assert_only_data("the map editor");
+            i.assert_only_data("Studio");
         } else {
             assert!(!i.path("prog/data").exists(), "no data folder without the marker");
         }

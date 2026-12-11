@@ -51,18 +51,16 @@
 #               (in the launcher's data folder) reaches the title screen, no panic line in either log
 # A program the checks' scoped build left out (WINE_UNBUILT from checks.sh: a crate outside the affected test set) is not
 # built in this run: a step that needs it is SKIP ("not built in this scope"), never FAIL; a full run names none.
-# The map editor (overbright-editor.exe beside the build's game: $WINE_EDITOR, else dist/windows/overbright-editor.exe;
-# when the build is made here it must be there, with WINE_EXE given and none found it is skipped; LINUX_EDITOR,
-# default $CARGO_TARGET_DIR/<profile>/overbright-editor, draws the references with the same arguments):
-#   e_start     `overbright-editor.exe --shot` (no map mod open, 1280x720) on Vulkan: exits 0, a PNG of that size,
-#               the image matches the Linux editor's within the tolerance
-#   e_props     the same with a map mod made here open on the city (Props mode, the 3D view: the world loaded and drawn
+# Studio (overbright-studio.exe beside the build's game: $WINE_STUDIO, else dist/windows/overbright-studio.exe; when the
+# build is made here it must be there, with WINE_EXE given and none found it is skipped; LINUX_STUDIO, default
+# $CARGO_TARGET_DIR/<profile>/overbright-studio, draws the references with the same arguments). Its World and Races
+# workspaces are the map editor:
+#   s_start     `overbright-studio.exe --shot` (Home, no map mod open, 1280x720) on Vulkan: exits 0, a PNG of that size,
+#               the image matches the Linux Studio's within the tolerance
+#   s_props     the same with a map mod made here open on the city in World (the 3D view: the world loaded and drawn
 #               by the game's renderer under Wine), 1280x720; the view is not the same run to run even on Linux, so
 #               the comparison is reported and the view must not be one flat colour
-#   e_races     the same mod in Races mode on the 2D road-network map at 1600x960 and display scale 1.5
-# Studio (overbright-studio.exe beside the editor: $WINE_STUDIO, else dist/windows/overbright-studio.exe; skipped when
-# there is none; LINUX_STUDIO, default $CARGO_TARGET_DIR/<profile>/overbright-studio, draws the reference):
-#   s_start     `overbright-studio.exe --shot` (Home, the same maps folder, 1280x720) on Vulkan: as e_start
+#   s_races     the same mod in Races on the 2D road-network map at 1600x960 and display scale 1.5
 # Every log is grepped for panic / validation-error lines (any one fails its step).
 # rc 137 from Wine after the program's own exit (wine_exit_note.c, "Wine's end of a finished program" below) counts
 # as the status the program exited with; the line "wine_exit_kills:" lists those runs.
@@ -542,9 +540,9 @@ check_dx12() { # EXE REF
   fi
 }
 
-# The map editor. Each side (Linux, Wine) runs in a folder of its own holding `maps/` with a map mod for the shots,
+# Studio. Each side (Linux, Wine) runs in a folder of its own holding `maps/` with a map mod for the shots,
 # and names it relatively (`--maps maps`): the opening screen prints the maps folder as given, so both draw the same
-# text (the editor also keeps its recent list there).
+# text (Studio also keeps its recent list there).
 editor_side() { # DIR: the side's folder, made once
   [ -d "$1/maps/smoke" ] && return 0
   mkdir -p "$1/maps/smoke"; printf 'overbright-map 1\nname = Wine smoke\n' > "$1/maps/smoke/map.obmap"
@@ -552,25 +550,23 @@ editor_side() { # DIR: the side's folder, made once
 # editor_args NAME: the shot's arguments after --shot/--maps.
 editor_args() {
   case $1 in
-    e_start) echo "--size 1280x720" ;;
-    e_props) echo "--size 1280x720 --mod smoke --mode props --view 3d --tab browser" ;;
-    e_races) echo "--size 1600x960 --scale 1.5 --mod smoke --mode races --view top --tab validation" ;;
     s_start) echo "--size 1280x720" ;;
+    s_props) echo "--size 1280x720 --mod smoke --workspace world" ;;
+    s_races) echo "--size 1600x960 --scale 1.5 --mod smoke --workspace races" ;;
   esac
 }
-# editor_reference NAME: the Linux editor's shot (headless: no display variable at all), its path on stdout; with
-# REF_BIN set, that program's (Studio's s_start).
+# editor_reference NAME: the Linux Studio's shot (headless: no display variable at all), its path on stdout.
 editor_reference() {
   local name=$1; mkdir -p "$O/linux" "$TMPD/linux-$name/data" "$TMPD/linux-$name/cache"
   editor_side "$O/editor-linux"
   # shellcheck disable=SC2046
   ( cd "$O/editor-linux" && env -u DISPLAY -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE XDG_DATA_HOME="$TMPD/linux-$name/data" \
     XDG_CACHE_HOME="$TMPD/linux-$name/cache" NFSU2_HEADLESS_ONLY=1 RADV_DEBUG=${RADV_DEBUG-nodcc} \
-    timeout 900 "${REF_BIN:-$LED}" --shot "$O/linux/$name.png" --maps maps $(editor_args "$name") > "$O/linux/$name.log" 2>&1 )
+    timeout 900 "$LST" --shot "$O/linux/$name.png" --maps maps $(editor_args "$name") > "$O/linux/$name.log" 2>&1 )
   echo "$O/linux/$name.png"
 }
-# check_editor NAME EXE REF: the Windows editor's shot on Vulkan. Exit 0, no panic / validation line, a PNG of the
-# asked size; e_start and e_races must match the Linux shot within the tolerance. The 3D view (e_props) is not the
+# check_editor NAME EXE REF: the Windows Studio's shot on Vulkan. Exit 0, no panic / validation line, a PNG of the
+# asked size; s_start and s_races must match the Linux shot within the tolerance. The 3D view (s_props) is not the
 # same run to run even on Linux (the world's streaming; hundreds to a few thousand pixels): there the comparison is
 # reported, and the view in the middle of the window must not be one flat colour (ImageMagick, when installed).
 check_editor() {
@@ -597,7 +593,7 @@ check_editor() {
     magick "$O/$name.png" -fill black -draw "$box" "$O/masked/$name-wine.png" && magick "$ref" -fill black -draw "$box" "$O/masked/$name-linux.png" \
       && a="$O/masked/$name-wine.png" b="$O/masked/$name-linux.png"
   fi
-  if [ "$name" = e_props ]; then
+  if [ "$name" = s_props ]; then
     compare "$name" "$a" "$b"; CMP="$CMP (reported only: the 3D view differs run to run)"
     if [ "$got" = "$want" ] && command -v magick > /dev/null; then
       cstd=$(magick "$O/$name.png" -alpha off -colorspace gray -gravity center -crop 30%x30%+0+0 +repage \
@@ -690,8 +686,8 @@ EOF
     ok=ok; [ "$(exit_note "$O/tmp/note-probe" bash)" = 3 ] || ok=no
     result env_exit_note $ok "exit 3 under the preload: note $(cat "$O/tmp/note-probe"/* 2> /dev/null | head -1)"
   fi
-  # Self-test of the missing-program rule (selfcheck.sh): a step that needs the editor, missing; SKIP when the scope left it out.
-  if [ -n "${WINE_SKIP_FAKE:-}" ]; then missing_step fake_missing overbright-editor "faked missing editor"; fi
+  # Self-test of the missing-program rule (selfcheck.sh): a step that needs Studio, missing; SKIP when the scope left it out.
+  if [ -n "${WINE_SKIP_FAKE:-}" ]; then missing_step fake_missing overbright-studio "faked missing Studio"; fi
   # Self-test of the evidence copy (selfcheck.sh): a faked failed step with a log and a work folder.
   if [ -n "${WINE_EVIDENCE_FAKE:-}" ]; then
     mkdir -p "$O/fake_step"; echo "fake log" > "$O/fake_step.log"; echo "fake screen" > "$O/fake_step/screen.txt"; : > "$O/fake_step/a.png"
@@ -736,8 +732,6 @@ if [ -z "$EXE" ]; then
   EXE=$B/dist/windows-dev/game.exe
 fi
 [ -f "$EXE" ] || ck_die "no exe $EXE"
-EEXE=${WINE_EDITOR:-$(dirname "$EXE")/../windows/overbright-editor.exe}
-LED=${LINUX_EDITOR:-$TGT/$CK_PDIR/overbright-editor}
 SEXE=${WINE_STUDIO:-$(dirname "$EXE")/../windows/overbright-studio.exe}
 LST=${LINUX_STUDIO:-$TGT/$CK_PDIR/overbright-studio}
 # The exe in a folder of its own (the DXC goes next to it); the asset cache, profiles and temp under OUTDIR.
@@ -825,18 +819,14 @@ else
   cp "$O/vk_wrong_ref.log" "$O/panic_probe.log"; echo "thread 'main' panicked at src/x.rs:1:1:" >> "$O/panic_probe.log"
   [ "$(ck_bad "$O/panic_probe.log")" != 0 ] && result panic_grep no "a planted panic line is found" || result panic_grep ok "planted panic line missed"
   check_dx12 "$O/exe/broken.exe" "$(reference main main)"
-  # The editor: a cut exe, and a good one compared with another screen's Linux image.
-  if [ -f "$EEXE" ] && [ -x "$LED" ]; then
-    cp -f "$EEXE" "$O/exe/overbright-editor.exe"
-    head -c 65536 "$EEXE" > "$O/exe/broken-editor.exe"
-    check_editor e_start "$O/exe/broken-editor.exe" "$(editor_reference e_start)"
-    check_editor e_start "$O/exe/overbright-editor.exe" "$(editor_reference e_races)"
-    if [ -f "$SEXE" ] && [ -x "$LST" ]; then
-      head -c 65536 "$SEXE" > "$O/exe/broken-studio.exe"
-      check_editor s_start "$O/exe/broken-studio.exe" "$(REF_BIN=$LST editor_reference s_start)"
-    fi
+  # Studio: a cut exe, and a good one compared with another screen's Linux image.
+  if [ -f "$SEXE" ] && [ -x "$LST" ]; then
+    cp -f "$SEXE" "$O/exe/overbright-studio.exe"
+    head -c 65536 "$SEXE" > "$O/exe/broken-studio.exe"
+    check_editor s_start "$O/exe/broken-studio.exe" "$(editor_reference s_start)"
+    check_editor s_start "$O/exe/overbright-studio.exe" "$(editor_reference s_races)"
   else
-    result e_missing no "(no editor exe $EEXE or no Linux editor $LED: its checks cannot be tested)"
+    result s_missing no "(no Studio exe $SEXE or no Linux Studio $LST: its checks cannot be tested)"
   fi
   # The updater step on a cut launcher: it cannot find, install or go back.
   if [ -f "${LDEV:-}" ]; then head -c 65536 "$LDEV" > "$O/exe/broken-updater.exe"; check_update "$O/exe/broken-updater.exe"; fi
@@ -850,23 +840,15 @@ else
   exit 1
 fi
 
-# ---- the map editor ---------------------------------------------------------------------------------------------
+# ---- Studio (its World and Races workspaces are the map editor) ----------------------------------------------------
 if [ "$SELFCHECK" = 0 ]; then
-  if not_built overbright-editor; then skip_step editor overbright-editor
-  elif [ -f "$EEXE" ] && [ -x "$LED" ]; then
-    cp -f "$EEXE" "$O/exe/overbright-editor.exe"
-    say "editor $EEXE md5 $(md5sum < "$EEXE" | cut -c1-12)"
-    for e in e_start e_props e_races; do check_editor "$e" "$O/exe/overbright-editor.exe" "$(editor_reference "$e")"; done
-  elif [ -z "${WINE_EXE:-}" ]; then
-    result editor no "(the build made here has no $EEXE, or no Linux editor $LED)"
-  else
-    say "editor: SKIP (no $EEXE or no Linux editor $LED)"
-  fi
   if not_built overbright-studio; then skip_step studio overbright-studio
   elif [ -f "$SEXE" ] && [ -x "$LST" ]; then
     cp -f "$SEXE" "$O/exe/overbright-studio.exe"
     say "studio $SEXE md5 $(md5sum < "$SEXE" | cut -c1-12)"
-    check_editor s_start "$O/exe/overbright-studio.exe" "$(REF_BIN=$LST editor_reference s_start)"
+    for e in s_start s_props s_races; do check_editor "$e" "$O/exe/overbright-studio.exe" "$(editor_reference "$e")"; done
+  elif [ -z "${WINE_EXE:-}" ]; then
+    result studio no "(the build made here has no $SEXE, or no Linux Studio $LST)"
   else
     say "studio: SKIP (no $SEXE or no Linux Studio $LST)"
   fi

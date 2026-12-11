@@ -16,5 +16,5 @@ parity.shots      @nfsu2
 parity.audio      @nfsu2
 parity.sim        @nfsu2
 parity.rate       @nfsu2
-# The map editor's shot matrix (EDITOR_SHOTS=1 in fast).
-editor_shots      @ob-studio-gui
+# Studio's World and Races shot matrix (STUDIO_SHOTS=1 in fast).
+studio_shots      @ob-studio-gui

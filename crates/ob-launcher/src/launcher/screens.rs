@@ -41,7 +41,7 @@ pub enum Screen {
     Recover,
     /// Settings › Advanced › Storage: portable mode and every folder.
     Storage,
-    /// The developer tools: the map editor, the game with the editor
+    /// The developer tools: the game with the editor
     /// tools, the support file and the logs.
     Dev,
     /// Your own copy of the game: offered after the game check, and in Settings › Advanced.
@@ -200,8 +200,6 @@ pub struct App<'e> {
     pub support_job: Option<std::sync::mpsc::Receiver<Result<PathBuf, String>>>,
     /// The system's errors for the crashed game being asked on a worker.
     pub crash_job: Option<std::sync::mpsc::Receiver<Vec<String>>>,
-    /// The map editor started from the Mods page, while it is open.
-    pub editor_job: Option<Box<dyn super::model::EditorJob>>,
     /// Studio, when the launcher started it (its end polled by the window).
     pub studio_job: Option<Box<dyn super::model::EditorJob>>,
     /// The mod folder the last Studio start opened (None: its Home), for "Open Studio again".
@@ -1541,7 +1539,7 @@ fn build_advanced(b: &mut Builder, m: &Model) {
 }
 
 /// The Dev page: Studio (its button and its command-line tool), the
-/// standalone map editor, the game with the editor tools, the support file
+/// the game with the editor tools, the support file
 /// and the logs, the overlay's key; what the focused row does at the right.
 fn build_dev(b: &mut Builder, m: &Model) {
     b.page_title("Dev", None);
@@ -1558,14 +1556,6 @@ fn build_dev(b: &mut Builder, m: &Model) {
         b.lamp_row(Some(id), *mark, label, lw, value);
     }
     b.sum_row("studio_cli", "Command-line tool", if m.studio_cli_here { "Open folder" } else { "Not here" });
-    b.section_a("Standalone map editor");
-    b.buttons(Align::Left, vec![map_editor_button(m)]);
-    if !m.editor_here {
-        b.status(Mark::Error, "The map editor's program (overbright-editor) is not beside the launcher.");
-    }
-    if m.mods.editor != super::model::EditorRun::Closed {
-        editor_status(b, m);
-    }
     b.section_a("Editor tools in the game");
     b.sum_row("editor_play", "Play with editor tools", "F7 · F8");
     b.dim("F7: the texture editor · F8: the free camera · F3: the performance overlay");
@@ -1603,7 +1593,7 @@ pub fn dev_help(m: &Model, id: &str) -> Option<(&'static str, String)> {
         "studio" => r(
             "Studio (preview)",
             "Overbright Studio in its own window: the place where mods are made. The map editor is its World \
-             workspace. It is a preview: not every part is finished; keep a copy of mods you care about.",
+             and Races workspaces. It is a preview: not every part is finished; keep a copy of mods you care about.",
         ),
         "studio_cli" if m.studio_cli_here => r(
             "Command-line tool",
@@ -1619,13 +1609,8 @@ pub fn dev_help(m: &Model, id: &str) -> Option<(&'static str, String)> {
         "studio_state" => Some(("Studio", studio_state_help(m))),
         "studio_last" => r(
             "Last mod",
-            "The mod opened last in Studio's World workspace or in the map editor (they keep one list). Studio \
+            "The mod opened last in Studio's World workspace. Studio \
              lists it on its Home.",
-        ),
-        "map_editor" => r(
-            "Standalone map editor (preview)",
-            "The desktop map editor on its own, without Studio: props, custom races, test runs in the game and \
-             AI simulations. It is a preview: not every part is finished.",
         ),
         "editor_play" => r(
             "Editor tools",
@@ -1721,19 +1706,6 @@ fn studio_state_help(m: &Model) -> String {
         t.push_str(&format!("{} is open for writing in {who}{since}. ", mod_name(m, &h.folder)));
     }
     t.trim_end().to_string()
-}
-
-/// The map editor's button: starts the desktop editor on its own Open /
-/// New; greyed when it is not beside the launcher (`dirs::editor_exe`) or
-/// while it is open.
-pub fn map_editor_button(m: &Model) -> Ctrl {
-    let open = matches!(m.mods.editor, super::model::EditorRun::Open(_));
-    Ctrl::Button {
-        id: "map_editor",
-        text: "Open map editor (preview)".into(),
-        primary: false,
-        enabled: m.editor_here && !open,
-    }
 }
 
 /// The Storage page's rows: ids for Change…, Open and Reset.
@@ -1950,15 +1922,10 @@ fn crash_tools(b: &mut Builder, m: &Model) {
     message(b, m);
 }
 
-/// Studio's (or the map editor's) bad end: the same window as the game's, with its own words
+/// Studio's bad end: the same window as the game's, with its own words
 /// (docs/troubleshooting.md "After a crash").
 fn build_studio_crash(b: &mut Builder, m: &Model, run: &super::model::StudioRun) {
-    let editor = run.program.contains("map editor");
-    let (title, again) = if editor {
-        ("The map editor stopped unexpectedly", ("editor_again", "Open the map editor again"))
-    } else {
-        ("Studio stopped unexpectedly", ("studio_again", "Open Studio again"))
-    };
+    let (title, again) = ("Studio stopped unexpectedly", ("studio_again", "Open Studio again"));
     let ctrls = vec![
         Ctrl::primary(again.0, again.1),
         Ctrl::button("support", "Save support file…"),
@@ -2244,7 +2211,6 @@ pub fn mod_lines(m: &Model) -> Vec<ModLine> {
     let mods = &m.mods;
     let live = !mods.paused;
     let busy = mods.busy.is_some();
-    let editing = matches!(mods.editor, super::model::EditorRun::Open(_));
     let mut v = Vec::new();
     for (i, l) in pack_lines(m).into_iter().enumerate().take(PACK_IDS.len()) {
         v.push(ModLine {
@@ -2310,7 +2276,7 @@ pub fn mod_lines(m: &Model) -> Vec<ModLine> {
             name: r.name.clone(),
             detail: format!("{} · {detail}", ListKind::Map.one()),
             on: r.on && live,
-            enabled: live && !editing,
+            enabled: live,
             note: None,
         });
     }
@@ -2391,13 +2357,12 @@ fn build_mods(b: &mut Builder, m: &Model) {
         }
     }
     b.gap(10.0);
-    let editing = matches!(mods.editor, super::model::EditorRun::Open(_));
     let hud_busy = mods.hud_busy.is_some();
     b.buttons(
         Align::Left,
         vec![
             Ctrl::Button { id: "add", text: "Add a mod…".into(), primary: false, enabled: !busy },
-            Ctrl::Button { id: "pack_import", text: "Import…".into(), primary: false, enabled: !editing },
+            Ctrl::Button { id: "pack_import", text: "Import…".into(), primary: false, enabled: true },
             Ctrl::Button { id: "hud_add", text: "Add HUD mod…".into(), primary: false, enabled: !hud_busy },
             Ctrl::button("pack_browse", "HUD folder…"),
         ],
@@ -2492,7 +2457,7 @@ fn build_mods(b: &mut Builder, m: &Model) {
     b.buttons(
         Align::Left,
         vec![
-            Ctrl::Button { id: "pack_try", text: "Try it once".into(), primary: false, enabled: live && is(ListKind::Pack) && ok_pack.is_some() && !editing },
+            Ctrl::Button { id: "pack_try", text: "Try it once".into(), primary: false, enabled: live && is(ListKind::Pack) && ok_pack.is_some() },
             Ctrl::Button { id: "remove", text: "Remove".into(), primary: false, enabled: live && !busy && is(ListKind::Texture) },
             Ctrl::Button { id: "pack_forget", text: "Forget HUD folder".into(), primary: false, enabled: is(ListKind::Hud) && !dir.is_empty() },
         ],
@@ -2505,7 +2470,7 @@ fn build_mods(b: &mut Builder, m: &Model) {
             id: "studio_mod",
             text: "Open in Studio".into(),
             primary: false,
-            enabled: studio_free && target.is_some() && !editing,
+            enabled: studio_free && target.is_some(),
         }],
     );
     match &m.studio {
@@ -2526,9 +2491,8 @@ fn build_mods(b: &mut Builder, m: &Model) {
     b.buttons(
         Align::Left,
         vec![
-            Ctrl::Button { id: "map_open", text: "Open in map editor".into(), primary: false, enabled: any_map && is(ListKind::Map) && !editing && m.editor_here },
-            Ctrl::Button { id: "map_export", text: "Export…".into(), primary: false, enabled: any_map && is(ListKind::Map) && !editing },
-            Ctrl::Button { id: "map_export_pack", text: "Export as a mod pack…".into(), primary: false, enabled: any_map && is(ListKind::Map) && !editing },
+            Ctrl::Button { id: "map_export", text: "Export…".into(), primary: false, enabled: any_map && is(ListKind::Map) },
+            Ctrl::Button { id: "map_export_pack", text: "Export as a mod pack…".into(), primary: false, enabled: any_map && is(ListKind::Map) },
         ],
     );
     if let Some((name, lines)) = &mods.inside {
@@ -2552,7 +2516,6 @@ fn build_mods(b: &mut Builder, m: &Model) {
             vec![Ctrl::button("try_keep", "Keep the copy"), Ctrl::button("try_discard", "Discard the copy")],
         );
     }
-    editor_status(b, m);
     b.section_a("Mounted now");
     for l in mounted_words(m) {
         b.dim(&l);
@@ -2575,26 +2538,6 @@ fn filter_id(k: ListKind) -> Id {
         ListKind::Hud => "kf_hud",
         ListKind::Map => "kf_maps",
         ListKind::Sound => "kf_sound",
-    }
-}
-
-/// The map editor's state under its buttons (Mods and Dev pages): open on
-/// which mod, why it failed, or what it is.
-fn editor_status(b: &mut Builder, m: &Model) {
-    let mods = &m.mods;
-    match &mods.editor {
-        super::model::EditorRun::Open(f) => {
-            let name = f.as_ref().and_then(|f| mods.maps.iter().find(|r| &r.folder == f)).map(|r| r.name.as_str());
-            b.status(
-                Mark::Busy,
-                &match name {
-                    Some(n) => format!("The map editor is open on {n}. This page waits until it closes."),
-                    None => "The map editor is open. This page waits until it closes.".into(),
-                },
-            );
-        }
-        super::model::EditorRun::Failed(e) => b.status(Mark::Error, &format!("The map editor: {e}")),
-        super::model::EditorRun::Closed => b.dim("The map editor is its own window. Races are tested from it."),
     }
 }
 
@@ -2680,7 +2623,6 @@ impl<'e> App<'e> {
             motion: Default::default(),
             support_job: None,
             crash_job: None,
-            editor_job: None,
             studio_job: None,
             studio_last: None,
             studio_looked: None,
@@ -3911,20 +3853,13 @@ impl<'e> App<'e> {
                 let n = pack_lines(&self.model).len();
                 self.model.mods.sel = self.model.mods.sel.min(n.saturating_sub(1));
             }
-            (Screen::Mods, Event::Activate("map_open")) => {
-                let f = self.model.mods.map_sel.clone().or_else(|| self.model.mods.maps.first().map(|r| r.folder.clone()));
-                if f.is_some() {
-                    self.open_editor(f);
-                }
-            }
             (Screen::Mods, Event::Activate("apply")) => self.apply_mods(),
             (Screen::Mods, Event::Activate("studio_mod")) => {
                 if let Some(f) = chosen_id(&self.model).and_then(|id| studio_target(&self.model, id)) {
-                    self.open_studio(Some(f));
+                    self.open_studio(Some(f), Some("world"));
                 }
             }
-            (Screen::Dev, Event::Activate("map_editor")) => self.open_editor(None),
-            (Screen::Dev, Event::Activate("studio")) => self.open_studio(None),
+            (Screen::Dev, Event::Activate("studio")) => self.open_studio(None, None),
             (Screen::Dev, Event::Activate("studio_cli")) => {
                 let d = super::dirs::studio_cli_exe().parent().map(Path::to_path_buf).unwrap_or_default();
                 self.open_folder(&d);
@@ -4431,28 +4366,13 @@ impl<'e> App<'e> {
         }
     }
 
-    /// Start the map editor on the mod in `folder` (None: its own Open /
-    /// New). One at a time: the page waits while it is open.
-    pub fn open_editor(&mut self, folder: Option<String>) {
-        if self.editor_job.is_some() {
-            return;
-        }
-        match self.env.start_editor(folder.as_deref(), self.model.root.as_deref()) {
-            Ok(job) => {
-                self.editor_job = Some(job);
-                self.model.mods.editor = super::model::EditorRun::Open(folder);
-            }
-            Err(e) => self.model.mods.editor = super::model::EditorRun::Failed(e),
-        }
-    }
-
     /// Starts Studio on its Home (one at a time); a failed start is shown
     /// under its button.
-    pub fn open_studio(&mut self, folder: Option<String>) {
+    pub fn open_studio(&mut self, folder: Option<String>, workspace: Option<&str>) {
         if self.studio_job.is_some() {
             return;
         }
-        match self.env.start_studio(folder.as_deref(), self.model.root.as_deref()) {
+        match self.env.start_studio(folder.as_deref(), workspace, self.model.root.as_deref()) {
             Ok(job) => {
                 self.studio_job = Some(job);
                 self.studio_last = folder.clone();
@@ -4492,7 +4412,7 @@ impl<'e> App<'e> {
         true
     }
 
-    /// A bad end of Studio or the map editor the launcher started: when it left its run note behind (it did
+    /// A bad end of Studio the launcher started: when it left its run note behind (it did
     /// not end by its own choice), the failure screen shows the report window, as after the game's.
     fn show_studio_crash(&mut self, job: Option<&dyn super::model::EditorJob>) {
         let (pid, code, signal) = job.map_or((None, None, None), |j| {
@@ -4514,30 +4434,14 @@ impl<'e> App<'e> {
         self.ask_system_errors(bad.note.pid, &bad.note.exe);
     }
 
-    /// The map editor's end: the page usable again, its map mods read
-    /// again (the editor may have made or changed one). True when it ended.
-    fn poll_editor(&mut self) -> bool {
-        let Some(end) = self.editor_job.as_mut().and_then(|j| j.poll()) else { return false };
-        let job = self.editor_job.take();
-        self.model.mods.editor = match end {
-            Ok(()) => super::model::EditorRun::Closed,
-            Err(e) => super::model::EditorRun::Failed(e),
-        };
-        if self.model.mods.editor != super::model::EditorRun::Closed {
-            self.show_studio_crash(job.as_deref());
-        }
-        self.refresh_mods();
-        true
-    }
-
-    /// The window's poll: a finished support file shown, the map editor's
+    /// The window's poll: a finished support file shown, Studio's
     /// end. True when the screen changed.
     pub fn poll_jobs(&mut self, fonts: &Fonts) -> bool {
         if self.poll_update() | self.update_question() {
             self.rebuild(fonts);
             return true;
         }
-        if self.poll_editor() | self.poll_studio() | self.poll_game_data() || self.poll_saves() {
+        if self.poll_studio() | self.poll_game_data() || self.poll_saves() {
             self.rebuild(fonts);
             return true;
         }
@@ -4842,12 +4746,8 @@ impl<'e> App<'e> {
             (Screen::Failure, Event::Activate("settings")) => self.go(Screen::Settings),
             (Screen::Failure, Event::Back | Event::Activate("back")) => self.go(Screen::Main),
             (Screen::Failure, Event::Activate("studio_again")) => {
-                self.open_studio(self.studio_last.clone());
+                self.open_studio(self.studio_last.clone(), None);
                 self.go(Screen::Dev);
-            }
-            (Screen::Failure, Event::Activate("editor_again")) => {
-                self.open_editor(None);
-                self.go(Screen::Mods);
             }
             (Screen::Failure, Event::Activate("retry")) => return Outcome::Play,
             (Screen::Failure, Event::Activate("details")) => self.model.failure_details = !self.model.failure_details,

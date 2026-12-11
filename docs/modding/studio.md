@@ -3,16 +3,16 @@
 > **Preview.** Studio's window, `overbright-studio`, is the shell the map editor and the later workspaces move
 > into. This version has the shell, Home, the map editor as the World and Races workspaces, the Looks and Browser workspaces, Runs, the
 > Changes and Data pages and the Mod page.
-> `overbright-editor` ([Map editor](map-editor.md)) still opens the same editor in a window of its own. For starting
+> The map editor ([Map editor](map-editor.md)) lives here only: there is no separate editor program. For starting
 > Studio and what this preview leaves out, see [Getting started with Studio](studio-start.md).
 
 ```
-overbright-studio [--mod <name|folder>] [--maps <dir>]
+overbright-studio [--mod <name|folder>] [--region <code>] [--maps <dir>]
 overbright-studio --shot out.png [--size WxH] [--scale F] [--mod <folder>] [--maps <dir>]
                   [--workspace home|world|races|looks|browser|runs|hud|bench|mod|settings|changes|data|agents|automation|conflicts|extensions] [--input mouse|keyboard|xbox|playstation|deck]
                   [--focus rail|address|toolbar|left|view|right|bottom] [--drawer] [--access high-contrast,reduced-motion,perf,ui=150] [--files] [--warning] [--open-row]
                   [--find] [--address] [--select N] [--preview N] [--row N] [--places] [--keys N [--keys-clash]] [--job WORDS]
-                  [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--editor-tab telemetry|performance] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial N] [--race-tutorial N]
+                  [--right-tab inspector|history|help|browser|agents] [--bottom-tab agents] [--install-from PATH] [--editor-tab telemetry|performance] [--tool select|move|rotate|checkpoint|start|finish|grid] [--view 3d|street|whole|top] [--light work|game] [--tab browser|validation|race|simulate|log] [--sim stream.txt[,more.txt…][@seconds[:car[:chase]]]] [--hover simulate|drive-here|test-race] [--dialog how-to-test|controls] [--camera x,y,z[,yaw,pitch]] [--new-mod NAME] [--add-language NAME] [--add-string LABEL] [--tutorial N] [--race-tutorial N]
                   [--collision off|invisible|all]
                   [--shading game|textured|unlit|vertex|wire] [--popout runs|log|browser|view]
                   [--search WORDS] [--kind models|textures|sounds|strings|menus|fonts|animations|magazines|movies|speech]
@@ -21,15 +21,15 @@ overbright-studio --version
 ```
 
 `--shot` draws the whole window off-screen into a PNG (no window opens) and prints `studio layout: fits …` or
-`studio layout: clipped: …`. The mods are the map editor's (`--maps`, default the map mods folder); `--mod` takes a
-mod's folder name there or the path of any mod's folder ([Getting started](studio-start.md#starting-it)). `--select N`
+`studio layout: clipped: …`; in World and Races it also prints `editor layout: toolbar fits …` or `editor layout: toolbar clipped: …` for the map editor's toolbar. The mods are the map editor's (`--maps`, default the map mods folder); `--mod` takes a
+mod's folder name there or the path of any mod's folder ([Getting started](studio-start.md#starting-it)). `--region <code>` opens the mod on that region (the one on the map mod's own settings when it is left out). `--select N`
 selects placement N in World (on Changes: focuses value row N); `--preview N` shows Changes row N in World or Races with its
 change drawn against the original; `--new-mod NAME` shows the New mod dialog with NAME
 typed; `--add-language NAME` and `--add-string LABEL` show the Strings tab's Add language and Add string dialogs with it typed. `--files` folds the Mod page's Files open, `--warning` shows its "Made from the original game" question.
 `--tutorial N` shows *Your first mod* at step N (1 to 5; 6 is the last card), `--race-tutorial N` *Make your first
 race* at step N (1 to 6; 7 is the last card). `--row N` focuses the focused
 area's N-th control, `--places` opens the places under ← (after World and Mod), `--job WORDS` shows a running
-job, `--right-tab` picks the right dock's tab, `--bottom-tab agents` the bottom dock's Agents tab, `--install-from` the Extensions page with the install dialog for a folder or .zip, `--editor-tab` Runs' bottom tab (telemetry or performance). `--collision` sets World's collision layer. On Browser, `--search` types
+job, `--right-tab` picks the right dock's tab, `--bottom-tab agents` the bottom dock's Agents tab, `--install-from` the Extensions page with the install dialog for a folder or .zip, `--editor-tab` Runs' bottom tab (telemetry or performance). `--collision` sets World's collision layer. In World and Races the map editor's own shot options apply: `--tool` (a toolbar tool), `--view` (the 3D view's look or the top view), `--light` (work or game), `--tab` (the editor's bottom tab), `--sim` (a saved simulation at that time, following that car), `--hover` (a toolbar button's tooltip), `--dialog` (a help page) and `--camera` (the 3D camera, metres and degrees). On Browser, `--search` types
 job, `--right-tab` picks the right dock's tab, `--editor-tab` Runs' bottom tab (telemetry or performance). `--access` lists the accessibility choices drawn into the picture (`high-contrast`, `reduced-motion`, `perf`, `ui=100|125|150|200`) without touching the saved settings. `--collision` sets World's collision layer. On Browser, `--search` types
 words into the field, `--kind` picks the chip and `--select N` focuses the N-th result. On Runs, `--run` opens a run
 file of the mod's runs folder, `--compare` compares it with another, `--car` picks the telemetry car and `--at` seeks
@@ -62,7 +62,7 @@ pink diamond is another mod's that wins in your game.
 
 ## World and Races
 
-Both are the map editor ([Map editor](map-editor.md)) on the open mod, the same editor `overbright-editor` shows:
+Both are the map editor ([Map editor](map-editor.md)) on the open mod:
 its toolbar in the toolbar row, the Mod tree in the left panel, the selection's properties in the Inspector, its
 tabs (Prop browser, Race, Validation, Simulate) after Problems, Log and Jobs, the hint line under the view, and the 3D
 view or the map drawn in the window by the game's own renderer. The two show different parts of it:

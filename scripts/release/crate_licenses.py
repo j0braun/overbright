@@ -7,7 +7,7 @@
 M.json is `cargo metadata --format-version 1 --locked --offline --filter-platform TRIPLE` of the released
 tree with the default features (the shipping build: no dev-harness). The crates are the normal-dependency
 closure of the root packages (the workspace's packages that hold the player's programs: `nfsu2` with the game
-and the launcher, `ob-studio-gui` with the map editor; dev- and build-dependencies left out, the roots themselves
+and the launcher, `ob-studio-gui` with Studio and the map editor; dev- and build-dependencies left out, the roots themselves
 not listed, nor the workspace's library crates under them); proc-macro crates and what only they
 use are listed as "build time" (they generate code at compile time and are not linked). The licence texts
 are the crates' own files (LICENSE*, LICENCE*, COPYING*, NOTICE*, COPYRIGHT*, UNLICENSE*, the manifest's
@@ -248,7 +248,7 @@ def main():
     num = {h: i + 1 for i, (h, _) in enumerate(order)}
     out = []
     out.append(f"Third-party licences of the Overbright programs ({a.target})\n")
-    out.append("The player's programs (overbright, game, overbright-editor) are built from Overbright's own source")
+    out.append("The player's programs (overbright, game, overbright-studio) are built from Overbright's own source")
     out.append("code (GPL-3.0-or-later, see LICENSE) and the Rust crates below, each under its own licence.")
     out.append("\"linked\" crates are compiled into the programs; \"build time\" crates (procedural macros and what")
     out.append("only they use) generate code while compiling and are not linked. Other third-party material (fonts,")

@@ -29,8 +29,8 @@ SOFTWARE.
 
 ## Sofia Sans Semi Condensed (fonts)
 
-Used by the launcher and the map editor through the shared look crate (`crates/ob-look/fonts/SofiaSansSemiCondensed-*.ttf`,
-embedded in `overbright` and `overbright-editor`). Upstream: https://github.com/lettersoup/Sofia-Sans (the
+Used by the launcher and Studio through the shared look crate (`crates/ob-look/fonts/SofiaSansSemiCondensed-*.ttf`,
+embedded in `overbright` and `overbright-studio`). Upstream: https://github.com/lettersoup/Sofia-Sans (the
 variable fonts `SofiaSansSemiCondensed[wght].ttf` and
 `SofiaSansSemiCondensed-Italic[wght].ttf`, as distributed by Google Fonts).
 The embedded files are modified versions: static instances at weights 450,
@@ -46,13 +46,13 @@ Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sof
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 ```
 
-## egui, egui-winit, egui-wgpu (map editor UI)
+## egui, egui-winit, egui-wgpu (Studio and map editor UI)
 
-The map editor (`overbright-editor`, `crates/ob-studio-gui/`) draws its window with egui 0.37
+Studio and its map editor (`overbright-studio`, `crates/ob-studio-gui/`) draw their window with egui 0.37
 (https://github.com/emilk/egui), used as Rust crates, unmodified: MIT OR Apache-2.0,
 by Emil Ernerfeldt and the egui contributors. Their licence texts,
 with those of every other crate, are in THIRD-PARTY-LICENSES.txt of a release. egui's
-bundled default fonts are not built in (the editor uses the Sofia Sans faces above).
+bundled default fonts are not built in (Studio uses the Sofia Sans faces above).
 
 ## windows (DirectInput bindings)
 

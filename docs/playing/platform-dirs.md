@@ -91,7 +91,7 @@ cache. Without the marker every function returns what it did before, byte for by
   the file by hand. Nothing is migrated: copy Overbright's folder (and on Linux `~/.local/share/NFS Underground
   2`, into `data/NFS Underground 2`) to take settings and saves along; the cache rebuilds itself. The Storage
   page's switch can copy them, on and off ("Copying between places").
-- **Every program**: the game, the launcher and the map editor (`overbright-editor`: the map mods in
+- **Every program**: the game, the launcher and Studio with its map editor (`overbright-studio`: the map mods in
   `dirs::maps`, its recent list `editor-recent.txt` in `dirs::config`, the game folder through
   `qol::setup::saved_root`, the driver variables as the game) find everything through `platform::dirs`, so a
   portable install or the locations file applies to all of them alike.
