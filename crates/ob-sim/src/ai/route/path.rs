@@ -1,12 +1,16 @@
 use super::*;
 
 /// A point of the JustDrive path: the FuturePoint's distance, the offset
-/// off the racing line, the place.
+/// off the racing line, the place, and the FuturePoint's road record and
+/// control point (+0x5C / +0x5E, which 0x415D50 hands 0x404CD0 into the
+/// path's +0x150 / +0x178 slots).
 #[derive(Clone, Debug)]
 pub(super) struct LinePoint {
     pub(super) s: f32,
     pub(super) lateral: f32,
     pub(super) pos: Vec3,
+    pub(super) record: usize,
+    pub(super) cp: usize,
 }
 
 impl RacerRoute {
@@ -17,6 +21,12 @@ impl RacerRoute {
     /// 0x890108, 0x890114, 0x89E7D9, 0x890104 all clear) always posts.
     pub fn take_replanned(&mut self) -> bool {
         std::mem::take(&mut self.replanned)
+    }
+
+    /// Whether a road-node search (0x42CDC0) ran since the last call; a
+    /// racer outside drag then resets its lane record (0x413860).
+    pub fn take_searched(&mut self) -> bool {
+        std::mem::take(&mut self.searched)
     }
 
     /// The racing-line points of the next points for the driver (≤ 20).
@@ -115,7 +125,7 @@ impl RacerRoute {
             .iter()
             .position(|p| (p.pos - position).truncate().dot(heading) > 0.0)
             .unwrap_or(self.line.len().saturating_sub(1));
-        let near = self.line.get(at).is_some_and(|p| (self.lateral - p.lateral).abs() < REPLAN);
+        let near = self.line.get(at).is_some_and(|p| (self.lateral - self.driven_at(&routes.file, p).0).abs() < REPLAN);
         if near {
             self.line_path_with(routes, rate, position, forward, speed, drift, false, target, OFFSET_KEEP_RATE, true)
         } else {
@@ -156,12 +166,14 @@ impl RacerRoute {
             && (fresh
                 || jump
                 || self.line.get(at).is_none_or(|p| {
-                    let off = (self.lateral - p.lateral).abs();
-                    off > threshold && off > p.s - self.distance
+                    let (lateral, s) = self.driven_at(f, p);
+                    let off = (self.lateral - lateral).abs();
+                    off > threshold && off > s - self.distance
                 }));
         if replan {
             self.line.clear();
             self.replanned = true;
+            self.replanned_at = self.clock;
         } else {
             self.line.drain(..at);
             match self.line.iter().position(|p| ahead(p.pos)) {
@@ -254,7 +266,7 @@ impl RacerRoute {
             // zigzagged between the line and its lateral every 8 m
             // (docs/notes/outrun/ai-strength.md).
             let pos = self.line_point(f, p, p.offset, lateral);
-            self.line.push(LinePoint { s: p.s, lateral, pos });
+            self.line.push(LinePoint { s: p.s, lateral, pos, record: p.record, cp: p.cp });
         }
         self.line.iter().map(|p| p.pos).collect()
     }
@@ -401,6 +413,29 @@ impl RacerRoute {
     pub(super) fn lane_place(f: &RouteFile, p: &FuturePoint, l: usize) -> Vec2 {
         let cp = &f.records[p.record].points[p.cp];
         f.point(p.record, p.cp, p.backward, p.offset, lane_offset(cp, lane(l, p.backward)) + p.lane_adjust[l - 2]).truncate()
+    }
+
+    /// A driven path point read back through the walk (0x419C60 and
+    /// 0x419CC0, both from 0x41BFE0's re-plan test; 0x419C60 also from
+    /// action 0x13's near test 0x42BD33): the point's control point
+    /// (0x4052C0: path +0x150 / +0x178 at the point's index, none for an
+    /// empty slot) is looked up in the list (0x411C80: the first point
+    /// with that record and control point, an inserted or filled point's
+    /// base before the point itself); on that list point the place's
+    /// offset off the racing line (0x4123C0 with lane 0: the lateral
+    /// vt+0x34 less the lane's position and the point's adjust) and its
+    /// distance along the list (0x40AE30: +0x54 − +0x58 + the along
+    /// vt+0x2C). With no such list point both are 0 (the float local the
+    /// two functions start at 0, 0x419C77 / 0x419CD7). **Verified** (dis
+    /// 0x419C60–0x419D10, 0x4052C0, 0x411C80, 0x4123C0, 0x40AE30).
+    pub(super) fn driven_at(&self, f: &RouteFile, p: &LinePoint) -> (f32, f32) {
+        let Some(q) = self.points.iter().find(|q| q.record == p.record && q.cp == p.cp) else {
+            return (0.0, 0.0);
+        };
+        let cp = &f.records[q.record].points[q.cp];
+        let at = p.pos.truncate();
+        let line = lane_offset(cp, lane(0, q.backward)) + q.adjust;
+        (f.lateral(q.record, q.cp, q.backward, at) - line, q.s - q.offset + f.along(q.record, q.cp, q.backward, at))
     }
 
     pub(super) fn racing_point(&self, f: &RouteFile, p: &FuturePoint) -> Vec3 {

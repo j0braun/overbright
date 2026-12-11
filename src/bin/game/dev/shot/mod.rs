@@ -452,6 +452,9 @@ fn post_setup(game: &mut Game, screen: &str, cust: bool) -> Result<Keys> {
             if game.icon_forward_left().is_some_and(|left| after_keys.is_none_or(|a| a >= left)) {
                 game.icon_forward_finish();
             }
+            if game.parts_forward_left().is_some_and(|left| after_keys.is_none_or(|a| a >= left)) {
+                game.parts_forward_finish()?;
+            }
             if after_keys.is_some() {
                 let now = game.now();
                 if let Mode::Menu(Menu::Parts(b)) = &mut game.mode {

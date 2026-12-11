@@ -319,6 +319,25 @@ impl RacerRoute {
         self.points.iter().map(|p| (f.records[p.record].id, p.cp, p.offset, p.adjust, p.lane_adjust)).collect()
     }
 
+    /// Harness aid, as the original's side reads it: `w0=` the list's first
+    /// point's distance (a drop is a rebuild from a road-node search), `wn=`
+    /// the list's length, `lk=` how many list points hold the control point
+    /// of the driven path's point ahead of the car (0x419C60's lookup: 0
+    /// none, more than 1 an inserted or filled point's base read first; −1
+    /// no path point ahead), `ra=` the seconds since the path was last
+    /// planned afresh.
+    pub fn helper_note(&self, position: Vec3, heading: Vec2) -> String {
+        let lk = self.line.iter().find(|l| (l.pos - position).truncate().dot(heading) > 0.0).map_or(-1, |l| {
+            self.points.iter().filter(|q| q.record == l.record && q.cp == l.cp).count() as i32
+        });
+        format!(
+            "w0={:.1},wn={},lk={lk},ra={:.3}",
+            self.points.first().map_or(f32::NAN, |p| p.s),
+            self.points.len(),
+            self.clock - self.replanned_at
+        )
+    }
+
     /// Check aid: the list's points (record, cp, backward, s, offset,
     /// adjust, inserted, racing point) and the kept line (s, lateral, pos).
     pub fn debug_lists(&self, f: &RouteFile) -> String {
