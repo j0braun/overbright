@@ -1095,7 +1095,7 @@ programs keep settings, saves, caches, logs, crash reports, screenshots and mods
 
 ## Updates
 
-The launcher can tell you that a newer Overbright exists and, for a portable install, install it.
+The launcher can tell you that a newer Overbright exists and install it in place.
 
 **Off until you allow it.** The first time the main page opens after this feature arrived, the launcher asks "Check for new
 versions when Overbright starts?" (Yes or No; the keyboard and the pad work as in every question). Until it is answered,
@@ -1116,24 +1116,32 @@ browser).
 program) are only told: the launcher says that the package manager updates Overbright and never replaces a file. For
 packagers: ship an empty `packaged` file in the program's folder when the program lives anywhere else.
 
-**Download and install** (portable installs only; a button next to the notice). It downloads the release's archive for this
-system and its `SHA256SUMS` (two more GETs of the release's own files), checks the archive against the published checksum
-(a mismatch stops with "The download does not match the release's checksum... Nothing was installed.") and unpacks it into a
-new folder beside the current one (never into it; nothing outside that folder is written, links in the archive are refused).
-A portable install's `portable.txt` and `data` folder are copied into the new folder. Then **Start the new version** starts it
-and closes this launcher.
+**Download and install** (not for package-manager installs; a button next to the notice). It downloads the release's archive for
+this system and its `SHA256SUMS` (two more GETs of the release's own files), checks the archive against the published checksum
+(a mismatch stops with "The download does not match the release's checksum... Nothing was installed.") and unpacks it into the
+hidden folder `.overbright-update` inside the install (nothing outside that folder is written, links in the archive are
+refused). **Start the new version** then swaps the files in place: each file of the archive replaces the file of the same name
+in the folder the launcher runs from (the replaced file is first moved into `.overbright-update-backup`, the new one is
+moved in; a running program is renamed, never deleted, so this works on Windows too) and the install's own program is
+started. The folder's name does not matter and may be shared with other files, such as the game's: only the names in the
+archive are written, nothing else is deleted, and `portable.txt`, `portable` and `data` are never replaced. Every step is
+written to a journal in the backup folder before it is made; a failure puts everything back, and a start that finds a
+swap cut short (`update-swap.txt` says `swapping`) undoes it. The settings (including the game folder) are not files of the
+release: they stay where they were.
 
-**The old version stays until the new one has run.** The two folders are tied by `update-pending.txt` (new folder) and
-`update-replaced-by.txt` (old folder), which hold a token and each other's name. When the new version has started the game
-and that start is past (the start marker is gone while the game still runs), its note says `started`; at the next start of the
-new launcher the old folder is removed, by the launcher's own code, which removes only a sibling folder whose note carries the
-same token, never a link, never a folder that holds the settings, saves, logs or game folder. A portable `data` folder in the
-old folder is left where it is. On Windows a folder whose program still runs cannot be removed; the notes stay and the next
-start tries again.
+**The replaced files stay until the new version has run.** `update-swap.txt` in the install holds the swap's state. When the
+new version has started the game and that start is past (the start marker is gone while the game still runs), it says
+`started`; at the next start of the launcher the backup folder and the note are removed (a file that still runs on Windows
+cannot be removed; the note stays and the next start tries again).
 
 **If the new version does not start**, its first start leaves the start marker behind and the recovery page offers **Go back to
-Overbright X.Y.Z**: it starts the old version, which then removes the new folder. Settings, saves, mods, the asset cache and
-the player's folders are never touched by any of this.
+Overbright X.Y.Z**: it puts the backed-up files back from the journal and starts the old version. Settings, saves, mods, the asset
+cache and the player's folders are never touched by any of this.
+
+**A copy made by an older updater** (0.8.1 and before unpacked into a sibling folder named after the archive, tied to the old
+folder by `update-pending.txt` and `update-replaced-by.txt`): its game folder detection also tries the old folder named in
+`update-pending.txt`, that folder's `data/game-root.txt`, and the old folder's parent. Such notes are only read, never
+written or removed, by this version.
 
 **Tests.** The Windows path (zip, the old program still running) is run under Wine by the Windows smoke's `l_update` case
 (docs/developing/checks.md "Wine smoke") against a fake release served from the loopback address only. Only a

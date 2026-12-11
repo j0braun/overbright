@@ -5120,9 +5120,10 @@ impl<'e> App<'e> {
             }
             Event::Activate("update_start") => {
                 let S::Installed(s) = &self.model.update.state else { return Some(Outcome::Stay) };
-                match self.env.start_program(&super::update_swap::program_in(&s.dir)) {
+                let Some(own) = self.env.install_dir() else { return Some(Outcome::Stay) };
+                match super::update_swap::apply(&own, s).and_then(|exe| self.env.start_program(&exe)) {
                     Ok(()) => return Some(self.quit()),
-                    Err(e) => self.model.message = Some((Mark::Error, format!("The new version could not be started: {e}"))),
+                    Err(e) => self.model.message = Some((Mark::Error, format!("The new version could not be installed: {e}"))),
                 }
             }
             Event::Activate("update_rollback") => {

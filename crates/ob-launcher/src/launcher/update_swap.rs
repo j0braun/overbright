@@ -1,296 +1,335 @@
-//! Installing a downloaded release beside the running one, and the swap's states (docs/launcher.md "Updates").
+//! Installing a downloaded release into the running install, and the swap's states (docs/launcher.md "Updates").
 //!
-//! A portable install is a folder. An update never changes it: the new version is unpacked into a new sibling folder
-//! (`overbright-<version>-<os>-x86_64`), the old folder stays, and two small files tie them together:
+//! An update replaces the files of the install it runs from, in place, whatever the install's folder is called and
+//! whatever else lies in it (the game's files, the portable `data` folder, the player's own files). It never creates
+//! a second install folder, so the settings, the game folder and the portable data are found where they were.
 //!
-//! * `update-pending.txt` in the NEW folder: a token, the old folder's name and version, and the new version's state
-//!   (`fresh`: never started a game; `started`: the start marker went (the game's start was past); `rolledback`).
-//! * `update-replaced-by.txt` in the OLD folder: the same token and the new folder's name.
-//!
-//! At each start the launcher reads its own folder ([`plan`]): the new version removes the old folder once it has
-//! started a game ([`Plan::RemoveOld`]; on Windows a folder whose program still runs cannot be removed, so the next
-//! start tries again); a new version whose first start did not finish offers the way back ([`Plan::OfferRollback`]); an
-//! old version finds the new one rolled back and removes it ([`Plan::RemoveNew`]). The only folders this code ever
-//! removes are the two it made the files for: a sibling of the running one, with the token's file inside, never a
-//! symlink, never one that holds a folder Overbright was told to protect (saves, settings, mods, the asset cache,
-//! player folders), and a portable install's `data` folder is kept even then.
+//! * [`stage`] downloads, verifies and unpacks the release into the hidden folder `.overbright-update` inside the
+//!   install. Nothing of the install changes yet.
+//! * [`apply`] swaps: for each file of the archive, an existing file of the same name is moved into the backup
+//!   folder `.overbright-update-backup` and the new file is moved in (renames inside one folder tree: a running
+//!   program can be renamed on Windows too). Each step is written to the journal in the backup folder before it
+//!   is done. Any failure puts everything back. Files that are not in the archive are never touched or deleted, and
+//!   neither are `portable.txt`, `portable` and `data`.
+//! * `update-swap.txt` holds the swap's state: `swapping` (a start that finds it undoes the half-done swap),
+//!   `fresh` (the new version has not started a game yet), `started` (it has: the next start removes the backup).
+//! * [`roll_back`] ("Go back to ...") puts the backed-up files back from the journal.
 
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use super::update_check::{Http, Release, SUMS_NAME, verify_file};
 
-/// In the new folder.
-pub const PENDING: &str = "update-pending.txt";
-/// In the old folder.
-pub const REPLACED: &str = "update-replaced-by.txt";
+/// The swap's note, in the install folder.
+pub const NOTE: &str = "update-swap.txt";
+/// The folder a release is unpacked into before the swap.
+pub const STAGING: &str = ".overbright-update";
+/// The folder the replaced files wait in, with the journal.
+pub const BACKUP: &str = ".overbright-update-backup";
+/// Files that could not be deleted while they ran (Windows) wait here to be removed at a later start.
+pub const TRASH: &str = ".overbright-update-trash";
+const JOURNAL: &str = "journal.txt";
 /// The program's name beside which the files live.
 const PROGRAM: &str = if cfg!(windows) { "overbright.exe" } else { "overbright" };
-/// A portable install's data folder is never removed with the old folder.
-const KEEP: &str = ob_core::platform::dirs::PORTABLE_DATA;
+/// A portable install's marker and data are never replaced.
+const KEEP: [&str; 3] = [
+    ob_core::platform::dirs::PORTABLE_FILE,
+    ob_core::platform::dirs::PORTABLE_FOLDER,
+    ob_core::platform::dirs::PORTABLE_DATA,
+];
 /// More than this many bytes unpacked: the archive is refused.
 const UNPACKED_LIMIT: u64 = 16 << 30;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
+    /// The files are being swapped (a crash here is undone at the next start).
+    Swapping,
+    /// Swapped; the new version has not started a game yet.
     Fresh,
+    /// The new version has started a game.
     Started,
-    RolledBack,
 }
 
-impl State {
-    fn word(self) -> &'static str {
-        match self {
-            State::Fresh => "fresh",
-            State::Started => "started",
-            State::RolledBack => "rolledback",
-        }
-    }
-}
-
-/// The file in the new folder.
+/// The note in the install folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Pending {
-    pub token: String,
-    /// The old folder's name (a sibling).
-    pub old: String,
+pub struct Note {
     pub old_version: String,
+    pub new_version: String,
     pub state: State,
 }
 
-impl Pending {
+impl Note {
     pub fn text(&self) -> String {
+        let state = match self.state {
+            State::Swapping => "swapping",
+            State::Fresh => "fresh",
+            State::Started => "started",
+        };
         format!(
-            "# Overbright's update: the version in the folder {} is replaced by this one once this one has started.\n\
-             # Written and removed by the launcher; do not edit.\ntoken {}\nold {}\nold_version {}\nstate {}\n",
-            self.old,
-            self.token,
-            self.old,
-            self.old_version,
-            self.state.word()
+            "# Overbright's update: version {} replaced version {} in this folder. The replaced files wait in {BACKUP} until the \
+             new version has started the game once.\n# Written and removed by the launcher; do not edit.\n\
+             old_version {}\nnew_version {}\nstate {state}\n",
+            self.new_version, self.old_version, self.old_version, self.new_version
         )
     }
 
-    pub fn parse(t: &str) -> Option<Pending> {
+    pub fn parse(t: &str) -> Option<Note> {
         let get = |k: &str| t.lines().find_map(|l| l.strip_prefix(k)?.strip_prefix(' ')).map(|v| v.trim().to_string());
         let state = match get("state")?.as_str() {
+            "swapping" => State::Swapping,
             "fresh" => State::Fresh,
             "started" => State::Started,
-            "rolledback" => State::RolledBack,
             _ => return None,
         };
-        Some(Pending { token: get("token")?, old: get("old")?, old_version: get("old_version").unwrap_or_default(), state })
+        Some(Note {
+            old_version: get("old_version").unwrap_or_default(),
+            new_version: get("new_version").unwrap_or_default(),
+            state,
+        })
     }
 }
 
-/// The file in the old folder.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Replaced {
-    pub token: String,
-    /// The new folder's name (a sibling).
-    pub new: String,
-    pub new_version: String,
+fn read_note(own: &Path) -> Option<Note> {
+    Note::parse(&fs::read_to_string(own.join(NOTE)).ok()?)
 }
 
-impl Replaced {
-    pub fn text(&self) -> String {
-        format!(
-            "# Overbright's update: this folder is replaced by the folder {} (version {}). The new version removes this \
-             folder after its first successful start.\n# Written and removed by the launcher; do not edit.\ntoken {}\nnew {}\nnew_version {}\n",
-            self.new, self.new_version, self.token, self.new, self.new_version
-        )
-    }
-
-    pub fn parse(t: &str) -> Option<Replaced> {
-        let get = |k: &str| t.lines().find_map(|l| l.strip_prefix(k)?.strip_prefix(' ')).map(|v| v.trim().to_string());
-        Some(Replaced { token: get("token")?, new: get("new")?, new_version: get("new_version").unwrap_or_default() })
-    }
-}
-
-fn read_pending(dir: &Path) -> Option<Pending> {
-    Pending::parse(&fs::read_to_string(dir.join(PENDING)).ok()?)
-}
-
-fn read_replaced(dir: &Path) -> Option<Replaced> {
-    Replaced::parse(&fs::read_to_string(dir.join(REPLACED)).ok()?)
-}
-
-/// A name that is one plain path component (a sibling folder's name).
-fn plain_name(n: &str) -> bool {
-    !n.is_empty() && matches!(Path::new(n).components().collect::<Vec<_>>().as_slice(), [Component::Normal(_)])
-}
-
-/// A fresh token (only to tie the two files together; not a secret).
-fn new_token() -> String {
-    use sha2::{Digest, Sha256};
-    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
-    let h = Sha256::digest(format!("{t} {} {:p}", std::process::id(), &t).as_bytes());
-    h[..12].iter().map(|b| format!("{b:02x}")).collect()
+fn write_note(own: &Path, n: &Note) -> Result<(), String> {
+    fs::write(own.join(NOTE), n.text()).map_err(|e| format!("{}: {e}", own.join(NOTE).display()))
 }
 
 /// What the launcher has to do about a swap at its start.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Plan {
     Nothing,
-    /// This (new) version has started a game: remove the old folder.
-    RemoveOld { old: PathBuf },
-    /// This (new) version's first start did not finish: offer the old one.
-    OfferRollback { old: PathBuf, old_version: String },
-    /// This (old) version's replacement was rolled back: remove the new folder.
-    RemoveNew { new: PathBuf },
-    /// This (old) folder's replacement is gone: forget the file.
-    Forget,
+    /// The new version has started a game: remove the backup.
+    RemoveBackup,
+    /// This version's first start did not finish: offer the old one.
+    OfferRollback {
+        old_version: String,
+    },
+    /// A swap was cut short: put the old files back.
+    Recover,
 }
 
-/// What to do about a swap, from the files in `own` (the running program's folder) and whether the last start of the
+/// What to do about a swap, from the note in `own` (the running program's folder) and whether the last start of the
 /// game did not finish. Reads only.
 pub fn plan(own: &Path, start_unfinished: bool) -> Plan {
-    let Some(parent) = own.parent() else { return Plan::Nothing };
-    if let Some(p) = read_pending(own) {
-        if !plain_name(&p.old) {
-            return Plan::Nothing;
-        }
-        let old = parent.join(&p.old);
-        return match p.state {
-            // (An old folder that is already gone: the note is only removed.)
-            State::Started => Plan::RemoveOld { old },
-            State::Fresh if start_unfinished && old.join(PROGRAM).is_file() => {
-                Plan::OfferRollback { old, old_version: p.old_version }
-            }
-            _ => Plan::Nothing,
-        };
+    let Some(n) = read_note(own) else { return Plan::Nothing };
+    let backup = own.join(BACKUP).is_dir();
+    match n.state {
+        State::Swapping => Plan::Recover,
+        State::Started => Plan::RemoveBackup,
+        State::Fresh if start_unfinished && backup => Plan::OfferRollback { old_version: n.old_version },
+        State::Fresh => Plan::Nothing,
     }
-    if let Some(r) = read_replaced(own) {
-        if !plain_name(&r.new) {
-            return Plan::Nothing;
-        }
-        let new = parent.join(&r.new);
-        if !new.is_dir() {
-            return Plan::Forget;
-        }
-        if read_pending(&new).is_some_and(|p| p.token == r.token && p.state == State::RolledBack) {
-            return Plan::RemoveNew { new };
-        }
-    }
-    Plan::Nothing
 }
 
-/// The new version has started a game: its folder's state goes from `fresh` to `started` (the next start removes the
-/// old folder). Cheap and silent: a folder with no swap is left alone.
+/// The new version has started a game: the state goes from `fresh` to `started` (the next start removes the backup).
+/// Cheap and silent: an install with no swap is left alone.
 pub fn note_started(own: &Path) {
-    if let Some(mut p) = read_pending(own).filter(|p| p.state == State::Fresh) {
-        p.state = State::Started;
-        let _ = fs::write(own.join(PENDING), p.text());
+    if let Some(mut n) = read_note(own).filter(|n| n.state == State::Fresh) {
+        n.state = State::Started;
+        let _ = write_note(own, &n);
     }
 }
 
-/// Marks the new folder `own` as rolled back and returns the old version's program to start. The old version then
-/// removes this folder at its start ([`Plan::RemoveNew`]).
-pub fn roll_back(own: &Path) -> Result<PathBuf, String> {
-    let mut p = read_pending(own).ok_or("there is no update to go back from")?;
-    let parent = own.parent().ok_or("no parent folder")?;
-    if !plain_name(&p.old) {
-        return Err("the old folder's name is not usable".into());
-    }
-    let exe = parent.join(&p.old).join(PROGRAM);
-    if !exe.is_file() {
-        return Err(format!("The old version is gone ({}).", exe.display()));
-    }
-    p.state = State::RolledBack;
-    fs::write(own.join(PENDING), p.text()).map_err(|e| e.to_string())?;
-    Ok(exe)
+/// A folder this module made, as a plain folder of `own` (never a link).
+fn own_folder(own: &Path, name: &str) -> Option<PathBuf> {
+    let p = own.join(name);
+    let m = fs::symlink_metadata(&p).ok()?;
+    (m.is_dir() && !m.file_type().is_symlink()).then_some(p)
 }
 
-/// Removes `target`, a folder this module made the token files for. `other` is the running program's folder (the
-/// other half of the swap), `is_new` says which half `target` is, `protect` are folders that must stay.
-fn remove_checked(target: &Path, other: &Path, is_new: bool, protect: &[PathBuf]) -> Result<(), String> {
-    let meta = fs::symlink_metadata(target).map_err(|e| format!("{}: {e}", target.display()))?;
-    if meta.file_type().is_symlink() || !meta.is_dir() {
-        return Err(format!("{} is not a plain folder", target.display()));
+fn remove_own_folder(own: &Path, name: &str) -> Result<(), String> {
+    match own_folder(own, name) {
+        Some(p) => fs::remove_dir_all(&p).map_err(|e| format!("{}: {e}", p.display())),
+        None => Ok(()),
     }
-    if target == other || target.parent().is_none() || target.parent() != other.parent() {
-        return Err(format!("{} is not a sibling of the running install", target.display()));
+}
+
+/// Carries out [`Plan::RemoveBackup`]: the backup folder and the note go. Only the folder this module made.
+pub fn finish_remove_backup(own: &Path) -> Result<(), String> {
+    remove_own_folder(own, BACKUP)?;
+    fs::remove_file(own.join(NOTE)).map_err(|e| e.to_string())
+}
+
+/// Removes what a start leaves behind that nothing needs: an unpacked release that was never swapped in, and files
+/// that could not be removed while they ran. Best effort.
+pub fn tidy(own: &Path) {
+    if read_note(own).is_none_or(|n| n.state != State::Swapping) {
+        let _ = remove_own_folder(own, STAGING);
     }
-    let file = if is_new {
-        // target is the new folder; `other` is the old one and names it.
-        let r = read_replaced(other).ok_or("no update note in the old folder")?;
-        let p = read_pending(target).ok_or("no update note in the new folder")?;
-        if p.token != r.token || Some(r.new.as_str()) != target.file_name().and_then(|n| n.to_str()) {
-            return Err("the update notes do not match".into());
+    let _ = remove_own_folder(own, TRASH);
+}
+
+/// The names the swap never writes to: the portable marker and data, and its own folders and note.
+fn reserved(first: &std::ffi::OsStr) -> bool {
+    let n = first.to_string_lossy();
+    KEEP.contains(&n.as_ref()) || [NOTE, STAGING, BACKUP, TRASH].contains(&n.as_ref())
+}
+
+/// The relative paths of the files under `dir` (folders are walked, not listed), sorted.
+fn files_under(dir: &Path) -> Result<Vec<PathBuf>, String> {
+    fn walk(base: &Path, rel: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+        let here = base.join(rel);
+        let mut names: Vec<_> =
+            fs::read_dir(&here).map_err(|e| format!("{}: {e}", here.display()))?.flatten().collect();
+        names.sort_by_key(|e| e.file_name());
+        for e in names {
+            let r = rel.join(e.file_name());
+            let t = e.file_type().map_err(|e| e.to_string())?;
+            if t.is_dir() {
+                walk(base, &r, out)?;
+            } else if t.is_file() {
+                out.push(r);
+            }
         }
-        PENDING
-    } else {
-        let p = read_pending(other).ok_or("no update note in the new folder")?;
-        let r = read_replaced(target).ok_or("no update note in the old folder")?;
-        if p.token != r.token || p.old != target.file_name().and_then(|n| n.to_str()).unwrap_or("") {
-            return Err("the update notes do not match".into());
+        Ok(())
+    }
+    let mut v = Vec::new();
+    walk(dir, Path::new(""), &mut v)?;
+    Ok(v)
+}
+
+/// A journal line's path: forward slashes, one line.
+fn rel_text(rel: &Path) -> String {
+    rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/")
+}
+
+fn journal(backup: &Path, line: &str) -> Result<(), String> {
+    use std::io::Write;
+    let mut f =
+        fs::OpenOptions::new().append(true).create(true).open(backup.join(JOURNAL)).map_err(|e| e.to_string())?;
+    writeln!(f, "{line}").and_then(|()| f.sync_all()).map_err(|e| e.to_string())
+}
+
+fn move_file(from: &Path, to: &Path) -> Result<(), String> {
+    if let Some(d) = to.parent() {
+        fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+    }
+    fs::rename(from, to).map_err(|e| format!("{} -> {}: {e}", from.display(), to.display()))
+}
+
+/// Puts back what the journal in the backup folder records, newest step first: a file put in is removed (or, when
+/// the system will not delete it while it runs, moved into the trash folder), a file moved aside is moved back.
+fn restore(own: &Path) -> Result<(), String> {
+    let backup = own.join(BACKUP);
+    let text = fs::read_to_string(backup.join(JOURNAL)).unwrap_or_default();
+    let mut failed = Vec::new();
+    for line in text.lines().rev() {
+        let Some((kind, rel)) = line.split_once(' ') else { continue };
+        let Some(rel) = safe_rel(rel) else { continue };
+        let dest = own.join(&rel);
+        match kind {
+            "put" if dest.is_file() => {
+                if fs::remove_file(&dest).is_err() {
+                    let n = fs::read_dir(own.join(TRASH)).map_or(0, |d| d.count());
+                    if let Err(e) =
+                        move_file(&dest, &own.join(TRASH).join(format!("{n}-{}", rel_text(&rel).replace('/', "_"))))
+                    {
+                        failed.push(e);
+                    }
+                }
+            }
+            "aside" => {
+                let kept = backup.join(&rel);
+                if kept.is_file()
+                    && let Err(e) = move_file(&kept, &dest)
+                {
+                    failed.push(e);
+                }
+            }
+            _ => {}
         }
-        REPLACED
+    }
+    if failed.is_empty() { Ok(()) } else { Err(failed.join("; ")) }
+}
+
+/// Undoes a cut-short swap ([`Plan::Recover`]): the old files come back, the note and the backup go.
+pub fn finish_recover(own: &Path) -> Result<(), String> {
+    restore(own)?;
+    remove_own_folder(own, BACKUP)?;
+    remove_own_folder(own, STAGING)?;
+    fs::remove_file(own.join(NOTE)).map_err(|e| e.to_string())
+}
+
+/// Swaps the staged release into `own`; returns the program to start (the install's own). On any error everything is
+/// put back and the install is as it was.
+pub fn apply(own: &Path, staged: &Staged) -> Result<PathBuf, String> {
+    let ready = &staged.dir;
+    if !ready.starts_with(own.join(STAGING)) || !ready.join(PROGRAM).is_file() {
+        return Err("The downloaded update is gone. Nothing was installed.".into());
+    }
+    // An earlier swap that has proved itself (this version runs): its backup is no longer needed.
+    if let Some(n) = read_note(own) {
+        if n.state == State::Swapping {
+            finish_recover(own)?;
+        } else {
+            finish_remove_backup(own)?;
+        }
+    }
+    let files = files_under(ready)?;
+    if let Some(bad) = files.iter().find(|f| f.to_string_lossy().contains('\n')) {
+        return Err(format!("The archive holds an unusable name ({}). Nothing was installed.", bad.display()));
+    }
+    let backup = own.join(BACKUP);
+    fs::create_dir_all(&backup).map_err(|e| format!("{}: {e} (is the folder writable?)", backup.display()))?;
+    let mut note = Note {
+        old_version: env!("CARGO_PKG_VERSION").into(),
+        new_version: staged.version.clone(),
+        state: State::Swapping,
     };
-    let canon = fs::canonicalize(target).map_err(|e| e.to_string())?;
-    for p in protect {
-        let p = fs::canonicalize(p).unwrap_or_else(|_| p.clone());
-        if p.starts_with(&canon) && !(p.starts_with(canon.join(KEEP)) || p == canon) {
-            return Err(format!("{} holds {}, which stays", target.display(), p.display()));
+    write_note(own, &note)?;
+    let swap = || -> Result<(), String> {
+        for rel in &files {
+            if rel.components().next().is_some_and(|c| reserved(c.as_os_str())) {
+                continue;
+            }
+            let dest = own.join(rel);
+            let text = rel_text(rel);
+            match fs::symlink_metadata(&dest) {
+                Ok(m) if m.is_file() => {
+                    journal(&backup, &format!("aside {text}"))?;
+                    move_file(&dest, &backup.join(rel))?;
+                }
+                Ok(_) => return Err(format!("{} is not a plain file, so it is not replaced.", dest.display())),
+                Err(_) => {}
+            }
+            journal(&backup, &format!("put {text}"))?;
+            move_file(&ready.join(rel), &dest)?;
         }
-        if p == canon {
-            return Err(format!("{} is protected", target.display()));
+        Ok(())
+    };
+    if let Err(e) = swap() {
+        let back = restore(own);
+        if back.is_ok() {
+            let _ = remove_own_folder(own, BACKUP);
+            let _ = fs::remove_file(own.join(NOTE));
         }
+        return Err(match back {
+            Ok(()) => format!("The update could not be installed ({e}). Everything is as it was."),
+            Err(r) => format!(
+                "The update could not be installed ({e}) and not everything could be put back ({r}); the next start tries again."
+            ),
+        });
     }
-    let mut left = false;
-    for e in fs::read_dir(target).map_err(|e| e.to_string())? {
-        let e = e.map_err(|e| e.to_string())?;
-        let name = e.file_name();
-        if name == file {
-            continue;
-        }
-        if name == KEEP {
-            left = true;
-            continue;
-        }
-        let path = e.path();
-        let t = e.file_type().map_err(|e| e.to_string())?;
-        let r = if t.is_dir() { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
-        r.map_err(|e| format!("{}: {e}", path.display()))?;
-    }
-    // The note goes last: a removal that failed halfway (a program still running on Windows) is found again.
-    fs::remove_file(target.join(file)).map_err(|e| e.to_string())?;
-    if !left {
-        fs::remove_dir(target).map_err(|e| format!("{}: {e}", target.display()))?;
-    }
-    Ok(())
+    note.state = State::Fresh;
+    write_note(own, &note)?;
+    let _ = remove_own_folder(own, STAGING);
+    Ok(own.join(PROGRAM))
 }
 
-/// Carries out [`Plan::RemoveOld`] from the new folder `own`. On an error (Windows: the old program still runs) the
-/// notes stay and the next start tries again.
-pub fn finish_remove_old(own: &Path, protect: &[PathBuf]) -> Result<(), String> {
-    let p = read_pending(own).ok_or("no update note")?;
-    if !plain_name(&p.old) {
-        return Err("the old folder's name is not usable".into());
+/// "Go back to the old version": puts the backed-up files back, removes the backup and the note, and returns the
+/// program to start (the install's own, now the old version).
+pub fn roll_back(own: &Path) -> Result<PathBuf, String> {
+    let n = read_note(own).ok_or("there is no update to go back from")?;
+    if n.state == State::Swapping || !own.join(BACKUP).is_dir() {
+        return Err("The old version's files are gone.".into());
     }
-    let old = own.parent().ok_or("no parent folder")?.join(&p.old);
-    if old.exists() {
-        remove_checked(&old, own, false, protect)?;
-    }
-    fs::remove_file(own.join(PENDING)).map_err(|e| e.to_string())
-}
-
-/// Carries out [`Plan::RemoveNew`] from the old folder `own`.
-pub fn finish_remove_new(own: &Path, protect: &[PathBuf]) -> Result<(), String> {
-    let r = read_replaced(own).ok_or("no update note")?;
-    if !plain_name(&r.new) {
-        return Err("the new folder's name is not usable".into());
-    }
-    let new = own.parent().ok_or("no parent folder")?.join(&r.new);
-    if new.exists() {
-        remove_checked(&new, own, true, protect)?;
-    }
-    fs::remove_file(own.join(REPLACED)).map_err(|e| e.to_string())
-}
-
-/// Carries out [`Plan::Forget`].
-pub fn forget(own: &Path) {
-    let _ = fs::remove_file(own.join(REPLACED));
+    restore(own)?;
+    remove_own_folder(own, BACKUP)?;
+    fs::remove_file(own.join(NOTE)).map_err(|e| e.to_string())?;
+    Ok(own.join(PROGRAM))
 }
 
 /// A relative archive path that stays inside the folder it is unpacked into.
@@ -362,104 +401,53 @@ fn continue_if_pax(ty: tar::EntryType) -> Result<(), ()> {
     }
 }
 
-/// Copies a folder's files (no links), for a portable install's data.
-fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
-    fs::create_dir_all(to)?;
-    for e in fs::read_dir(from)? {
-        let e = e?;
-        let t = e.file_type()?;
-        let dest = to.join(e.file_name());
-        if t.is_dir() {
-            copy_tree(&e.path(), &dest)?;
-        } else if t.is_file() {
-            fs::copy(e.path(), dest)?;
-        }
-    }
-    Ok(())
-}
-
-/// What staging made.
+/// What staging made: the unpacked release's folder (inside the install's staging folder) and its version.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Staged {
     pub dir: PathBuf,
     pub version: String,
 }
 
-/// Downloads the release's archive for this system and its `SHA256SUMS`, refuses a mismatch, unpacks into a new
-/// sibling folder of `own` and ties the two with the notes. Nothing of the running install changes but the one note
-/// in it. A portable install's marker and `data` folder are copied into the new folder (the old ones stay).
+/// Downloads the release's archive for this system and its `SHA256SUMS`, refuses a mismatch and unpacks into the
+/// hidden folder [`STAGING`] inside `own`. Nothing else of the install changes; [`apply`] swaps the files in.
 pub fn stage(http: &dyn Http, rel: &Release, own: &Path) -> Result<Staged, String> {
-    let parent = own.parent().ok_or("The program's folder has no parent folder.")?;
     let archive = rel.archive().ok_or("This release has no archive for this system.")?;
     let sums = rel.asset(SUMS_NAME).ok_or("This release has no checksum list. Nothing was installed.")?;
-    let old = own.file_name().and_then(|n| n.to_str()).filter(|n| plain_name(n)).ok_or("The program's folder name is not usable.")?;
-    let version = rel.version.to_string();
-    let work = parent.join(format!(".overbright-update-{version}"));
-    let _ = fs::remove_dir_all(&work);
+    let work = own.join(STAGING);
+    remove_own_folder(own, STAGING)?;
     fs::create_dir(&work).map_err(|e| format!("{}: {e} (is the folder writable?)", work.display()))?;
-    let r = stage_in(http, rel, own, parent, old, &version, &work, archive, sums);
-    let _ = fs::remove_dir_all(&work);
+    let r = stage_in(http, &work, archive, sums, &rel.version.to_string());
+    if r.is_err() {
+        let _ = fs::remove_dir_all(&work);
+    }
     r
 }
 
-#[allow(clippy::too_many_arguments)]
 fn stage_in(
     http: &dyn Http,
-    rel: &Release,
-    own: &Path,
-    parent: &Path,
-    old: &str,
-    version: &str,
     work: &Path,
     archive: &super::update_check::Asset,
     sums: &super::update_check::Asset,
+    version: &str,
 ) -> Result<Staged, String> {
-    let _ = rel;
     let text = http.get(&sums.url, super::update_check::LIST_LIMIT)?;
     let text = String::from_utf8_lossy(&text).into_owned();
-    let file = work.join(&archive.name);
+    let file = work.join("download");
     http.download(&archive.url, &file, super::update_check::ARCHIVE_LIMIT)?;
     verify_file(&file, &text, &archive.name)?;
+    // `verify_file` and `unpack` go by the archive's own name.
+    let named = work.join(&archive.name);
+    fs::rename(&file, &named).map_err(|e| e.to_string())?;
     let out = work.join("unpacked");
-    unpack(&file, &out)?;
-    let _ = fs::remove_file(&file);
+    unpack(&named, &out)?;
+    let _ = fs::remove_file(&named);
     let tops: Vec<_> = fs::read_dir(&out).map_err(|e| e.to_string())?.flatten().collect();
-    let [top] = tops.as_slice() else { return Err("The archive does not hold one folder. Nothing was installed.".into()) };
-    let top_name = top.file_name().to_string_lossy().into_owned();
-    if !top.path().join(PROGRAM).is_file() || !plain_name(&top_name) {
+    let [top] = tops.as_slice() else {
+        return Err("The archive does not hold one folder. Nothing was installed.".into());
+    };
+    if !top.path().join(PROGRAM).is_file() {
         return Err("The archive does not hold Overbright. Nothing was installed.".into());
     }
-    let mut dir = parent.join(&top_name);
-    let mut n = 2;
-    while dir.exists() {
-        dir = parent.join(format!("{top_name}-{n}"));
-        n += 1;
-    }
-    let src = top.path();
-    if ob_core::platform::dirs::is_portable(own) {
-        for name in [ob_core::platform::dirs::PORTABLE_FILE, ob_core::platform::dirs::PORTABLE_FOLDER, KEEP] {
-            let from = own.join(name);
-            if from.is_dir() {
-                copy_tree(&from, &src.join(name)).map_err(|e| format!("{}: {e}", from.display()))?;
-            } else if from.is_file() {
-                fs::copy(&from, src.join(name)).map_err(|e| format!("{}: {e}", from.display()))?;
-            }
-        }
-    }
-    let token = new_token();
-    let new_name = dir.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
-    let pending = Pending { token: token.clone(), old: old.to_string(), old_version: env!("CARGO_PKG_VERSION").into(), state: State::Fresh };
-    fs::write(src.join(PENDING), pending.text()).map_err(|e| e.to_string())?;
-    let replaced = Replaced { token, new: new_name, new_version: version.to_string() };
-    fs::write(own.join(REPLACED), replaced.text()).map_err(|e| format!("{}: {e}", own.display()))?;
-    if let Err(e) = fs::rename(&src, &dir) {
-        let _ = fs::remove_file(own.join(REPLACED));
-        return Err(format!("{}: {e}", dir.display()));
-    }
-    Ok(Staged { dir, version: version.to_string() })
-}
-
-/// The program to start in a staged folder.
-pub fn program_in(dir: &Path) -> PathBuf {
-    dir.join(PROGRAM)
+    // The folder's own name does not matter: its files go into the install, whatever that folder is called.
+    Ok(Staged { dir: top.path(), version: version.to_string() })
 }
