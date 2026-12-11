@@ -633,8 +633,20 @@ snapshots' blended by α (`src/bin/game/render/clocks.rs`):
   smooth above 60 Hz), the blur `world_time − (1 − α)·dt` (with the slow
   motion's α), the water `clock − (1 − α)·dt` (f32, not exactly S_{n−1}
   at α = 0), the wet roads and the atmosphere the tick's world clock.
-* Not blended (states, not times): the HUD's and menus' layout time
-  (`now`), the garage request's time, the flare pools' blink,
+* The HUD's and the menus' layout time (`Game::fe_draw_ms`, carried in
+  `FramePoses::fe_now`): the tick's `now` plus α of the next tick's
+  shortest package step (`game_clock::fe_lead_ms`: 19 ms of package time
+  at RACE, 40 in a 1/30 s scene, over the FEng rate 1.2). Ahead of the
+  tick rather than between the last two, so a screen opened in the newest
+  tick is never drawn before its own start; never past the next tick's
+  time, so monotonic. Their animations (scrolls, fades, blinks, the FEng
+  scripts) play at the display's rate; every screen's state, timer and
+  input stays on the ticks. Before: the layout read the tick's `now`, so
+  the post-race screens over an ending scene (1/30 s ticks) drew at 30 fps
+  and every other screen at 60 at most (the original with its frame rate
+  unlocked draws them at the refresh rate). α = 0 (a steady 60 Hz display,
+  the rate gate's images) draws the tick's time as before.
+* Not blended (states, not times): the garage request's time, the flare pools' blink,
   the screen flash, time of day and weather (world state), and the
   steppers keyed on the tick's world clock — the Next-Gen water's
   simulation (`water::View::clock`) and the wet car's spray
