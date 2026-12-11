@@ -195,7 +195,7 @@ pub const SEARCH_SPEECH: &str = "Search speech lines by bank, entry or keys";
 /// The Browser's Engine sounds (docs/modding/studio.md "Engine sounds"): the recordings, the bench, the assignment.
 pub const ENGINE_SOUNDS: &str = "Engine sounds";
 pub const SEARCH_ENGINES: &str = "Search engine recordings by name or by a car that plays one";
-pub const HINT_ENGINES: &str = "Engine recordings: Enter plays an rpm sweep, Ctrl+U writes it as a WAV";
+pub const HINT_ENGINES: &str = "Engine recordings: Enter plays an rpm sweep, Ctrl+E writes it as a WAV";
 pub const NO_ENGINES: &str = "The game has no engine recordings here";
 pub const PREVIEW_ENGINE: &str = "Engine recording";
 pub const PLAY_SWEEP: &str = "Play sweep";

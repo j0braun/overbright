@@ -409,3 +409,38 @@ fn the_editor_and_page_changes_round_trip_through_the_settings_file() {
     assert_eq!(Overrides::from_text("[keys]\n\"editor.0\" = \"F9\"\n"), Overrides::default());
     assert_eq!(Overrides::from_text("[pads]\n\"editor.frame\" = \"Y\"\n"), Overrides::default());
 }
+
+/// A key a page's hint names is that page's own command, never a shell shortcut: the Engine sounds hint once said
+/// Ctrl+U, which is the Automation workspace's key, and the shell reads it first. The hints are text, so the table's
+/// clash check cannot see them; this reads the chords out of them.
+#[test]
+fn the_browser_hints_name_keys_the_browser_reads() {
+    use super::bindings::Scope;
+    use super::words;
+    let hints = [words::HINT_ENGINES, words::ENTER_PLAYS_A_SOUND, words::HINT_MENUS, words::HINT_FONTS, words::HINT_ANIMATIONS, words::HINT_MAGAZINES, words::HINT_MOVIES, words::HINT_SPEECH];
+    for hint in hints {
+        let mut rest = hint;
+        while let Some(i) = rest.find("Ctrl+") {
+            rest = &rest[i..];
+            let end = rest.find(|c: char| c == ',' || c == ' ' || c == '.').unwrap_or(rest.len());
+            let chord = editor_chords(&rest[..end]);
+            rest = &rest[end..];
+            let Some(&chord) = chord.first() else { continue };
+            let page_owns = bindings::entries().iter().any(|e| {
+                matches!(e.scope, Scope::Pages(on) if on.contains(&Workspace::Browser)) && e.key == Some(chord)
+            });
+            let shell_owns = bindings::entries().iter().any(|e| e.scope == Scope::Shell && e.key == Some(chord));
+            assert!(page_owns && !shell_owns, "the hint \"{hint}\" names {chord:?}: the Browser has to read it and no shell command may");
+        }
+    }
+}
+
+/// The Engine sounds page's key writes the recording as a WAV (the same command as the Sounds chip's) and the page
+/// has the button too.
+#[test]
+fn the_engine_export_key_is_listed_and_not_the_shells() {
+    let e = bindings::entries().iter().find(|e| e.id == "browser.export").expect("the Browser export is in the key table");
+    let chord = e.key.expect("it has a key");
+    assert_eq!(super::nav::key_command(chord), None, "a shell command holds {chord:?}");
+    assert!(super::words::HINT_ENGINES.contains(&bindings::label("browser.export")));
+}

@@ -458,3 +458,24 @@ fn home_says_how_many_mods_do_not_fit_and_the_row_opens_the_list() {
     }
     assert_eq!(seen, (true, true), "the sizes cover both a short list and a full one");
 }
+
+/// The launcher's "Open in Studio" starts the window with `--workspace world`: the window opens there and stays there
+/// (it once opened on Home, because only the picture path read the flag), also on a mod that was just made.
+#[test]
+fn a_window_asked_for_a_workspace_opens_on_it_and_keeps_it() {
+    let dir = maps("open-on");
+    let size = (1280, 800);
+    for w in [Workspace::World, Workspace::Browser, Workspace::Mod] {
+        let mut s = Studio::new(dir.clone(), Some("harbour-edits"));
+        s.open_on(w);
+        frames(&mut s, size, 1.0, 6);
+        assert_eq!(s.nav.workspace, w, "opens on {w:?}");
+    }
+    // A mod that was made a moment before (the card that says Studio is ready is Home's own).
+    let mut s = Studio::new(dir.clone(), None);
+    s.create_mod("fresh-drive", "Fresh drive").expect("made");
+    s.open_on(Workspace::World);
+    frames(&mut s, size, 1.0, 6);
+    assert_eq!(s.nav.workspace, Workspace::World);
+    let _ = std::fs::remove_dir_all(&dir);
+}

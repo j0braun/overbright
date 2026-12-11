@@ -320,7 +320,7 @@ Looks reads them.
 Browser only reads. Enter (A) or the button takes a result to where it is worked on: a model to World, selecting
 its first placement (and choosing it in the prop browser, so Ctrl+D places another; a model with no placement says
 so); a texture to Looks, with its row focused (the Open in Looks button).
-Export glTF (Ctrl+U, X on the pad) writes the model as a glTF 2.0 file for an outside 3D program (Blender, any glTF
+Export glTF (Ctrl+E, X on the pad) writes the model as a glTF 2.0 file for an outside 3D program (Blender, any glTF
 viewer): `<name>.gltf`, `<name>.bin` and its textures as PNG, in the mod's `.editor/reference/` folder, which the
 mod's shared copy leaves out. It is a read-only reference: the pictures and shapes are your own game files, so the
 file says `origin = "from-game-files"`, `share = "local-only"` (its `asset.extras` and a `LOCAL-ONLY.txt` beside it)
@@ -344,7 +344,7 @@ The Sounds chip lists the game's sound banks by event (`FX_TURBO_01`, with its b
 a language file's lines by their hash, with the language chips under the kind chips (English unless another is
 chosen), and finds a line by words, by `0x` hash or by its label. Both are read from the game folder the first time
 the chip is chosen and kept; they are searched by the same field. Enter (A) on a sound plays it on the audio output:
-the output is opened by that first click and never before, and nothing plays by itself. Export WAV (Ctrl+U, X)
+the output is opened by that first click and never before, and nothing plays by itself. Export WAV (Ctrl+E, X)
 writes the sound as a 16-bit mono WAV into `.editor/reference/`, marked as from the game files like a glTF; only the
 banks' own codec is decoded, the others are listed and say so. `browser sounds`, `browser strings` and `browser wav`
 do the same from the command line, and `browser area` the area export.
@@ -388,7 +388,7 @@ granular player reads at each rpm, the curve the bench sweeps along.
 - **The sound bench.** Play sweep (Enter, A) plays an rpm sweep of the recording, from its lowest rpm to its highest
   and back over 6 seconds, rendered by the game's own granular player at the recording's rate (the 60 ms rpm glide
   of the game's engine voice; the volume chain, the bank layers and the mix are not in it). The output is opened by
-  that click and never before. Export WAV (Ctrl+U, X) writes the sweep as a 16-bit mono WAV into
+  that click and never before. Export WAV (Ctrl+E, X) writes the sweep as a 16-bit mono WAV into
   `.editor/reference/`, marked as from the game files when it is the game's recording. `engine sweep` does the same
   from the command line (`--from`, `--upto`, `--seconds`) and prints the sweep's loudness over time, its peak and its
   clipped samples, so a recording can be checked without listening to it.
@@ -605,7 +605,7 @@ holds only what the mod gives.
   or comma-separated text: one value goes into every selected cell, a block starts at the focused cell and has to fit
   the table. Every cell is checked by the same rules as a single edit, a block is all or none, and it is one undo
   step ("Paste 6 cells").
-- **Table file.** Export table (Ctrl+U) writes the shown table as CSV to `.editor/reference/<kind>.csv` in the mod's
+- **Table file.** Export table (Ctrl+E) writes the shown table as CSV to `.editor/reference/<kind>.csv` in the mod's
   folder (never the game's folder): a `row` column with each row's key, then the columns by field name. Edit the file
   in a spreadsheet and Import table (Ctrl+I) brings it back: only the cells that differ become edits, each checked as a
   single edit is, all as one undo step ("Import table 3 cells"). A file that changes nothing changes nothing. The

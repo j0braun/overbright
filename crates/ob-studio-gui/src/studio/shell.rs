@@ -533,6 +533,12 @@ impl Studio {
     }
 
     /// Run a command from a key (`pad` None) or a pad.
+    /// Open on `w` as the launcher's `--workspace` asks (a window run). The same command as the rail's click, so the
+    /// workspace's own entry work happens; a welcome note of a brand-new mod shows inside it, it does not replace it.
+    pub fn open_on(&mut self, w: Workspace) {
+        self.command(Command::Workspace(w), None);
+    }
+
     pub fn command(&mut self, c: Command, pad: Option<InputKind>) {
         let l = self.layout_now();
         let before = self.nav.workspace;
