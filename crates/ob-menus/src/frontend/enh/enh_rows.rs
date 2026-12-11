@@ -182,6 +182,12 @@ pub(crate) fn qol_rows(s: &Settings) -> Vec<Row> {
                 .to_string(),
             ),
         ),
+        row(
+            RowId::PadKbSteer,
+            PAD_KB_STEER,
+            Kind::Cycle,
+            Some(Value::Text(ob_settings::pad::extras::KB_STEER_NAMES[usize::from(e.pad.kb_steer).min(2)])),
+        ),
         row(RowId::PadPauseOnDisconnect, PAD_PAUSE_ON_DISCONNECT, Kind::Cycle, on_off(e.pad.pause_on_disconnect)),
         row(RowId::PadSafeBind, PAD_SAFE_BIND, Kind::Cycle, on_off(e.pad.safe_bind)),
         row(RowId::PadSticksQuit, PAD_STICKS_QUIT, Kind::Cycle, on_off(e.pad.sticks_quit)),
@@ -353,6 +359,9 @@ pub fn detail(category: Category, id: RowId, s: &Settings) -> Option<String> {
         }
         RowId::PadRumble => {
             "Pad rumble for bumps and hits, rough ground, nitrous and gear changes, after the original's wheel force feedback. Off: as the original (no rumble on a pad)."
+        }
+        RowId::PadKbSteer => {
+            "Ramps the steering keys and the d-pad in instead of full lock at once; lets you hold a gentler line without tapping. Smooth: full lock in 0.12 s; Smoother: 0.25 s. Sticks and wheels are not affected. Original: exactly as the original game."
         }
         RowId::PadPauseOnDisconnect => {
             "Pauses the race or free roam when the pad that drives is unplugged. Off: as the original."

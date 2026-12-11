@@ -637,6 +637,7 @@ impl Game {
             vis: Default::default(),
             flare_lights: Vec::new(),
             hydro: Default::default(),
+            steer_ramp: Default::default(),
             placed_stamp: None,
             roam: Default::default(),
             impact: Default::default(),

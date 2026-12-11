@@ -153,6 +153,7 @@ pub static MODEL: &[RowModel] = &[
     m(RowId::PadSaturation, Controller, Enhanced, Live),
     m(RowId::PadSteerCurve, Controller, Enhanced, Live),
     m(RowId::PadRumble, Controller, Enhanced, Live),
+    m(RowId::PadKbSteer, Controller, Enhanced, Live),
     m(RowId::PadPauseOnDisconnect, Controller, Enhanced, Live),
     m(RowId::PadSafeBind, Controller, Utility, Live),
     m(RowId::PadSticksQuit, Controller, Utility, Live),

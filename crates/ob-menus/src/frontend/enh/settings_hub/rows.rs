@@ -124,6 +124,7 @@ fn reset_row_to(id: RowId, s: &mut Settings, native_of_s: Option<&Settings>) {
         RowId::PadTriggerDeadzone => e.pad.trigger_deadzone = d.pad.trigger_deadzone,
         RowId::PadSaturation => e.pad.saturation = d.pad.saturation,
         RowId::PadSteerCurve => e.pad.steer_curve = d.pad.steer_curve,
+        RowId::PadKbSteer => e.pad.kb_steer = d.pad.kb_steer,
         RowId::PadRumble => e.pad.rumble = d.pad.rumble,
         RowId::PadPauseOnDisconnect => e.pad.pause_on_disconnect = d.pad.pause_on_disconnect,
         RowId::PadSafeBind => e.pad.safe_bind = d.pad.safe_bind,

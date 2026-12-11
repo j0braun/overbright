@@ -838,7 +838,7 @@ is native; nothing was traced for it beyond the native facts cited.
   `enh.crash_reports` lines (the Controller group as `enh.pad_*` lines,
   docs/playing/controller-support.md "The settings": `enh.pad_layout`,
   `enh.pad_deadzone`, `enh.pad_trigger_deadzone`, `enh.pad_saturation`,
-  `enh.pad_steer_curve`, `enh.pad_rumble`, `enh.pad_pause_on_disconnect 1`,
+  `enh.pad_steer_curve`, `enh.pad_rumble`, `enh.kb_steer_smooth`, `enh.pad_pause_on_disconnect 1`,
   `enh.pad_safe_bind 1`, `enh.pad_sticks_quit 1`; In the background as `enh.background`
   1 Keep running / 2 Draw less, Pause being native; Power Saving as `enh.power_caps` 1 Menus /
   2 Menus + Battery), written only when not native (a file with

@@ -46,6 +46,7 @@ impl Game {
             self.note_input(&controls, held);
         }
         let controls = if matches!(self.mode, Mode::Explore | Mode::Race(_)) {
+            let controls = self.kb_steer_controls(controls, dt);
             self.hydraulics_controls(controls, dt)
         } else {
             controls

@@ -106,6 +106,7 @@ pub enum RowId {
     PadPauseOnDisconnect,
     PadSafeBind,
     PadSticksQuit,
+    PadKbSteer,
     /// docs/notes/performance/overlay.md: the performance overlay's rows.
     PerfOverlay,
     OverlayPosition,

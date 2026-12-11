@@ -71,6 +71,8 @@ pub(crate) struct Drive {
     pub(crate) barriers: BarrierSetup,
     /// The human input's hydraulics (0x407400, 0x4078A0).
     pub(crate) hydro: ob_sim::hydraulics::Controller,
+    /// Keyboard Steering's ramp on the digital steer (`Game::kb_steer_controls`).
+    pub(crate) steer_ramp: ob_sim::pad::ramp::SteerRamp,
     /// The world tick of the car's last stamped placement (car +0x974;
     /// the hold +0x978 is `racer_reset::PLACE_HOLD`), None when the last
     /// placement was not stamped (0x5FBD70 / 0x5FBEE0 with the flag clear

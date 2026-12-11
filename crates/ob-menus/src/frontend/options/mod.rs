@@ -710,6 +710,7 @@ mod tests {
                 RowId::PadSaturation,
                 RowId::PadSteerCurve,
                 RowId::PadRumble,
+                RowId::PadKbSteer,
                 RowId::PadPauseOnDisconnect,
                 RowId::PadSafeBind,
                 RowId::PadSticksQuit

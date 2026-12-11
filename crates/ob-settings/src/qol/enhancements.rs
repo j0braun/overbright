@@ -1103,7 +1103,7 @@ mod oracle;
 mod table_tests;
 
 /// The keys of the nested groups (`extras`, `pad`; their own code).
-pub const NESTED_KEYS: [&str; 19] = [
+pub const NESTED_KEYS: [&str; 20] = [
     "enh.low_latency",
     "enh.replay_cameras",
     "enh.hud_palette",
@@ -1120,6 +1120,7 @@ pub const NESTED_KEYS: [&str; 19] = [
     "enh.pad_saturation",
     "enh.pad_steer_curve",
     "enh.pad_rumble",
+    "enh.kb_steer_smooth",
     "enh.pad_pause_on_disconnect",
     "enh.pad_safe_bind",
     "enh.pad_sticks_quit",

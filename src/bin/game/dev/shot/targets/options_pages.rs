@@ -115,7 +115,7 @@ pub(super) fn settings_page(game: &mut Game, cx: &ShotCtx) -> Result<Mode> {
 
 /// The settings page's group pages (`settings_<page>`).
 pub(super) const PAGES_SETTINGS_PAGE: &[&str] =
-    &["display", "image", "lighting", "weather", "performance", "gameplay", "packs"];
+    &["display", "image", "lighting", "weather", "performance", "gameplay", "controller", "packs"];
 
 /// A settings group page's group.
 fn settings_group(page: &str) -> Result<ob_menus::frontend::settings_model::UxGroup> {
@@ -127,6 +127,7 @@ fn settings_group(page: &str) -> Result<ob_menus::frontend::settings_model::UxGr
         "weather" => UxGroup::WeatherWater,
         "performance" => UxGroup::Performance,
         "gameplay" => UxGroup::GameplayAccessibility,
+        "controller" => UxGroup::Controller,
         "packs" => UxGroup::Packs,
         other => anyhow::bail!("settings group {other}"),
     })
