@@ -550,14 +550,19 @@ The draw is a function of two captured tick states and α
   frozen car); the camera and crowd: mover change (`TickSnapshot::cut` =
   `view_history_key` differs between the two ticks: crash / jump camera,
   each shot of a scene's camera track, scene start and end, back to the
-  chase camera), camera jump over 30 m or camera kind change, crowd frame
+  chase camera, the player's camera setting and look back, each of a
+  replay's track shots: the original moves the eye to a new view in one
+  update and draws each update once, so it never shows a view in between;
+  blended, a look back turned through the side for a frame), camera jump over 30 m or camera kind change, crowd frame
   stepping back or over 4 frames; the camera also where it was written
   after the tick (`FramePoses::camera_for`: photo mode's camera), which
   then is drawn as written (the dyno camera steps on the tick too,
   so it is in the snapshots).
   Not a cut: a change made outside the ticks (the harness's set-up steps,
   a load, a menu action that moves a car or the camera) — before each tick
-  `refresh_snapshot` makes S_n the state the tick starts from, so the
+  `refresh_snapshot` makes S_n the state the tick starts from (within one
+  drive all but the mover: a new view set outside the ticks, such as the
+  Camera button, is a cut at the next tick), so the
   frames after it blend from where the world stood (the old interpolation
   took its "before" at each tick's start; without this the first ticked
   frame of a bench drew S_n and the history effects carried the
