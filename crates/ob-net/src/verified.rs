@@ -574,8 +574,11 @@ pub fn probe_game(addr: SocketAddr, pinned: Option<[u8; 32]>, wait: Duration) ->
             let runtime = quinn::default_runtime().ok_or_else(|| NetError::Connect("no async runtime".into()))?;
             let bind: SocketAddr = if addr.is_ipv6() { "[::]:0".parse().unwrap() } else { "0.0.0.0:0".parse().unwrap() };
             let socket = std::net::UdpSocket::bind(bind).map_err(NetError::from)?;
-            let mut endpoint = quinn::Endpoint::new(crate::relay::endpoint_config(), None, socket, runtime)
-                .map_err(NetError::from)?;
+            // The key check needs the same plain UDP fallback as the game when Wine rejects a socket option.
+            let socket = crate::link::wrap_socket(socket, None, &*runtime).map_err(NetError::from)?;
+            let mut endpoint =
+                quinn::Endpoint::new_with_abstract_socket(crate::relay::endpoint_config(), None, socket, runtime)
+                    .map_err(NetError::from)?;
             endpoint.set_default_client_config(tls::game_key_client_config(pin)?);
             let connecting = endpoint.connect(addr, tls::SERVER_NAME).map_err(|e| NetError::Connect(e.to_string()))?;
             let conn = match tokio::time::timeout(wait, connecting).await {
